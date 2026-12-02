@@ -33,7 +33,6 @@ import {
   FileText,
   RefreshCw,
   Upload,
-  Bot,
   MessagesSquare,
   Paperclip,
   Globe,
@@ -165,7 +164,6 @@ function SearchDialog({ open, onClose }: { open: boolean; onClose: () => void })
       // (mencegah duplikat key di SearchDialog).
       pages.splice(isAssetConsoleEnabled(activeBusiness?.business_sector) ? 3 : 2, 0,
         getPosNavItem(activeBusiness?.business_type, { ...t.nav, events: t.events.hubTitle }, activeBusiness?.business_sector),
-        { href: '/agent', label: t.nav.agenticWorkspace, icon: Bot },
         { href: '/transactions', label: t.nav.transactions, icon: CreditCard },
         { href: '/transactions/journal-entry', label: t.nav.journalEntry, icon: Plus }
       );
@@ -1089,13 +1087,13 @@ function Sidebar({
         <div className="mx-4 border-t border-gray-200 dark:border-gray-700" />
 
         <div className="px-2 pt-3 pb-3 space-y-1.5">
-          {/* Asset Console (bisnis sektor investasi), Manage Business, Agent — full width */}
+          {/* Asset Console (bisnis sektor investasi), Manage Business — full width.
+              /agent sengaja tidak ditautkan di sidebar maupun ⌘K; diakses lewat URL langsung. */}
           {[
             ...(isAssetConsoleEnabled(activeBusiness?.business_sector)
               ? [getAssetConsoleNavItem(t.nav)]
               : []),
             { href: '/businesses', label: t.nav.manageBusiness, icon: Building2 },
-            ...(canManage ? [{ href: '/agent', label: t.nav.agenticWorkspace, icon: Bot }] : []),
             // Konten situs publik bukan milik bisnis mana pun — hanya platform
             // admin yang melihatnya. Menyembunyikannya di sini cuma kerapian UI;
             // penjagaan sebenarnya ada di app/(dashboard)/admin/layout.tsx.
