@@ -625,6 +625,13 @@ Warna sama dengan garis horizontal antar baris (`gray-200`/`gray-700`) agar grid
 - Untuk kolom **di kanan** kolom fleksibel, handle di boundary me-resize kolom kanan dengan delta **dibalik** (invert) supaya garis yang di-drag mengikuti kursor.
 - Lebar di-clamp min/max per kolom, dipersist ke `localStorage` setelah drag selesai, double-click handle = reset ke default.
 
+**Penanda bulan saat scroll** (list panjang yang diurut tanggal):
+- Pill di tengah tepi atas area list, isinya bulan + tahun penuh (`t.dashboard.months`) dari baris teratas yang terlihat. Muncul hanya selama di-scroll, memudar 900ms setelah berhenti.
+- Visual netral, bukan warna kategori: `rounded-full bg-gray-900/85 text-white dark:bg-gray-100/90 dark:text-gray-900 px-3.5 py-1.5 text-xs font-semibold shadow-card backdrop-blur-sm`, `transition-opacity` + `motion-reduce:transition-none`.
+- `position: fixed` di-portal ke `<body>`, `pointer-events-none`, `aria-hidden` (tanggal sudah ada di tiap baris). `z-20` — di bawah header dashboard (`z-30`).
+- Tepi atas = `max(top wadah scroll terdekat, tinggi header fixed)`. Wadah dicari dari DOM (ancestor dengan `overflow-y` auto/scroll yang benar-benar overflow), jadi sama-sama jalan di md+ (wadah `max-h-[70vh]`) dan HP (scroll dokumen).
+- Baris ditandai `data-tx-date`; baris teratas dicari dengan binary search atas `getBoundingClientRect()`, di-throttle `requestAnimationFrame`.
+
 ### 3.10 Color Picker (Warna Brand)
 
 Komponen: [`src/components/ui/ColorPickerField.tsx`](../src/components/ui/ColorPickerField.tsx).

@@ -356,6 +356,107 @@ export function TransactionList({
     row?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   }, [savedHighlightIds, transactions]);
 
+  // ── Penanda bulan saat scroll ──
+  // Pill kecil di tepi atas area list yang menyebut bulan dari baris teratas
+  // yang sedang terlihat. Muncul hanya selama di-scroll, memudar setelah
+  // berhenti. Yang di-scroll berbeda per breakpoint — di md+ wadah max-h milik
+  // halaman, di HP dokumennya — jadi wadahnya dicari dari DOM (ancestor
+  // terdekat yang benar-benar bisa scroll vertikal), bukan di-hardcode.
+  const mobileListRef = useRef<HTMLDivElement>(null);
+  const desktopListRef = useRef<HTMLDivElement>(null);
+  const [scrollMonth, setScrollMonth] = useState<{ label: string; top: number; left: number } | null>(null);
+  const [scrollMonthVisible, setScrollMonthVisible] = useState(false);
+  const monthNamesRef = useRef(t.dashboard.months);
+  monthNamesRef.current = t.dashboard.months;
+
+  useEffect(() => {
+    const lastTops = new WeakMap<object, number>();
+    let frame = 0;
+    let hideTimer: ReturnType<typeof setTimeout> | undefined;
+
+    // Kartu HP dan tabel desktop dirender bersamaan; yang lain display:none.
+    const visibleRoot = () =>
+      [mobileListRef.current, desktopListRef.current].find((el) => el && el.offsetParent !== null) ?? null;
+
+    const scrollsVertically = (el: Element) => el.scrollHeight - el.clientHeight >= 1;
+
+    // Wadah terdekat yang memotong list secara vertikal (null = dokumen).
+    const findClipAncestor = (root: Element) => {
+      for (let el = root.parentElement; el && el !== document.body; el = el.parentElement) {
+        const { overflowY } = getComputedStyle(el);
+        if ((overflowY === 'auto' || overflowY === 'scroll') && scrollsVertically(el)) return el;
+      }
+      return null;
+    };
+
+    const update = () => {
+      frame = 0;
+      const root = visibleRoot();
+      if (!root) return;
+      // Header dashboard fixed — padding-top <main> = tingginya (termasuk safe area).
+      const main = document.getElementById('main-content');
+      const headerBottom = main ? parseFloat(getComputedStyle(main).paddingTop) || 0 : 0;
+      const scrollerRect = findClipAncestor(root)?.getBoundingClientRect();
+      const edge = Math.max(scrollerRect?.top ?? 0, headerBottom);
+      const rootRect = root.getBoundingClientRect();
+      // List belum sampai ke tepi atas, atau sudah lewat seluruhnya.
+      if (rootRect.top >= edge || rootRect.bottom <= edge + 24) {
+        setScrollMonthVisible(false);
+        return;
+      }
+      const rows = root.querySelectorAll<HTMLElement>('[data-tx-date]');
+      if (rows.length === 0) return;
+      // Baris urut vertikal di DOM → binary search baris pertama yang belum lewat tepi atas.
+      let lo = 0;
+      let hi = rows.length - 1;
+      while (lo < hi) {
+        const mid = (lo + hi) >> 1;
+        if (rows[mid].getBoundingClientRect().bottom <= edge) lo = mid + 1;
+        else hi = mid;
+      }
+      // Parse string langsung (bukan new Date) supaya tidak bergeser zona waktu.
+      const match = /^(\d{4})-(\d{2})/.exec(rows[lo].dataset.txDate ?? '');
+      if (!match) return;
+      const label = `${monthNamesRef.current[Number(match[2]) - 1] ?? ''} ${match[1]}`;
+      const box = scrollerRect ?? rootRect;
+      const top = Math.round(edge + 12);
+      const left = Math.round(box.left + box.width / 2);
+      setScrollMonth((prev) =>
+        prev && prev.label === label && prev.top === top && prev.left === left ? prev : { label, top, left },
+      );
+      setScrollMonthVisible(true);
+      clearTimeout(hideTimer);
+      hideTimer = setTimeout(() => setScrollMonthVisible(false), 900);
+    };
+
+    const onScroll = (e: Event) => {
+      const target = e.target;
+      let top: number;
+      if (target === document) {
+        top = window.scrollY;
+      } else if (target instanceof Element) {
+        const root = visibleRoot();
+        // Abaikan scroll dropdown/menu lain dan wadah yang cuma geser menyamping
+        // (pembungkus overflow-x-auto tabel ini sendiri).
+        if (!root || !target.contains(root) || !scrollsVertically(target)) return;
+        top = target.scrollTop;
+      } else {
+        return;
+      }
+      const prevTop = lastTops.get(target);
+      lastTops.set(target, top);
+      if (prevTop === top) return; // geser horizontal
+      if (!frame) frame = requestAnimationFrame(update);
+    };
+
+    window.addEventListener('scroll', onScroll, { capture: true, passive: true });
+    return () => {
+      window.removeEventListener('scroll', onScroll, { capture: true });
+      cancelAnimationFrame(frame);
+      clearTimeout(hideTimer);
+    };
+  }, []);
+
   // Category filter dropdown state
   const [showCategoryDropdown, setShowCategoryDropdown] = useState(false);
   const [categoryDropdownStyle, setCategoryDropdownStyle] = useState<CSSProperties>({});
@@ -696,7 +797,7 @@ export function TransactionList({
           Tabel 8 kolom (min-w-[800px]) tidak pernah muat di layar telepon —
           di bawah md baris dirender sebagai kartu, dan filter yang biasanya
           menempel di header tabel pindah ke panel sendiri. */}
-      <div className="md:hidden">
+      <div ref={mobileListRef} className="md:hidden">
         <div className="mb-3 flex items-center gap-2">
           <button
             type="button"
@@ -875,6 +976,7 @@ export function TransactionList({
                   )}
                   <div
                     data-tx-id={transaction.id}
+                    data-tx-date={transaction.date}
                     role={interactive ? 'button' : undefined}
                     tabIndex={interactive ? 0 : undefined}
                     onClick={interactive ? openRow : undefined}
@@ -987,7 +1089,7 @@ export function TransactionList({
           Tabel membawa overflow-x-auto sendiri, tidak dititipkan ke pemanggil:
           lebarnya min-w-[800px], jadi pemanggil yang lupa membungkus langsung
           membuat SELURUH halaman geser menyamping. */}
-      <div className="hidden md:block overflow-x-auto">
+      <div ref={desktopListRef} className="hidden md:block overflow-x-auto">
       {/* Divider vertikal antar kolom sengaja tidak dirender (transparan) —
           kolom tetap bisa di-resize via handle di header (indikator muncul saat hover) */}
       <table className="w-full table-fixed min-w-[800px]">
@@ -1260,6 +1362,7 @@ export function TransactionList({
               <tr
                 key={transaction.id}
                 data-tx-id={transaction.id}
+                data-tx-date={transaction.date}
                 onClick={() => selectMode ? onToggleSelect?.(transaction.id) : onRowClick?.(transaction)}
                 onContextMenu={(e) => {
                   if (selectMode || (!onRowClick && !onEdit && !onDelete && !onEnterSelectMode)) return;
@@ -1552,6 +1655,22 @@ export function TransactionList({
             </div>
           );
         })(),
+        document.body
+      )}
+
+      {/* Penanda bulan saat scroll — dekoratif bagi pembaca layar (tanggal
+          sudah ada di tiap baris), jadi aria-hidden. Label tetap dirender saat
+          memudar supaya teksnya tidak hilang duluan. */}
+      {mounted && scrollMonth && createPortal(
+        <div
+          aria-hidden="true"
+          style={{ top: scrollMonth.top, left: scrollMonth.left }}
+          className={`pointer-events-none fixed z-20 -translate-x-1/2 whitespace-nowrap rounded-full bg-gray-900/85 px-3.5 py-1.5 text-xs font-semibold text-white shadow-card backdrop-blur-sm transition-opacity duration-200 motion-reduce:transition-none dark:bg-gray-100/90 dark:text-gray-900 ${
+            scrollMonthVisible ? 'opacity-100' : 'opacity-0'
+          }`}
+        >
+          {scrollMonth.label}
+        </div>,
         document.body
       )}
     </>
