@@ -36,6 +36,7 @@ import {
   MessagesSquare,
   Paperclip,
   Globe,
+  Bot,
 } from 'lucide-react';
 
 import { motion, useReducedMotion } from 'framer-motion';
@@ -43,7 +44,7 @@ import { ThemeToggle } from '@/components/ui/ThemeToggle';
 import { NotificationBell } from '@/components/ui/NotificationBell';
 import { SegmentedToggle } from '@/components/ui/SegmentedToggle';
 import { FloatingQuickAdd, OPEN_QUICK_ADD_EVENT } from '@/components/transactions/FloatingQuickAdd';
-import { AIChatFAB, FAB_ORB_STYLE } from '@/components/ai/AIChatFAB';
+import { AIChatFAB, FAB_ORB_STYLE, OPEN_AI_CHAT_EVENT } from '@/components/ai/AIChatFAB';
 import { useUIPreferences } from '@/context/UIPreferencesContext';
 import { useDialogA11y } from '@/hooks/useDialogA11y';
 import { CATEGORY_BADGE_CLASSES } from '@/lib/categoryColors';
@@ -434,6 +435,7 @@ function SearchDialog({ open, onClose }: { open: boolean; onClose: () => void })
 function Header({ onMenuClick, onQuickAddClick, isCollapsed }: { onMenuClick: () => void; onQuickAddClick: () => void; isCollapsed: boolean }) {
   const router = useRouter();
   const pathname = usePathname();
+  const { showAIFab } = useUIPreferences();
   const { user, businesses, activeBusiness, activeBusinessId, setActiveBusiness, userRole, displayRole, leadCounts } = useBusinessContext();
   const { roleLabels, t } = useNavData();
   const { locale, setLocale } = useLanguage();
@@ -523,6 +525,21 @@ function Header({ onMenuClick, onQuickAddClick, isCollapsed }: { onMenuClick: ()
           >
             <Zap className="h-4 w-4 text-primary-500 dark:text-primary-400" />
             {t.nav.quickEntry}
+          </button>
+        )}
+
+        {/* Ikon AI — HP saja. Di HP FAB AI tidak tampil (slot FAB dipakai "+"
+            Entri Cepat), jadi ini pintu masuk panel AI. Ikut preferensi yang
+            sama dengan FAB AI di /settings. */}
+        {activeBusinessId && showAIFab && (
+          <button
+            type="button"
+            onClick={() => window.dispatchEvent(new Event(OPEN_AI_CHAT_EVENT))}
+            aria-label={t.nav.openAI}
+            title={t.nav.openAI}
+            className="md:hidden min-w-[44px] min-h-[44px] -mr-1 flex items-center justify-center rounded-xl text-gray-500 dark:text-gray-400 hover:text-indigo-500 dark:hover:text-indigo-400 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"
+          >
+            <Bot className="w-5 h-5" aria-hidden="true" />
           </button>
         )}
 

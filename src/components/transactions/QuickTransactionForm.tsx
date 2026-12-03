@@ -1053,9 +1053,10 @@ export function QuickTransactionForm({
         </div>
       )}
 
-      {/* 3+4. TANGGAL + NAMA (2-column row) */}
-      <div className="grid grid-cols-2 gap-3">
-        <div>
+      {/* 3+4. TANGGAL + NAMA — bertumpuk di HP (modal sempit + input date iOS
+          punya lebar intrinsik yang menabrak kolom sebelah), 2 kolom mulai sm. */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div className="min-w-0">
           <label className="block text-[10px] font-semibold uppercase tracking-wider text-gray-400 dark:text-gray-500 mb-1.5">
             {t.quickForm.dateLabel}
           </label>
@@ -1072,13 +1073,13 @@ export function QuickTransactionForm({
                 });
               }
             }}
-            className="input text-gray-600 dark:text-gray-300 [color-scheme:light] dark:[color-scheme:dark] [&::-webkit-calendar-picker-indicator]:opacity-50 [&::-webkit-calendar-picker-indicator]:hover:opacity-80 [&::-webkit-calendar-picker-indicator]:cursor-pointer"
+            className="input block w-full min-w-0 appearance-none text-left [&::-webkit-date-and-time-value]:text-left text-gray-600 dark:text-gray-300 [color-scheme:light] dark:[color-scheme:dark] [&::-webkit-calendar-picker-indicator]:opacity-50 [&::-webkit-calendar-picker-indicator]:hover:opacity-80 [&::-webkit-calendar-picker-indicator]:cursor-pointer"
           />
           {errors.date && (
             <p className="text-sm text-red-500 dark:text-red-400 mt-1">{errors.date}</p>
           )}
         </div>
-        <div>
+        <div className="min-w-0">
           <label className="block text-[10px] font-semibold uppercase tracking-wider text-gray-400 dark:text-gray-500 mb-1.5">
             {t.quickForm.relatedParty}
           </label>

@@ -109,6 +109,7 @@ export const en: Translations = {
     settings: 'Settings',
     logout: 'Logout',
     quickEntry: 'Quick Entry',
+    openAI: 'Open AXION AI',
     searchPlaceholder: 'Search pages or data...',
     notFound: 'Not found',
     pages: 'Pages',
@@ -270,7 +271,7 @@ export const en: Translations = {
     aiFabTitle: 'Floating AI Button',
     aiFabSubtitle: 'AXION AI shortcut button at the bottom-right corner (desktop)',
     aiFabLabel: 'Show floating AI button',
-    aiFabHint: 'When off, the robot button at the bottom-right corner is hidden. On phones this button is not shown — that corner is used by the + Quick Entry button. This preference is saved on this device only.',
+    aiFabHint: 'When off, the robot button at the bottom-right corner is hidden. On phones it appears as a robot icon in the header (the bottom-right corner is used by the + Quick Entry button). This preference is saved on this device only.',
     // Telegram Bot card
     telegramTitle: 'Telegram Bot',
     telegramSubtitle: 'Log transactions directly from Telegram',

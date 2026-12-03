@@ -106,6 +106,7 @@ export interface Translations {
     settings: string;
     logout: string;
     quickEntry: string;
+    openAI: string;
     searchPlaceholder: string;
     notFound: string;
     pages: string;

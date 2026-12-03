@@ -109,6 +109,7 @@ export const id: Translations = {
     settings: 'Pengaturan',
     logout: 'Keluar',
     quickEntry: 'Entri Cepat',
+    openAI: 'Buka AXION AI',
     searchPlaceholder: 'Cari halaman atau data...',
     notFound: 'Tidak ditemukan',
     pages: 'Halaman',
@@ -270,7 +271,7 @@ export const id: Translations = {
     aiFabTitle: 'Tombol AI Mengambang',
     aiFabSubtitle: 'Tombol pintasan AXION AI di pojok kanan bawah (desktop)',
     aiFabLabel: 'Tampilkan tombol AI mengambang',
-    aiFabHint: 'Kalau dimatikan, tombol robot di pojok kanan bawah disembunyikan. Di HP tombol ini tidak tampil — pojok itu dipakai tombol + Entri Cepat. Preferensi ini tersimpan di perangkat ini saja.',
+    aiFabHint: 'Kalau dimatikan, tombol robot di pojok kanan bawah disembunyikan. Di HP tampil sebagai ikon robot di header (pojok kanan bawah dipakai tombol + Entri Cepat). Preferensi ini tersimpan di perangkat ini saja.',
     // Telegram Bot card
     telegramTitle: 'Telegram Bot',
     telegramSubtitle: 'Input transaksi langsung dari Telegram',

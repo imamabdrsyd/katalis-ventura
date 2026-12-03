@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, type CSSProperties } from 'react';
+import { useEffect, useState, type CSSProperties } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X, Bot } from 'lucide-react';
 import { AIChatPanel } from './AIChatPanel';
@@ -18,8 +18,17 @@ export const FAB_ORB_STYLE: CSSProperties = {
   boxShadow: '0 6px 28px 0 rgba(99,102,241,0.65), 0 2px 6px 0 rgba(67,56,202,0.4), inset 0 2px 4px rgba(255,255,255,0.32), inset 0 -2px 4px rgba(0,0,0,0.18)',
 };
 
+/** Event global untuk membuka panel AI dari luar FAB (ikon AI di header HP). */
+export const OPEN_AI_CHAT_EVENT = 'open-ai-chat';
+
 export function AIChatFAB({ businessId, businessName, onQuickAdd }: AIChatFABProps) {
   const [isOpen, setIsOpen] = useState(false);
+
+  useEffect(() => {
+    const open = () => setIsOpen(true);
+    window.addEventListener(OPEN_AI_CHAT_EVENT, open);
+    return () => window.removeEventListener(OPEN_AI_CHAT_EVENT, open);
+  }, []);
 
   return (
     <>
@@ -33,8 +42,8 @@ export function AIChatFAB({ businessId, businessName, onQuickAdd }: AIChatFABPro
 
       {/* FAB Button — desktop saja. Di HP slot FAB dipegang tombol "+" Entri
           Cepat (layout dashboard); dua FAB bertumpuk memakan layar sempit
-          (keputusan user, 3 Des 2026). Konsekuensi: panel chat AI belum punya
-          pintu masuk lain di HP. */}
+          (keputusan user, 3 Des 2026). Di HP panel dibuka lewat ikon AI di
+          header (OPEN_AI_CHAT_EVENT). */}
       <motion.button
         onClick={() => setIsOpen(prev => !prev)}
         whileHover={{ scale: 1.05 }}
