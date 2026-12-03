@@ -292,9 +292,6 @@ describe('buildAssetHoldings — klasifikasi & penjagaan', () => {
     // "tertutup" dan baris kustodian hilang dari tabel konsolidasi (halaman
     // list memfilter positions ke quantity > 0). Properti/emas lazim dibeli
     // sekali tanpa pernah mengisi "1 unit", jadi fallback-nya harus 1.
-    // Pakai asset_class='gold' (bukan 'crypto') di sini karena crypto sejak
-    // fix berikutnya punya jalur totalQuantity yang sepenuhnya berbeda
-    // (override dari catalog, lihat describe block di bawah).
     seq = 0;
     const gold = instrument('Emas Batangan', { asset_class: 'gold', asset_lot_size: 1, unit: 'gram' });
     const tx = buy(gold, 'Pegadaian', '2026-04-01', 1, 900_000_000);
@@ -367,50 +364,99 @@ describe('summarizeHoldings', () => {
   });
 });
 
-describe('buildAssetHoldings — crypto: Unit di-canon dari catalog, bukan SUM(transaksi)', () => {
-  // Reproduksi bug nyata: 1 BTC ≈ Rp1,1 miliar, jadi pembelian riil selalu
-  // pecahan mikro (mis. 0,00302599 BTC). Transaksi eksperimen sempat ditulis
-  // "beli 3 Coin @ Rp1.000.000" (jelas bukan harga pasar BTC) — kalau
-  // totalQuantity diagregasi dari unit_breakdown transaksi seperti kelas
-  // lain, kartu Unit akan menampilkan "3" yang tidak masuk akal. Untuk
-  // sementara, crypto memakai catalog_items.asset_lot_size sebagai ANGKA
-  // TOTAL unit yang dipegang (diisi manual di form Katalog), bukan rasio
-  // konversi seperti pada stock (1 lot saham = 100 lembar).
-  it('mengabaikan unit_breakdown transaksi dan memakai asset_lot_size sebagai Unit', () => {
-    seq = 0;
-    const btc = instrument('BTC', {
+describe('buildAssetHoldings — crypto: Unit = SUM(transaksi), termasuk transaksi USD', () => {
+  // Reproduksi bug nyata (BTC di AXION Ventura, 4 Des 2026): Asset Console
+  // menampilkan 0,000006 Coin, avg Rp439 miliar/coin, P/L −99,78%, padahal
+  // posisi riil 0,00262337 BTC. Penyebabnya BUKAN mata uang: sejak 2 Agt 2026
+  // Unit crypto diambil dari catalog_items.asset_lot_size ("Jumlah yang
+  // Dipegang", diisi manual = 0,00000599 sisa dust setelah jual Agustus),
+  // sehingga empat pembelian berikutnya (kebetulan semua USD) menambah cost
+  // basis tapi tidak pernah menambah Unit. Override itu dicabut.
+  const BTC_PRICE = 986_928_250;
+  function btcItem(): CatalogItem {
+    return instrument('BTC', {
       asset_class: 'crypto',
-      asset_lot_size: 0.00302599, // "Jumlah yang Dipegang" — diisi manual di Katalog
+      // Angka basi dari override lama — HARUS diabaikan engine, bukan dibaca
+      // sebagai rasio (kalau dibaca, nilai pasar ikut terkali 0,00000599).
+      asset_lot_size: 0.00000599,
       unit: 'Coin',
-      default_price: 1_133_437_991,
+      default_price: BTC_PRICE,
     });
-    // Transaksi eksperimen: qty=3 di unit_breakdown, harga jelas bukan BTC riil.
-    const tx = buy(btc, 'Binance Centralized Exchange', '2025-04-01', 3, 3_000_000);
-    tx.meta = { catalog_item: { id: btc.id, name: 'Bitcoin' } }; // nama snapshot lama, id tetap match
+  }
+  /** Beli crypto berdenominasi USD: amount sudah rupiah fungsional, harga per unit dalam USD. */
+  function buyUsd(item: CatalogItem, date: string, qty: number, amountIdr: number, priceUsd: number): Transaction {
+    const tx = buy(item, 'Binance Centralized Exchange', date, qty, amountIdr);
+    tx.currency_code = 'USD';
+    tx.meta = { ...tx.meta, unit_breakdown: { unit: 'Coin', quantity: qty, price_per_unit: priceUsd } };
+    return tx;
+  }
 
-    const holdings = buildAssetHoldings([btc], [tx]);
-    const h = holdings[0];
+  it('menjumlah kuantitas beli IDR + jual + beli USD → 0,00262337 BTC', () => {
+    seq = 0;
+    const btc = btcItem();
+    const exchange = 'Binance Centralized Exchange';
+    const sale = sell(btc, exchange, '2026-08-22', 4_125_682, 2_994_533, { qtyLots: 0.00302 });
+    sale.currency_code = 'USD';
+    const txs = [
+      buy(btc, exchange, '2025-03-22', 0.00302599, 3_000_472), // TXN-2026-0240, IDR
+      sale, // TXN-2026-0269, USD
+      buyUsd(btc, '2026-11-21', 0.00044955, 461_242, 58_150.88), // 0319
+      buyUsd(btc, '2026-12-03', 0.00105894, 1_056_759, 56_556.56), // 0324
+      buyUsd(btc, '2026-12-03', 0.00100899, 1_015_823, 57_057.06), // 0325
+      buyUsd(btc, '2026-12-03', 0.0000999, 91_754, 52_052.05), // 0326
+    ];
 
-    // Unit HARUS dari catalog (0,00302599), BUKAN dari unit_breakdown (3).
-    expect(h.totalQuantity).toBe(0.00302599);
-    // Cost basis tetap dari transaksi seperti biasa — tidak disentuh override.
-    expect(h.totalCostBasis).toBe(3_000_000);
-    // Avg cost & market value ikut terhitung ulang dari Unit yang benar.
-    expect(h.avgCost).toBeCloseTo(3_000_000 / 0.00302599, 2);
-    expect(h.avgCostPerPriceUnit).toBeCloseTo(3_000_000 / 0.00302599, 2); // lotSize efektif = 1 utk crypto
-    expect(h.marketValue).toBeCloseTo(0.00302599 * 1_133_437_991, 0);
-    expect(h.lotSize).toBe(1); // TIDAK dikalikan lagi ke market value (beda dari stock)
+    const [h] = buildAssetHoldings([btc], txs);
+    const costBasis = 3_000_472 - 2_994_533 + 461_242 + 1_056_759 + 1_015_823 + 91_754;
+
+    expect(h.totalQuantity).toBe(0.00262337);
+    expect(h.positions).toHaveLength(1);
+    expect(h.positions[0].quantity).toBe(0.00262337);
+    expect(h.totalCostBasis).toBeCloseTo(costBasis, 2);
+    expect(h.lotSize).toBe(1); // asset_lot_size basi 0,00000599 diabaikan
+    expect(h.avgCostPerPriceUnit).toBeCloseTo(costBasis / 0.00262337, 0); // ≈ Rp1,003 miliar/coin, bukan 439 miliar
+    expect(h.marketValue).toBeCloseTo(0.00262337 * BTC_PRICE, 0);
+    expect(h.unrealizedPlPct).toBeGreaterThan(-5); // bukan −99,78%
+    expect(h.realizedPl).toBe(4_125_682 - 2_994_533);
   });
 
-  it('stock TETAP pakai SUM(unit_breakdown) seperti biasa — override hanya berlaku utk crypto', () => {
+  it('beli USD dan beli IDR dengan kuantitas sama menghasilkan Unit yang sama', () => {
+    seq = 0;
+    const btc = btcItem();
+    const [idr] = buildAssetHoldings([btc], [buy(btc, 'Binance Centralized Exchange', '2026-12-01', 0.001, 1_000_000)]);
+    const [usd] = buildAssetHoldings([btc], [buyUsd(btc, '2026-12-01', 0.001, 1_000_000, 57_000)]);
+    expect(usd.totalQuantity).toBe(idr.totalQuantity);
+    expect(usd.totalCostBasis).toBe(idr.totalCostBasis);
+  });
+
+  it('posisi crypto mikro (< 0,01) tetap terhitung terbuka di ringkasan', () => {
+    // Dulu kuantitas dibandingkan dengan EPSILON rupiah (0,01), sehingga
+    // 0,0026 BTC terbaca "tertutup" dan tak masuk hitungan instrumen terbuka.
+    seq = 0;
+    const btc = btcItem();
+    const unpriced = { ...btcItem(), id: 'item-ETH', name: 'ETH', default_price: 0 };
+    const holdings = buildAssetHoldings(
+      [btc, unpriced],
+      [
+        buy(btc, 'Binance Centralized Exchange', '2026-12-01', 0.0026, 2_600_000),
+        buy(unpriced, 'Binance Centralized Exchange', '2026-12-01', 0.0005, 900_000),
+      ]
+    );
+    const s = summarizeHoldings(holdings);
+    expect(s.openInstrumentCount).toBe(2);
+    expect(s.missingPriceCount).toBe(1);
+  });
+
+  it('stock TETAP memakai asset_lot_size sebagai rasio lembar-per-lot', () => {
     seq = 0;
     const bmri = instrument('BMRI', { asset_class: 'stock', asset_lot_size: 100, default_price: 4270 });
     const holdings = buildAssetHoldings(
       [bmri],
       [buy(bmri, 'Sinarmas Sekuritas', '2026-07-16', 3, 1_282_797)]
     );
-    expect(holdings[0].totalQuantity).toBe(3); // dari transaksi, bukan asset_lot_size (100)
-    expect(holdings[0].lotSize).toBe(100); // tetap rasio lembar-per-lot, bukan di-override ke 1
+    expect(holdings[0].totalQuantity).toBe(3);
+    expect(holdings[0].lotSize).toBe(100);
+    expect(holdings[0].marketValue).toBe(3 * 100 * 4270);
   });
 });
 

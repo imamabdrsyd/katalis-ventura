@@ -252,28 +252,21 @@ export default function AssetInstrumentPage() {
             </thead>
             <tbody>
               {holding.positions.map((p) => {
-                // Crypto: Unit total di KPI card di atas di-canon dari
-                // catalog_items.asset_lot_size (bukan SUM transaksi), karena
-                // qty per transaksi rawan salah/data eksperimen tidak
-                // merepresentasikan kuantitas riil (pecahan mikro seperti
-                // 0,00302599 BTC). Breakdown per-custodian belum punya
-                // sumber unit yang sama-sama valid, jadi kolom Unit &
-                // Avg Price per baris disembunyikan untuk crypto — hanya
-                // cost basis & realized P/L (murni dari transaksi, tidak
-                // butuh kuantitas) yang tetap ditampilkan per broker.
-                const isCrypto = holding.assetClass === 'crypto';
+                // Kuantitas per kustodian dan total di KPI card bersumber sama
+                // (SUM transaksi per broker), jadi kolom Unit & Avg Price tampil
+                // untuk semua kelas, termasuk crypto.
                 return (
                   <tr key={p.custodian} className="border-b border-gray-200 dark:border-gray-700 last:border-0">
                     <td className="px-4 py-3.5 font-medium text-gray-800 dark:text-gray-100">{p.custodian}</td>
                     <Td align="right">
-                      {!isCrypto && p.quantity > 0 ? (
+                      {p.quantity > 0 ? (
                         formatQuantity(p.quantity)
                       ) : (
                         <span className="text-gray-400 dark:text-gray-500">—</span>
                       )}
                     </Td>
                     <Td align="right">
-                      {!isCrypto && p.quantity > 0 ? formatUnitPrice(p.avgCost / holding.lotSize) : '—'}
+                      {p.quantity > 0 ? formatUnitPrice(p.avgCost / holding.lotSize) : '—'}
                     </Td>
                     <Td align="right">{formatCurrency(p.costBasis)}</Td>
                     <td className="px-4 py-3.5 text-right">

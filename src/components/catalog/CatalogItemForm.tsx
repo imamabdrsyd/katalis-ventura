@@ -298,10 +298,14 @@ export function CatalogItemForm({
       cost_price: isProduct && formData.track_stock ? Math.max(0, formData.cost_price ?? 0) : 0,
       // Instrumen investasi hanya masuk akal untuk item produk di bisnis dagang
       // sektor finance. Melepas kelas aset mengembalikan lot size ke 1 supaya
-      // tidak ada sisa nilai menggantung.
+      // tidak ada sisa nilai menggantung. Crypto juga selalu 1: kuantitas &
+      // harga sama-sama per coin — menyimpan 1 sekaligus membersihkan sisa
+      // "Jumlah yang Dipegang" lama saat item crypto disunting.
       asset_class: canMarkAsset ? (formData.asset_class ?? null) : null,
       asset_lot_size:
-        canMarkAsset && formData.asset_class ? Math.max(Number(formData.asset_lot_size) || 1, 0.00000001) : 1,
+        canMarkAsset && formData.asset_class && formData.asset_class !== 'crypto'
+          ? Math.max(Number(formData.asset_lot_size) || 1, 0.00000001)
+          : 1,
       image_url: hasImage ? formData.image_url : null,
       image_fit: hasImage ? (formData.image_fit ?? 'cover') : null,
       image_position_x: hasImage && formData.image_fit === 'cover' ? (formData.image_position_x ?? 50) : null,
@@ -686,18 +690,16 @@ export function CatalogItemForm({
                 </p>
               </div>
 
-              {formData.asset_class && (
+              {/* Crypto tidak punya lot: kuantitas & harga sama-sama per coin,
+                  jadi field rasio disembunyikan dan diganti penjelasan bahwa
+                  jumlah coin dihitung dari transaksi (tidak diisi manual). */}
+              {formData.asset_class === 'crypto' && (
+                <p className="text-xs text-gray-400 dark:text-gray-500">{tc.assetCryptoQtyHint}</p>
+              )}
+              {formData.asset_class && formData.asset_class !== 'crypto' && (
                 <div>
-                  {/* Crypto: field ini adalah TOTAL UNIT yang dipegang (canon
-                      Asset Console, bukan rasio konversi) — label & hint beda
-                      dari stock/gold/property, di mana field yang sama berarti
-                      "berapa satuan harga per 1 kuantitas transaksi". */}
                   <NumberStepperField
-                    label={
-                      formData.asset_class === 'crypto'
-                        ? tc.assetCryptoUnitLabel
-                        : tc.assetLotSizeLabel
-                    }
+                    label={tc.assetLotSizeLabel}
                     min={0}
                     value={formData.asset_lot_size ?? 1}
                     onValueChange={(v) =>
@@ -706,7 +708,7 @@ export function CatalogItemForm({
                     unit={formData.unit?.trim() || undefined}
                   />
                   <p className="mt-1.5 text-xs text-gray-400 dark:text-gray-500">
-                    {formData.asset_class === 'crypto' ? tc.assetCryptoUnitHint : tc.assetLotSizeHint}
+                    {tc.assetLotSizeHint}
                   </p>
                 </div>
               )}

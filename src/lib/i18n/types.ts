@@ -832,8 +832,7 @@ export interface Translations {
     assetClassNone: string;
     assetLotSizeLabel: string;
     assetLotSizeHint: string;
-    assetCryptoUnitLabel: string;
-    assetCryptoUnitHint: string;
+    assetCryptoQtyHint: string;
     stockLabel: string;
     stockOut: string;
     addStockTitle: string;

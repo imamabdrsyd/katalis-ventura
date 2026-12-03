@@ -178,7 +178,9 @@ export function maskAmount(formatted: string): string {
  */
 export function formatQuantity(qty: number): string {
   if (!Number.isFinite(qty)) return '0';
-  const rounded = Math.round(qty * 1e6) / 1e6;
+  // Presisi 8 desimal (1 satoshi) — sama dengan roundQty di engine. Pembulatan
+  // 6 desimal dulu menampilkan 0,00000599 BTC sebagai "0,000006".
+  const rounded = Math.round(qty * 1e8) / 1e8;
   return new Intl.NumberFormat('id-ID', { maximumFractionDigits: 8 }).format(rounded);
 }
 

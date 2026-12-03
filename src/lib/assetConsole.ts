@@ -23,6 +23,14 @@ import type { Account, AssetClass, CatalogItem, JournalLine, Transaction } from 
 const EPSILON = 0.01;
 
 /**
+ * Toleransi KUANTITAS — terpisah dari EPSILON rupiah. Kuantitas crypto sah
+ * berada jauh di bawah 0,01 (0,0026 BTC ≈ Rp2,6 juta), jadi membandingkannya
+ * dengan toleransi rupiah membuat posisi terbuka terbaca "tertutup". Nilainya
+ * di bawah resolusi roundQty (1e-8 = 1 satoshi).
+ */
+const QTY_EPSILON = 1e-9;
+
+/**
  * Bersihkan noise pada kuantitas yang DITURUNKAN dari pembagian
  * (costRemoved / avgCostBefore). avgCostBefore sendiri sudah dibulatkan ke sen
  * (mis. 578.310,25), sehingga hasil bagi bisa meleset ke digit ke-6/7 —
@@ -287,10 +295,31 @@ function custodianOf(tx: Transaction): string {
   return tx.name?.trim() || tx.contact?.name?.trim() || '—';
 }
 
+/**
+ * Kuantitas dari `meta.unit_breakdown.quantity` — SATU sumber untuk semua
+ * kelas aset, apa pun `currency_code` transaksinya. Transaksi berdenominasi
+ * USD tetap menulis kuantitas dalam satuan instrumen (coin/lot), dan nilainya
+ * (`amount`, journal_lines) sudah dalam rupiah fungsional (§4), jadi tidak ada
+ * konversi kurs yang perlu dilakukan di sini.
+ */
 function quantityOf(tx: Transaction): number | null {
   const raw = tx.meta?.unit_breakdown?.quantity;
   const qty = Number(raw);
   return Number.isFinite(qty) && qty > 0 ? qty : null;
+}
+
+/**
+ * Berapa satuan harga per 1 kuantitas transaksi.
+ *
+ * Crypto dikunci 1: kuantitas transaksi dan harga sama-sama per coin, tidak
+ * ada konsep lot. Kolom `asset_lot_size` pada baris crypto lama bisa berisi
+ * "Jumlah yang Dipegang" — angka saldo manual dari override 2 Agt 2026 yang
+ * sudah dicabut (§28.4a) — sehingga SENGAJA diabaikan, bukan dibaca sebagai
+ * rasio. Membacanya akan mengalikan nilai pasar dengan saldo lama.
+ */
+function lotSizeOf(item: CatalogItem): number {
+  if (item.asset_class === 'crypto') return 1;
+  return Number(item.asset_lot_size) || 1;
 }
 
 /**
@@ -300,7 +329,7 @@ function quantityOf(tx: Transaction): number | null {
  * cost basis yang dilepas saat jual bergantung pada rata-rata SAAT ITU.
  */
 function buildHolding(item: CatalogItem, txs: Transaction[]): AssetHolding {
-  const lotSize = Number(item.asset_lot_size) || 1;
+  const lotSize = lotSizeOf(item);
   const lastPrice = Number(item.default_price) || 0;
 
   const ordered = [...txs].sort((a, b) => {
@@ -393,31 +422,20 @@ function buildHolding(item: CatalogItem, txs: Transaction[]): AssetHolding {
       avgCost: s.quantity > 0 ? s.costBasis / s.quantity : 0,
       realizedPl: s.realizedPl,
     }))
-    .filter((p) => p.quantity > EPSILON || Math.abs(p.costBasis) > EPSILON || Math.abs(p.realizedPl) > EPSILON)
+    .filter((p) => p.quantity > QTY_EPSILON || Math.abs(p.costBasis) > EPSILON || Math.abs(p.realizedPl) > EPSILON)
     .sort((a, b) => b.costBasis - a.costBasis);
 
   const totalCostBasis = positions.reduce((s, p) => s + p.costBasis, 0);
   const realizedPl = positions.reduce((s, p) => s + p.realizedPl, 0);
 
-  // Crypto SEMENTARA canon dari catalog, bukan SUM(transaksi): transaksi
-  // crypto riil selalu pecahan mikro (mis. 0,00302599 BTC — 1 coin ~Rp1,1M),
-  // dan mengagregasi unit_breakdown antar-transaksi rawan salah/data
-  // eksperimen ("beli 3 Coin @1jt" — jelas bukan harga BTC riil) bocor jadi
-  // Balance yang tidak masuk akal. asset_lot_size dipakai sebagai OVERRIDE
-  // total unit yang dipegang (bukan rasio konversi seperti pada stock — 1
-  // lot saham = 100 lembar), diisi manual di form Katalog. Cost basis & avg
-  // cost TETAP dari transaksi seperti biasa, hanya Unit-nya yang diganti.
-  const isCryptoUnitOverride = item.asset_class === 'crypto';
-  const positionQuantity = positions.reduce((s, p) => s + p.quantity, 0);
-  const totalQuantity = isCryptoUnitOverride ? lotSize : positionQuantity;
-  // Saat override aktif, lotSize sudah MENJADI unit itu sendiri — tidak boleh
-  // dikalikan lagi ke market value / avg-per-harga (beda dari stock, di mana
-  // lotSize tetap rasio lembar-per-lot yang harus dikalikan).
-  const effectiveLotSize = isCryptoUnitOverride ? 1 : lotSize;
+  // Kuantitas SELALU = SUM posisi per kustodian, untuk semua kelas termasuk
+  // crypto. Tidak ada sumber kuantitas kedua (lihat §28.4a: override crypto
+  // dari Katalog dicabut karena membuat transaksi beli baru tidak menambah Unit).
+  const totalQuantity = roundQty(positions.reduce((s, p) => s + p.quantity, 0));
 
   const avgCost = totalQuantity > 0 ? totalCostBasis / totalQuantity : 0;
-  const avgCostPerPriceUnit = effectiveLotSize > 0 ? avgCost / effectiveLotSize : 0;
-  const marketValue = totalQuantity * effectiveLotSize * lastPrice;
+  const avgCostPerPriceUnit = lotSize > 0 ? avgCost / lotSize : 0;
+  const marketValue = totalQuantity * lotSize * lastPrice;
   // Tanpa harga pasar, unrealized P/L tidak bermakna — jangan laporkan −100%.
   const unrealizedPl = lastPrice > 0 ? marketValue - totalCostBasis : 0;
 
@@ -426,7 +444,7 @@ function buildHolding(item: CatalogItem, txs: Transaction[]): AssetHolding {
     symbol: item.name,
     assetClass: item.asset_class as AssetClass,
     priceUnit: item.unit?.trim() || '',
-    lotSize: effectiveLotSize,
+    lotSize,
     lastPrice,
     lastPriceUpdatedAt: item.asset_price_updated_at ?? null,
     positions,
@@ -637,7 +655,7 @@ export function summarizeHoldings(holdings: AssetHolding[]): AssetConsoleSummary
     totalUnrealizedPl,
     totalUnrealizedPlPct: totalInvested > 0 ? (totalUnrealizedPl / totalInvested) * 100 : 0,
     totalRealizedPl,
-    openInstrumentCount: holdings.filter((h) => h.totalQuantity > EPSILON).length,
-    missingPriceCount: holdings.filter((h) => h.totalQuantity > EPSILON && !h.hasLivePrice).length,
+    openInstrumentCount: holdings.filter((h) => h.totalQuantity > QTY_EPSILON).length,
+    missingPriceCount: holdings.filter((h) => h.totalQuantity > QTY_EPSILON && !h.hasLivePrice).length,
   };
 }
