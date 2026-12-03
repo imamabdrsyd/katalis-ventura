@@ -1,13 +1,13 @@
 'use client';
 
-import { useState, useMemo, useEffect, useRef, useId } from 'react';
+import { useState, useMemo, useEffect, useRef, useId, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import dynamic from 'next/dynamic';
 import { motion, useReducedMotion, type Variants } from 'framer-motion';
 import { ChevronLeft, ChevronRight, TrendingUp, BarChart3, Target, Wallet, ClipboardList, ArrowUpRight, ArrowDownLeft, ArrowRight } from 'lucide-react';
 import { useDashboard } from '@/hooks/useDashboard';
 import { useLanguage } from '@/context/LanguageContext';
-import { calculateFinancialSummary, calculateCategoryCounts, calculateIncomeStatementMetrics, applyDepreciationToSummary, buildFixedAssetCostMap } from '@/lib/calculations';
+import { calculateFinancialSummary, calculateCategoryCounts, calculateIncomeStatementMetrics, applyDepreciationToSummary, buildFixedAssetCostMap, calculateCashFlow } from '@/lib/calculations';
 import { calculateDepreciationSummary } from '@/lib/accounting/depreciation';
 import { formatCurrency, formatPercentage, formatDateShort } from '@/lib/utils';
 import { CategoryBadge } from '@/components/ui/CategoryBadge';
@@ -55,6 +55,29 @@ const DASHBOARD_STAGGER_VARIANTS: Variants = {
 };
 
 const formatAnimatedCurrency = (value: number) => formatCurrency(value);
+
+/** Badge perubahan nominal (▲ hijau naik / ▼ merah turun) di pojok kartu KPI. */
+function DeltaBadge({ value, title }: { value: number; title: string }) {
+  const tone = value === 0
+    ? 'bg-gray-100 dark:bg-gray-700 text-gray-500 dark:text-gray-400'
+    : value > 0
+      ? 'bg-emerald-50 dark:bg-emerald-900/30 text-emerald-600 dark:text-emerald-400'
+      : 'bg-red-50 dark:bg-red-900/30 text-red-500 dark:text-red-400';
+  return (
+    <div
+      className={`inline-flex items-center gap-0.5 text-[11px] font-semibold px-2 py-0.5 rounded-full tabular-nums ${tone}`}
+      title={title}
+    >
+      {value >= 0 ? (
+        <ArrowUpRight className="w-3 h-3" strokeWidth={2.5} aria-hidden="true" />
+      ) : (
+        <ArrowDownLeft className="w-3 h-3" strokeWidth={2.5} aria-hidden="true" />
+      )}
+      <span className="sr-only">{title}: </span>
+      <span>{value >= 0 ? '+' : '−'}{formatCurrency(Math.abs(value))}</span>
+    </div>
+  );
+}
 const formatAnimatedPercentage = (value: number) => formatPercentage(value);
 
 function formatRelativeTime(createdAt: string, txDate: string): string {
@@ -95,7 +118,9 @@ export default function DashboardPage() {
 
   // --- Global year + month filter ---
   const [selectedYear, setSelectedYear] = useState<number>(() => new Date().getFullYear());
-  const [selectedMonth, setSelectedMonth] = useState<number | null>(null); // null = Yearly, 0-11 = specific month
+  // Default bulan berjalan — pertanyaan pertama pemilik usaha adalah "bulan ini
+  // untung atau rugi?", dan semua laporan juga default ke bulan ini.
+  const [selectedMonth, setSelectedMonth] = useState<number | null>(() => new Date().getMonth()); // null = Yearly, 0-11 = specific month
   const [detailTransaction, setDetailTransaction] = useState<Transaction | null>(null);
   const userPickedYearRef = useRef(false);
   const dashboardAnimationKey = `${selectedYear}-${selectedMonth ?? 'year'}-${transactionsLoading ? 'loading' : 'ready'}`;
@@ -119,15 +144,31 @@ export default function DashboardPage() {
     return sorted;
   }, [transactions]);
 
-  // Kalau tahun sekarang tidak punya transaksi, snap ke tahun terbaru yang ada datanya.
-  // Hanya berlaku untuk initial render — setelah user ganti tahun manual, biarkan.
+  // Kalau bulan berjalan belum punya transaksi, snap ke bulan terakhir yang ada
+  // datanya (dan tahunnya) supaya pembukaan pertama tidak menampilkan Rp0 semua.
+  // Hanya berlaku untuk initial render — setelah user ganti periode manual, biarkan.
   useEffect(() => {
     if (userPickedYearRef.current) return;
     if (transactions.length === 0) return;
-    if (!availableYears.includes(selectedYear)) {
-      setSelectedYear(availableYears[availableYears.length - 1]);
+    const today = new Date();
+    const hasDataIn = (y: number, m: number) =>
+      transactions.some((tx) => {
+        const d = new Date(tx.date);
+        return d.getFullYear() === y && d.getMonth() === m;
+      });
+    if (hasDataIn(today.getFullYear(), today.getMonth())) return;
+    // Transaksi terbaru yang tidak di masa depan (recurring terjadwal diabaikan).
+    let latest: Date | null = null;
+    for (const tx of transactions) {
+      const d = new Date(tx.date);
+      if (d > today) continue;
+      if (!latest || d > latest) latest = d;
     }
-  }, [availableYears, selectedYear, transactions.length]);
+    if (!latest) return;
+    userPickedYearRef.current = true; // snap sekali saja
+    setSelectedYear(latest.getFullYear());
+    setSelectedMonth(latest.getMonth());
+  }, [transactions]);
 
   const minYear = availableYears[0];
   const maxYear = availableYears[availableYears.length - 1];
@@ -156,19 +197,62 @@ export default function DashboardPage() {
     };
   }, [selectedYear, selectedMonth]);
 
-  const summary = useMemo(() => {
-    const baseSummary = calculateFinancialSummary(filteredTransactions);
-    if (!accounts.length) return baseSummary;
-    // Cost map dari SEMUA transaksi (cumulative) — konsisten dgn useIncomeStatement.
-    const fixedAssetCosts = buildFixedAssetCostMap(transactions);
-    const depSummary = calculateDepreciationSummary(
-      accounts,
-      (accountId) => fixedAssetCosts.get(accountId) ?? 0,
-      periodRange.end,
-      periodRange.start
-    );
-    return applyDepreciationToSummary(baseSummary, depSummary.periodDepreciation);
-  }, [filteredTransactions, accounts, transactions, periodRange]);
+  // Ringkasan laba-rugi satu periode, termasuk penyusutan — dipakai untuk periode
+  // terpilih DAN periode pembanding supaya keduanya apel-ke-apel.
+  const summarizePeriod = useCallback(
+    (periodTxns: Transaction[], start: Date, end: Date) => {
+      const baseSummary = calculateFinancialSummary(periodTxns);
+      if (!accounts.length) return baseSummary;
+      // Cost map dari SEMUA transaksi (cumulative) — konsisten dgn useIncomeStatement.
+      const fixedAssetCosts = buildFixedAssetCostMap(transactions);
+      const depSummary = calculateDepreciationSummary(
+        accounts,
+        (accountId) => fixedAssetCosts.get(accountId) ?? 0,
+        end,
+        start
+      );
+      return applyDepreciationToSummary(baseSummary, depSummary.periodDepreciation);
+    },
+    [accounts, transactions]
+  );
+
+  const summary = useMemo(
+    () => summarizePeriod(filteredTransactions, periodRange.start, periodRange.end),
+    [summarizePeriod, filteredTransactions, periodRange]
+  );
+
+  // Periode pembanding: bulan sebelumnya (mode bulanan) atau tahun sebelumnya.
+  const previousPeriod = useMemo(() => {
+    const start = selectedMonth === null
+      ? new Date(selectedYear - 1, 0, 1)
+      : new Date(selectedYear, selectedMonth - 1, 1);
+    const end = selectedMonth === null
+      ? new Date(selectedYear - 1, 11, 31)
+      : new Date(selectedYear, selectedMonth, 0);
+    const txns = transactions.filter((tx) => {
+      const d = new Date(tx.date);
+      return selectedMonth === null
+        ? d.getFullYear() === start.getFullYear()
+        : d.getFullYear() === start.getFullYear() && d.getMonth() === start.getMonth();
+    });
+    const label = selectedMonth === null
+      ? String(start.getFullYear())
+      : start.getFullYear() === selectedYear
+        ? MONTH_LABELS[start.getMonth()]
+        : `${MONTH_LABELS[start.getMonth()]} ${start.getFullYear()}`;
+    return {
+      label,
+      hasData: txns.length > 0,
+      summary: summarizePeriod(txns, start, end),
+    };
+  }, [transactions, selectedYear, selectedMonth, summarizePeriod, MONTH_LABELS]);
+
+  // Perubahan saldo kas selama periode terpilih ("uang saya bertambah/berkurang
+  // berapa?") — saldo kas di kartu sendiri tetap posisi hari ini.
+  const periodCashChange = useMemo(
+    () => calculateCashFlow(filteredTransactions).netCashFlow,
+    [filteredTransactions]
+  );
   const categoryCounts = useMemo(() => calculateCategoryCounts(filteredTransactions), [filteredTransactions]);
 
   // --- Monthly series untuk sparkline KPI cards (basis: tahun terpilih) ---
@@ -212,49 +296,18 @@ export default function DashboardPage() {
 
     return { total, buckets, topDebtors, count: outstanding.length, contactCount: byContact.size };
   }, [transactions]);
-  // --- Revenue: growth comparison ---
-  // Monthly filter: compare vs previous month
-  // Yearly filter: compare total revenue this year vs total revenue last year
+  // --- Revenue: growth comparison vs periode sebelumnya (bulan / tahun) ---
   const revenueGrowthData = useMemo(() => {
     const currentRevenue = summary.totalEarn;
-
-    if (selectedMonth !== null) {
-      // Monthly: compare with previous month
-      const prevMonthDate = new Date(selectedYear, selectedMonth - 1, 1);
-      const prevMonth = prevMonthDate.getMonth();
-      const prevMonthYear = prevMonthDate.getFullYear();
-      const prevRevenue = calculateFinancialSummary(
-        transactions.filter((t) => {
-          const d = new Date(t.date);
-          return d.getMonth() === prevMonth && d.getFullYear() === prevMonthYear;
-        })
-      ).totalEarn;
-
-      if (prevRevenue > 0) {
-        return {
-          growth: ((currentRevenue - prevRevenue) / prevRevenue) * 100,
-          label: `vs ${MONTH_LABELS[prevMonth]}`,
-        };
-      }
-      return { growth: null, label: null, isNew: currentRevenue > 0 };
-    } else {
-      // Yearly: compare total revenue this year vs total revenue last year
-      const lastYearRevenue = calculateFinancialSummary(
-        transactions.filter((t) => {
-          const d = new Date(t.date);
-          return d.getFullYear() === selectedYear - 1;
-        })
-      ).totalEarn;
-
-      if (lastYearRevenue > 0) {
-        return {
-          growth: ((currentRevenue - lastYearRevenue) / lastYearRevenue) * 100,
-          label: `vs ${selectedYear - 1}`,
-        };
-      }
-      return { growth: null, label: null, isNew: currentRevenue > 0 };
+    const prevRevenue = previousPeriod.summary.totalEarn;
+    if (prevRevenue > 0) {
+      return {
+        growth: ((currentRevenue - prevRevenue) / prevRevenue) * 100,
+        label: `vs ${previousPeriod.label}`,
+      };
     }
-  }, [transactions, summary.totalEarn, selectedYear, selectedMonth, MONTH_LABELS]);
+    return { growth: null, label: null, isNew: currentRevenue > 0 };
+  }, [summary.totalEarn, previousPeriod]);
 
   // Periode ROI:
   // - Jika business.operations_start_date di-set → hitung sejak tanggal tsb
@@ -319,11 +372,6 @@ export default function DashboardPage() {
       ? (summary.netProfit / summary.totalEarn) * 100
       : null;
 
-  const totalExpenses = summary.totalOpex + summary.totalVar + summary.totalTax + summary.totalInterest;
-  const expenseRatio =
-    summary.totalEarn > 0
-      ? (totalExpenses / summary.totalEarn) * 100
-      : null;
 
   // --- ROI: Net Profit / invested capital ---
   // Jika operations_start_date di-set, hitung net profit hanya dari transaksi
@@ -370,10 +418,14 @@ export default function DashboardPage() {
       ? Math.floor(balanceSheet.assets.cash / avgMonthlyExpense)
       : null;
 
-  const cashVsRevenue =
-    summary.totalEarn > 0 && balanceSheet.assets.cash >= 0
-      ? (balanceSheet.assets.cash / summary.totalEarn) * 100
-      : null;
+  const profitDelta = summary.netProfit - previousPeriod.summary.netProfit;
+
+  const periodStartStr = selectedMonth === null
+    ? `${selectedYear}-01-01`
+    : `${selectedYear}-${String(selectedMonth + 1).padStart(2, '0')}-01`;
+  const periodEndStr = selectedMonth === null
+    ? `${selectedYear}-12-31`
+    : lastDayOfMonthLocal(selectedYear, selectedMonth);
 
 
   return (
@@ -419,7 +471,10 @@ export default function DashboardPage() {
           <div className="overflow-x-auto [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
             <div className="inline-flex items-center min-w-max">
               <button
-                onClick={() => setSelectedMonth(null)}
+                onClick={() => {
+                  userPickedYearRef.current = true;
+                  setSelectedMonth(null);
+                }}
                 className={`relative px-4 py-1.5 text-sm rounded-full transition-colors ${
                   selectedMonth === null
                     ? 'text-primary-500 dark:text-primary-400 font-bold'
@@ -438,7 +493,10 @@ export default function DashboardPage() {
               {MONTH_LABELS.map((label, i) => (
                 <button
                   key={i}
-                  onClick={() => setSelectedMonth(i)}
+                  onClick={() => {
+                    userPickedYearRef.current = true;
+                    setSelectedMonth(i);
+                  }}
                   className={`relative px-4 py-1.5 text-sm rounded-full transition-colors ${
                     selectedMonth === i
                       ? 'text-primary-500 dark:text-primary-400 font-bold'
@@ -470,11 +528,101 @@ export default function DashboardPage() {
         animate="visible"
         variants={shouldReduceMotion ? undefined : DASHBOARD_STAGGER_VARIANTS}
       >
+        {/* Urutan untuk pemilik usaha: untung/rugi → uang di mana → omzet → ROI (metrik investor). */}
+        {/* Profit / Loss */}
+        <motion.div variants={shouldReduceMotion ? undefined : DASHBOARD_ITEM_VARIANTS}>
+          <div
+            className="card cursor-pointer flex flex-col group"
+            onClick={() => router.push(`/income-statement?startDate=${periodStartStr}&endDate=${periodEndStr}&scrollTo=net-income`)}
+          >
+            <div className="flex items-start justify-between mb-3">
+              <div className="w-10 h-10 rounded-xl bg-gray-100 dark:bg-gray-700 text-gray-500 dark:text-gray-400 flex items-center justify-center transition-colors duration-200 group-hover:bg-gray-900 group-hover:text-white dark:group-hover:bg-gray-100 dark:group-hover:text-gray-900">
+                <BarChart3 className="w-5 h-5" />
+              </div>
+              {!transactionsLoading && previousPeriod.hasData && (
+                <DeltaBadge
+                  value={profitDelta}
+                  title={t.dashboard.profitChangeVs.replace('{period}', previousPeriod.label)}
+                />
+              )}
+            </div>
+            <div className="text-[11px] font-semibold text-gray-400 dark:text-gray-500 uppercase tracking-wider mb-1 transition-colors duration-200 group-hover:text-gray-900 dark:group-hover:text-gray-100">{t.dashboard.profitLoss}</div>
+            <div className={`text-xl md:text-2xl font-bold break-all tabular-nums ${summary.netProfit === 0 ? 'text-gray-500 dark:text-gray-400' : summary.netProfit > 0 ? 'text-emerald-500 dark:text-emerald-400' : 'text-red-500 dark:text-red-400'}`}>
+              {transactionsLoading ? '...' : (
+                <AnimatedNumber
+                  value={summary.netProfit}
+                  formatter={formatAnimatedCurrency}
+                  replayKey={dashboardAnimationKey}
+                />
+              )}
+            </div>
+            <div className="text-xs text-gray-500 dark:text-gray-400 mt-1">
+              {transactionsLoading
+                ? '...'
+                : netMargin !== null
+                  ? t.dashboard.margin.replace('{n}', netMargin.toFixed(1))
+                  : '—'}
+              {!transactionsLoading && previousPeriod.hasData && (
+                <span className="text-gray-400 dark:text-gray-500"> · {t.dashboard.vsMonth.replace('{month}', previousPeriod.label)}</span>
+              )}
+            </div>
+            {monthlySeries.netProfit.some((v) => v !== 0) && (
+              <div className={`mt-3 ${summary.netProfit >= 0 ? 'text-emerald-500 dark:text-emerald-400' : 'text-red-500 dark:text-red-400'}`}>
+                <Sparkline data={monthlySeries.netProfit} height={28} variant="bar" />
+              </div>
+            )}
+          </div>
+        </motion.div>
+
+        {/* Cash Balance */}
+        <motion.div variants={shouldReduceMotion ? undefined : DASHBOARD_ITEM_VARIANTS}>
+          <div
+            className="card cursor-pointer flex flex-col group"
+            onClick={() => router.push('/balance-sheet?focus=cash')}
+          >
+            <div className="flex items-start justify-between mb-3">
+              <div className="w-10 h-10 rounded-xl bg-gray-100 dark:bg-gray-700 text-gray-500 dark:text-gray-400 flex items-center justify-center transition-colors duration-200 group-hover:bg-gray-900 group-hover:text-white dark:group-hover:bg-gray-100 dark:group-hover:text-gray-900">
+                <Wallet className="w-5 h-5" />
+              </div>
+              {!transactionsLoading && periodCashChange !== 0 && (
+                <DeltaBadge
+                  value={periodCashChange}
+                  title={t.dashboard.cashChangeInPeriod.replace('{period}', selectedPeriodLabel)}
+                />
+              )}
+            </div>
+            <div className="text-[11px] font-semibold text-gray-400 dark:text-gray-500 uppercase tracking-wider mb-1 transition-colors duration-200 group-hover:text-gray-900 dark:group-hover:text-gray-100">{t.dashboard.cashBalance}</div>
+            <div className="text-xl md:text-2xl font-bold text-gray-900 dark:text-gray-100 break-all tabular-nums">
+              {transactionsLoading ? '...' : (
+                <AnimatedNumber
+                  value={balanceSheet.assets.cash}
+                  formatter={formatAnimatedCurrency}
+                  replayKey={dashboardAnimationKey}
+                />
+              )}
+            </div>
+            <div className="text-xs text-gray-500 dark:text-gray-400 mt-1">
+              {t.dashboard.cashAndBank}
+              {cashRunwayMonths !== null && cashRunwayMonths > 0 && (
+                <span className="text-gray-400 dark:text-gray-500"> · {t.dashboard.cashRunway.replace('{n}', String(cashRunwayMonths))}</span>
+              )}
+            </div>
+            {/* Runway bar: 12 bulan = full */}
+            <div className="mt-3 h-1.5 rounded-full bg-gray-100 dark:bg-gray-700 overflow-hidden">
+              {!transactionsLoading && cashRunwayMonths !== null && cashRunwayMonths > 0 && (
+                <div
+                  className={`h-full rounded-full ${cashRunwayMonths >= 3 ? 'bg-primary-500 dark:bg-primary-400' : 'bg-red-400 dark:bg-red-500'}`}
+                  style={{ width: `${Math.min(100, (cashRunwayMonths / 12) * 100)}%` }}
+                />
+              )}
+            </div>
+          </div>
+        </motion.div>
         {/* Revenue */}
         <motion.div variants={shouldReduceMotion ? undefined : DASHBOARD_ITEM_VARIANTS}>
           <div
             className="card cursor-pointer flex flex-col group"
-            onClick={() => router.push('/transactions?category=EARN')}
+            onClick={() => router.push(`/transactions?category=EARN&start=${periodStartStr}&end=${periodEndStr}`)}
           >
             <div className="flex items-start justify-between mb-3">
               <div className="w-10 h-10 rounded-xl bg-gray-100 dark:bg-gray-700 text-gray-500 dark:text-gray-400 flex items-center justify-center transition-colors duration-200 group-hover:bg-gray-900 group-hover:text-white dark:group-hover:bg-gray-100 dark:group-hover:text-gray-900">
@@ -518,60 +666,6 @@ export default function DashboardPage() {
           </div>
         </motion.div>
 
-        {/* Profit / Loss */}
-        <motion.div variants={shouldReduceMotion ? undefined : DASHBOARD_ITEM_VARIANTS}>
-          <div
-            className="card cursor-pointer flex flex-col group"
-            onClick={() => {
-              const start = selectedMonth === null
-                ? `${selectedYear}-01-01`
-                : `${selectedYear}-${String(selectedMonth + 1).padStart(2, '0')}-01`;
-              const end = selectedMonth === null
-                ? `${selectedYear}-12-31`
-                : lastDayOfMonthLocal(selectedYear, selectedMonth);
-              router.push(`/income-statement?startDate=${start}&endDate=${end}&scrollTo=net-income`);
-            }}
-          >
-            <div className="flex items-start justify-between mb-3">
-              <div className="w-10 h-10 rounded-xl bg-gray-100 dark:bg-gray-700 text-gray-500 dark:text-gray-400 flex items-center justify-center transition-colors duration-200 group-hover:bg-gray-900 group-hover:text-white dark:group-hover:bg-gray-100 dark:group-hover:text-gray-900">
-                <BarChart3 className="w-5 h-5" />
-              </div>
-              {!transactionsLoading && netMargin !== null && (
-                <div className="text-[11px] font-semibold">
-                  <span className="text-gray-500 dark:text-gray-400">
-                    {t.dashboard.margin.replace('{n}%', '').trim()}{' '}
-                  </span>
-                  <span className={netMargin === 0 ? 'text-gray-500 dark:text-gray-400' : netMargin > 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-500 dark:text-red-400'}>
-                    {netMargin.toFixed(1)}%
-                  </span>
-                </div>
-              )}
-            </div>
-            <div className="text-[11px] font-semibold text-gray-400 dark:text-gray-500 uppercase tracking-wider mb-1 transition-colors duration-200 group-hover:text-gray-900 dark:group-hover:text-gray-100">{t.dashboard.profitLoss}</div>
-            <div className={`text-xl md:text-2xl font-bold break-all tabular-nums ${summary.netProfit === 0 ? 'text-gray-500 dark:text-gray-400' : summary.netProfit > 0 ? 'text-emerald-500 dark:text-emerald-400' : 'text-red-500 dark:text-red-400'}`}>
-              {transactionsLoading ? '...' : (
-                <AnimatedNumber
-                  value={summary.netProfit}
-                  formatter={formatAnimatedCurrency}
-                  replayKey={dashboardAnimationKey}
-                />
-              )}
-            </div>
-            <div className="text-xs text-gray-500 dark:text-gray-400 mt-1">
-              {transactionsLoading
-                ? '...'
-                : expenseRatio !== null
-                  ? t.dashboard.ofRevenueUsed.replace('{n}', expenseRatio.toFixed(1))
-                  : '—'}
-            </div>
-            {monthlySeries.netProfit.some((v) => v !== 0) && (
-              <div className={`mt-3 ${summary.netProfit >= 0 ? 'text-emerald-500 dark:text-emerald-400' : 'text-red-500 dark:text-red-400'}`}>
-                <Sparkline data={monthlySeries.netProfit} height={28} variant="bar" />
-              </div>
-            )}
-          </div>
-        </motion.div>
-
         {/* ROI */}
         <motion.div variants={shouldReduceMotion ? undefined : DASHBOARD_ITEM_VARIANTS}>
           <div className="card flex flex-col group">
@@ -605,7 +699,7 @@ export default function DashboardPage() {
             </div>
             <div className="text-xs text-gray-500 dark:text-gray-400 mt-1">
               {roiPeriod?.basis === 'operations_start'
-                ? `Sejak ${roiPeriod.sinceLabel}`
+                ? t.dashboard.roiPeriodSince.replace('{date}', roiPeriod.sinceLabel)
                 : t.dashboard.allTime}
               {roiPeriod && (
                 <span className="text-gray-400 dark:text-gray-500"> · {t.dashboard.roiPeriodMonths.replace('{n}', String(roiPeriod.months))}</span>
@@ -628,49 +722,6 @@ export default function DashboardPage() {
           </div>
         </motion.div>
 
-        {/* Cash Balance */}
-        <motion.div variants={shouldReduceMotion ? undefined : DASHBOARD_ITEM_VARIANTS}>
-          <div
-            className="card cursor-pointer flex flex-col group"
-            onClick={() => router.push('/general-ledger?filterType=ASSET')}
-          >
-            <div className="flex items-start justify-between mb-3">
-              <div className="w-10 h-10 rounded-xl bg-gray-100 dark:bg-gray-700 text-gray-500 dark:text-gray-400 flex items-center justify-center transition-colors duration-200 group-hover:bg-gray-900 group-hover:text-white dark:group-hover:bg-gray-100 dark:group-hover:text-gray-900">
-                <Wallet className="w-5 h-5" />
-              </div>
-              {!transactionsLoading && cashRunwayMonths !== null && cashRunwayMonths > 0 && (
-                <div className="text-[11px] text-gray-500 dark:text-gray-400">
-                  ~{cashRunwayMonths}mo runway
-                </div>
-              )}
-            </div>
-            <div className="text-[11px] font-semibold text-gray-400 dark:text-gray-500 uppercase tracking-wider mb-1 transition-colors duration-200 group-hover:text-gray-900 dark:group-hover:text-gray-100">{t.dashboard.cashBalance}</div>
-            <div className="text-xl md:text-2xl font-bold text-gray-900 dark:text-gray-100 break-all tabular-nums">
-              {transactionsLoading ? '...' : (
-                <AnimatedNumber
-                  value={balanceSheet.assets.cash}
-                  formatter={formatAnimatedCurrency}
-                  replayKey={dashboardAnimationKey}
-                />
-              )}
-            </div>
-            <div className="text-xs text-gray-500 dark:text-gray-400 mt-1">
-              {t.dashboard.cashAndBank}
-              {cashVsRevenue !== null && (
-                <span className="text-gray-400 dark:text-gray-500"> · {cashVsRevenue.toFixed(0)}% rev</span>
-              )}
-            </div>
-            {/* Runway bar: 12 bulan = full */}
-            <div className="mt-3 h-1.5 rounded-full bg-gray-100 dark:bg-gray-700 overflow-hidden">
-              {!transactionsLoading && cashRunwayMonths !== null && cashRunwayMonths > 0 && (
-                <div
-                  className={`h-full rounded-full ${cashRunwayMonths >= 3 ? 'bg-primary-500 dark:bg-primary-400' : 'bg-red-400 dark:bg-red-500'}`}
-                  style={{ width: `${Math.min(100, (cashRunwayMonths / 12) * 100)}%` }}
-                />
-              )}
-            </div>
-          </div>
-        </motion.div>
       </motion.div>
 
       {/* Monitoring Chart + Expense Breakdown */}

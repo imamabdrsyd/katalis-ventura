@@ -107,6 +107,15 @@ function GeneralLedgerPageInner() {
     }
   }, [searchParams, setFilterType]);
 
+  // ?account=<id> (mis. dari rincian Kas & Bank / liabilitas di Neraca) → langsung
+  // buka buku besar akun itu. Dijalankan setelah daftar akun termuat supaya tidak
+  // ditimpa default "akun kas pertama" di useGeneralLedger.
+  const accountParam = searchParams.get('account');
+  useEffect(() => {
+    if (!accountParam || accounts.length === 0) return;
+    if (accounts.some((a) => a.id === accountParam)) setSelectedAccountId(accountParam);
+  }, [accountParam, accounts, setSelectedAccountId]);
+
   if (!activeBusiness && !loading) {
     return (
       <div className="p-4 md:p-6">

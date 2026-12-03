@@ -1,13 +1,63 @@
 'use client';
 
-import { Suspense } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Scale, Download, FileText, FileSpreadsheet, CheckCircle, AlertCircle, ArrowUpRight } from 'lucide-react';
+import { useSearchParams } from 'next/navigation';
+import { Scale, Download, FileText, FileSpreadsheet, CheckCircle, AlertCircle, ArrowUpRight, ChevronDown } from 'lucide-react';
+import type { AccountBalanceLine } from '@/lib/calculations';
 import { useBalanceSheet } from '@/hooks/useBalanceSheet';
 import { useLanguage } from '@/context/LanguageContext';
 import { formatCurrency } from '@/lib/utils';
 import { ReportSkeleton } from '@/components/ui/PageSkeleton';
 import { AnimatedNumber } from '@/components/ui/AnimatedNumber';
+
+/**
+ * Baris rincian per akun di bawah angka neraca; tiap baris membuka Buku Besar
+ * akun tsb. `prominent` = baris utama seksi (liabilitas), bukan sub-baris.
+ */
+function AccountBreakdownRows({
+  id,
+  lines,
+  linkTitle,
+  prominent = false,
+}: {
+  id?: string;
+  lines: AccountBalanceLine[];
+  linkTitle: string;
+  prominent?: boolean;
+}) {
+  return (
+    <ul id={id} className={prominent ? '' : 'mb-1'}>
+      {lines.map((line) => (
+        <li key={line.accountId}>
+          <Link
+            href={`/general-ledger?account=${line.accountId}`}
+            title={linkTitle}
+            className={`group flex justify-between items-center rounded-lg transition-colors hover:bg-gray-50 dark:hover:bg-gray-800/60 ${
+              prominent ? 'py-2 pl-4 min-h-[40px]' : 'py-1.5 pl-8 min-h-[36px] text-sm'
+            }`}
+          >
+            <span className={`flex items-center gap-1 ${prominent ? 'text-gray-700 dark:text-gray-300' : 'text-gray-500 dark:text-gray-400'}`}>
+              {line.accountName}
+              <ArrowUpRight className="w-3.5 h-3.5 opacity-0 group-hover:opacity-100 transition-opacity" aria-hidden="true" />
+            </span>
+            <span
+              className={`tabular-nums ${prominent ? 'font-semibold' : ''} ${
+                line.balance < 0
+                  ? 'text-red-500 dark:text-red-400'
+                  : prominent
+                    ? 'text-gray-900 dark:text-gray-100'
+                    : 'text-gray-600 dark:text-gray-300'
+              }`}
+            >
+              {formatCurrency(line.balance)}
+            </span>
+          </Link>
+        </li>
+      ))}
+    </ul>
+  );
+}
 
 function BalanceSheetPageInner() {
   const { t, locale } = useLanguage();
@@ -22,9 +72,22 @@ function BalanceSheetPageInner() {
     balanceSheet,
     capTable,
     isBalanced,
+    cashBreakdown,
+    liabilityBreakdown,
     handleExportPDF,
     handleExportExcel,
   } = useBalanceSheet();
+
+  // ?focus=cash (dari kartu Saldo Kas di dashboard) → rincian rekening terbuka
+  // dan baris Kas & Bank digulir ke layar.
+  const searchParams = useSearchParams();
+  const focusCash = searchParams.get('focus') === 'cash';
+  const [cashExpanded, setCashExpanded] = useState(focusCash);
+  useEffect(() => {
+    if (!focusCash || loading) return;
+    setCashExpanded(true);
+    document.getElementById('bs-cash')?.scrollIntoView({ block: 'center' });
+  }, [focusCash, loading]);
 
   if (loading) {
     return <ReportSkeleton />;
@@ -177,12 +240,38 @@ function BalanceSheetPageInner() {
                 <span className="w-1 h-3.5 rounded-full bg-blue-500 dark:bg-blue-400" />
                 <h3 className="text-[11px] font-semibold uppercase tracking-[0.08em] text-blue-600 dark:text-blue-400">{t.balanceSheetPage.currentAssets}</h3>
               </div>
-              <div className="flex justify-between py-2 pl-4">
-                <span className="text-gray-700 dark:text-gray-300">{t.balanceSheetPage.cashAndBank}</span>
-                <span className="font-semibold text-gray-900 dark:text-gray-100 tabular-nums">
-                  {formatCurrency(balanceSheet.assets.cash)}
-                </span>
-              </div>
+              {cashBreakdown.length > 0 ? (
+                <div id="bs-cash" className="scroll-mt-24">
+                  <button
+                    type="button"
+                    onClick={() => setCashExpanded((v) => !v)}
+                    aria-expanded={cashExpanded}
+                    aria-controls="bs-cash-breakdown"
+                    className="w-full flex justify-between items-center py-2 pl-4 min-h-[44px] rounded-lg text-left hover:bg-gray-50 dark:hover:bg-gray-800/60 transition-colors"
+                  >
+                    <span className="flex items-center gap-1.5 text-gray-700 dark:text-gray-300">
+                      {t.balanceSheetPage.cashAndBank}
+                      <ChevronDown
+                        className={`w-4 h-4 text-gray-400 transition-transform ${cashExpanded ? 'rotate-180' : ''}`}
+                        aria-hidden="true"
+                      />
+                    </span>
+                    <span className="font-semibold text-gray-900 dark:text-gray-100 tabular-nums">
+                      {formatCurrency(balanceSheet.assets.cash)}
+                    </span>
+                  </button>
+                  {cashExpanded && (
+                    <AccountBreakdownRows id="bs-cash-breakdown" lines={cashBreakdown} linkTitle={t.balanceSheetPage.viewInLedger} />
+                  )}
+                </div>
+              ) : (
+                <div className="flex justify-between py-2 pl-4">
+                  <span className="text-gray-700 dark:text-gray-300">{t.balanceSheetPage.cashAndBank}</span>
+                  <span className="font-semibold text-gray-900 dark:text-gray-100 tabular-nums">
+                    {formatCurrency(balanceSheet.assets.cash)}
+                  </span>
+                </div>
+              )}
               {balanceSheet.assets.inventory !== 0 && (
                 <div className="flex justify-between py-2 pl-4">
                   <span className="text-gray-700 dark:text-gray-300">{t.balanceSheetPage.inventory}</span>
@@ -279,12 +368,18 @@ function BalanceSheetPageInner() {
                 <span className="w-1 h-3.5 rounded-full bg-amber-500 dark:bg-amber-400" />
                 <h3 className="text-[11px] font-semibold uppercase tracking-[0.08em] text-amber-600 dark:text-amber-400">{t.balanceSheetPage.liabilities}</h3>
               </div>
-              <div className="flex justify-between py-2 pl-4">
-                <span className="text-gray-700 dark:text-gray-300">{t.balanceSheetPage.loans}</span>
-                <span className="font-semibold text-gray-900 dark:text-gray-100 tabular-nums">
-                  {formatCurrency(balanceSheet.liabilities.loans)}
-                </span>
-              </div>
+              {/* Per akun (Hutang Usaha, Hutang Bank, …) — dulu satu baris "Pinjaman"
+                  yang ikut menamai utang usaha & pajak sebagai pinjaman. */}
+              {liabilityBreakdown.length > 0 ? (
+                <AccountBreakdownRows lines={liabilityBreakdown} linkTitle={t.balanceSheetPage.viewInLedger} prominent />
+              ) : (
+                <div className="flex justify-between py-2 pl-4">
+                  <span className="text-gray-700 dark:text-gray-300">{t.balanceSheetPage.loans}</span>
+                  <span className="font-semibold text-gray-900 dark:text-gray-100 tabular-nums">
+                    {formatCurrency(balanceSheet.liabilities.loans)}
+                  </span>
+                </div>
+              )}
               <div className="flex justify-between py-3 bg-gray-50 dark:bg-gray-800 px-4 font-semibold border-t border-gray-200 dark:border-gray-700 mt-2">
                 <span className="text-gray-800 dark:text-gray-100">{t.balanceSheetPage.totalLiabilities}</span>
                 <span className="text-gray-800 dark:text-gray-100 tabular-nums">

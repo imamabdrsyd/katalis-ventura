@@ -1241,6 +1241,71 @@ export function calculateInitialCapital(transactions: Transaction[]): number {
 // Logikanya juga salah: setiap debit ASSET non-kas dihitung CAPEX, sehingga pembelian
 // persediaan & piutang ikut terhitung sebagai belanja modal.
 
+/** Saldo satu akun untuk rincian laporan (mis. Kas & Bank per rekening di Neraca). */
+export interface AccountBalanceLine {
+  accountId: string;
+  accountCode: string;
+  accountName: string;
+  /** Saldo menurut saldo normal akun: ASSET/EXPENSE = debit − kredit, lainnya = kredit − debit. */
+  balance: number;
+}
+
+/**
+ * Saldo per akun untuk akun yang lolos `predicate`, dari transaksi double-entry
+ * & multi-line (jurnal penutup diabaikan, sama dengan `calculateBalanceSheet`).
+ * Dipakai untuk RINCIAN di bawah angka agregat neraca — mis. "Kas & Bank" dipecah
+ * per rekening, liabilitas per akun — supaya pemilik usaha bisa menjawab "uang
+ * saya di rekening mana?". Transaksi legacy (non double-entry) tidak punya akun
+ * sehingga tidak ikut; DB sudah zero-legacy per Mei 2026.
+ *
+ * Akun bersaldo nol dibuang; hasil diurutkan per kode akun.
+ */
+export function calculateAccountBalances(
+  transactions: Transaction[],
+  predicate: (account: Account) => boolean
+): AccountBalanceLine[] {
+  const byId = new Map<string, { account: Account; debit: number; credit: number }>();
+  const add = (account: Account | undefined | null, debit: number, credit: number) => {
+    if (!account || !predicate(account)) return;
+    const entry = byId.get(account.id) ?? { account, debit: 0, credit: 0 };
+    entry.debit += debit;
+    entry.credit += credit;
+    byId.set(account.id, entry);
+  };
+
+  for (const t of transactions) {
+    if (isClosingEntry(t)) continue;
+    if (t.is_multi_line) {
+      for (const line of t.journal_lines ?? []) {
+        add(line.account as Account | undefined, Number(line.debit_amount) || 0, Number(line.credit_amount) || 0);
+      }
+    } else if (t.is_double_entry) {
+      const amount = Number(t.amount) || 0;
+      add(t.debit_account as Account | undefined, amount, 0);
+      add(t.credit_account as Account | undefined, 0, amount);
+    }
+  }
+
+  const lines: AccountBalanceLine[] = [];
+  for (const { account, debit, credit } of byId.values()) {
+    const debitNormal = account.account_type === 'ASSET' || account.account_type === 'EXPENSE';
+    const balance = debitNormal ? debit - credit : credit - debit;
+    if (Math.abs(balance) < 0.005) continue;
+    lines.push({
+      accountId: account.id,
+      accountCode: account.account_code,
+      accountName: account.account_name,
+      balance,
+    });
+  }
+  return lines.sort((a, b) => a.accountCode.localeCompare(b.accountCode, undefined, { numeric: true }));
+}
+
+/** Predikat akun kas/setara kas — aturan sama dengan `classifyAsset` di neraca. */
+export function isCashBalanceAccount(account: Account): boolean {
+  return account.account_type === 'ASSET' && (account.is_cash_equivalent === true || isCashAccount(account.account_code));
+}
+
 // Calculate balance sheet using double-entry bookkeeping
 // Capital should come from business settings (capital_investment), not calculated from transactions
 export function calculateBalanceSheet(

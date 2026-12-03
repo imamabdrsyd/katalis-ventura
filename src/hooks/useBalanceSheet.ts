@@ -3,7 +3,14 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useBusinessContext } from '@/context/BusinessContext';
-import { calculateBalanceSheet, calculateCapTable, filterTransactionsUpToDate } from '@/lib/calculations';
+import {
+  calculateBalanceSheet,
+  calculateCapTable,
+  filterTransactionsUpToDate,
+  calculateAccountBalances,
+  isCashBalanceAccount,
+  type AccountBalanceLine,
+} from '@/lib/calculations';
 import { runExportToast } from '@/lib/exportToast';
 import * as accountsApi from '@/lib/api/accounts';
 import * as transactionsApi from '@/lib/api/transactions';
@@ -26,6 +33,10 @@ export interface UseBalanceSheetReturn {
   balanceSheet: ReturnType<typeof calculateBalanceSheet>;
   capTable: ReturnType<typeof calculateCapTable>;
   isBalanced: boolean;
+  /** Rincian "Kas & Bank" per rekening (kosong selama masih memakai cache DB). */
+  cashBreakdown: AccountBalanceLine[];
+  /** Rincian liabilitas per akun (Hutang Usaha, Hutang Bank, …). */
+  liabilityBreakdown: AccountBalanceLine[];
   handleExportPDF: () => Promise<void>;
   handleExportExcel: () => Promise<void>;
 }
@@ -93,6 +104,15 @@ export function useBalanceSheet(): UseBalanceSheetReturn {
       new Date(asOfDate)
     ),
     [cumulativeTransactions, capital, accounts, asOfDate]
+  );
+
+  const cashBreakdown = useMemo(
+    () => calculateAccountBalances(cumulativeTransactions, isCashBalanceAccount),
+    [cumulativeTransactions]
+  );
+  const liabilityBreakdown = useMemo(
+    () => calculateAccountBalances(cumulativeTransactions, (a) => a.account_type === 'LIABILITY'),
+    [cumulativeTransactions]
   );
 
   // Hasil akhir: kalau transactions masih loading tapi cache valid, pakai cache;
@@ -185,6 +205,8 @@ export function useBalanceSheet(): UseBalanceSheetReturn {
     balanceSheet,
     capTable,
     isBalanced,
+    cashBreakdown,
+    liabilityBreakdown,
     handleExportPDF,
     handleExportExcel,
   };

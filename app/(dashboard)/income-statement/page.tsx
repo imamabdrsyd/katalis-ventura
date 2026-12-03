@@ -12,6 +12,7 @@ import type { AccountLineItem } from '@/lib/calculations';
 import { TransactionDetailModal } from '@/components/transactions/TransactionDetailModal';
 import { IncomeStatementConfigModal } from '@/components/reports/IncomeStatementConfigModal';
 import { PeriodFilterCard } from '@/components/reports/PeriodFilterCard';
+import { ReportPeriodNotice } from '@/components/reports/ReportPeriodNotice';
 import { useGoogleSheetsConnection } from '@/hooks/useGoogleSheetsConnection';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { ReportSkeleton } from '@/components/ui/PageSkeleton';
@@ -523,6 +524,9 @@ function IncomeStatementPageInner() {
     endDate,
     setStartDate,
     setEndDate,
+    setPeriod,
+    transactions,
+    filteredTransactions,
     handlePeriodChange,
     summary,
     metrics,
@@ -602,6 +606,16 @@ function IncomeStatementPageInner() {
             onExportExcel={handleExportExcel}
             onExportSheets={googleConnected ? handleExportSheets : undefined}
             months={t.dashboard.months}
+          />
+
+          <ReportPeriodNotice
+            transactions={transactions}
+            filteredTransactions={filteredTransactions}
+            onJumpToPeriod={(start, end) => {
+              setPeriod('custom');
+              setStartDate(start);
+              setEndDate(end);
+            }}
           />
 
           {/* Summary Card — clean waterfall */}

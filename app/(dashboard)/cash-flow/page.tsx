@@ -10,6 +10,7 @@ import { AnimatedNumber } from '@/components/ui/AnimatedNumber';
 import type { CashFlowTransaction, Transaction } from '@/types';
 import { TransactionDetailModal } from '@/components/transactions/TransactionDetailModal';
 import { PeriodFilterCard } from '@/components/reports/PeriodFilterCard';
+import { ReportPeriodNotice } from '@/components/reports/ReportPeriodNotice';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { ReportSkeleton } from '@/components/ui/PageSkeleton';
 
@@ -143,12 +144,14 @@ function CashFlowPageInner() {
   const {
     activeBusiness,
     transactions,
+    filteredTransactions,
     loading,
     period,
     startDate,
     endDate,
     setStartDate,
     setEndDate,
+    setPeriod,
     handlePeriodChange,
     cashFlow,
     handleExportPDF,
@@ -230,6 +233,16 @@ function CashFlowPageInner() {
             onExportPDF={handleExportPDF}
             onExportExcel={handleExportExcel}
             months={t.dashboard.months}
+          />
+
+          <ReportPeriodNotice
+            transactions={transactions}
+            filteredTransactions={filteredTransactions}
+            onJumpToPeriod={(start, end) => {
+              setPeriod('custom');
+              setStartDate(start);
+              setEndDate(end);
+            }}
           />
 
           {/* Summary */}

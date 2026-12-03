@@ -352,10 +352,12 @@ export interface Translations {
     roiPeriodSince: string;
     roiPeriodMonths: string;
     transactionsIn: string;
-    ofRevenueUsed: string;
     margin: string;
     vsMonth: string;
     noComparisonData: string;
+    cashChangeInPeriod: string;
+    cashRunway: string;
+    profitChangeVs: string;
     financialSummary: string;
     earnings: string;
     opex: string;
@@ -1575,6 +1577,7 @@ export interface Translations {
     liabilitiesAndEquity: string;
     liabilities: string;
     loans: string;
+    viewInLedger: string;
     totalLiabilities: string;
     debtRatio: string;
     debtRatioFormula: string;
@@ -1627,6 +1630,14 @@ export interface Translations {
   };
 
   // Cash Flow
+  reportNotice: {
+    noTransactionsTitle: string;
+    noTransactionsDesc: string;
+    recordFirst: string;
+    emptyPeriodTitle: string;
+    emptyPeriodDesc: string;
+    viewPeriod: string;
+  };
   cashFlowPage: {
     title: string;
     reportTitle: string;
