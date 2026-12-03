@@ -127,6 +127,30 @@ export default function DashboardPage() {
 
   const MONTH_LABELS = t.dashboard.months;
 
+  // Strip bulan bisa lebih lebar dari layar — geser otomatis supaya pil yang
+  // terpilih (default: bulan berjalan, mis. Desember) langsung terlihat tanpa
+  // user harus slide dulu. Pertama kali tanpa animasi, selanjutnya smooth.
+  const monthScrollRef = useRef<HTMLDivElement>(null);
+  const monthScrolledOnceRef = useRef(false);
+  const isPageLoading = businessLoading || transactionsLoading;
+  useEffect(() => {
+    const container = monthScrollRef.current;
+    if (!container) return;
+    const active = container.querySelector<HTMLElement>('[data-month-active="true"]');
+    if (!active) return;
+    const containerRect = container.getBoundingClientRect();
+    const activeRect = active.getBoundingClientRect();
+    const target =
+      container.scrollLeft +
+      (activeRect.left - containerRect.left) -
+      (container.clientWidth - activeRect.width) / 2;
+    container.scrollTo({
+      left: Math.max(0, target),
+      behavior: !monthScrolledOnceRef.current || shouldReduceMotion ? 'auto' : 'smooth',
+    });
+    monthScrolledOnceRef.current = true;
+  }, [selectedMonth, selectedYear, MONTH_LABELS, isPageLoading, shouldReduceMotion]);
+
   // Bulan kalender saat ini — ditandai bold meski bukan bulan terpilih.
   // Hanya berlaku saat tahun terpilih == tahun berjalan.
   const now = new Date();
@@ -468,13 +492,14 @@ export default function DashboardPage() {
 
         {/* Month tabs — scrollable */}
         <div className="flex-1 min-w-0 rounded-full bg-[#EEF0F2] dark:bg-gray-800 p-1 overflow-hidden">
-          <div className="overflow-x-auto [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
+          <div ref={monthScrollRef} className="overflow-x-auto [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
             <div className="inline-flex items-center min-w-max">
               <button
                 onClick={() => {
                   userPickedYearRef.current = true;
                   setSelectedMonth(null);
                 }}
+                data-month-active={selectedMonth === null}
                 className={`relative px-4 py-1.5 text-sm rounded-full transition-colors ${
                   selectedMonth === null
                     ? 'text-primary-500 dark:text-primary-400 font-bold'
@@ -497,6 +522,7 @@ export default function DashboardPage() {
                     userPickedYearRef.current = true;
                     setSelectedMonth(i);
                   }}
+                  data-month-active={selectedMonth === i}
                   className={`relative px-4 py-1.5 text-sm rounded-full transition-colors ${
                     selectedMonth === i
                       ? 'text-primary-500 dark:text-primary-400 font-bold'
