@@ -268,9 +268,9 @@ export const en: Translations = {
     themeDark: 'Dark',
     themeMidnight: 'Midnight',
     aiFabTitle: 'Floating AI Button',
-    aiFabSubtitle: 'AXION AI shortcut button at the bottom-right corner',
+    aiFabSubtitle: 'AXION AI shortcut button at the bottom-right corner (desktop)',
     aiFabLabel: 'Show floating AI button',
-    aiFabHint: 'When off, the robot button at the bottom-right corner is hidden. This preference is saved on this device only.',
+    aiFabHint: 'When off, the robot button at the bottom-right corner is hidden. On phones this button is not shown — that corner is used by the + Quick Entry button. This preference is saved on this device only.',
     // Telegram Bot card
     telegramTitle: 'Telegram Bot',
     telegramSubtitle: 'Log transactions directly from Telegram',

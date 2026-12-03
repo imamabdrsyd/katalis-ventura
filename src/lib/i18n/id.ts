@@ -268,9 +268,9 @@ export const id: Translations = {
     themeDark: 'Gelap',
     themeMidnight: 'Midnight',
     aiFabTitle: 'Tombol AI Mengambang',
-    aiFabSubtitle: 'Tombol pintasan AXION AI di pojok kanan bawah',
+    aiFabSubtitle: 'Tombol pintasan AXION AI di pojok kanan bawah (desktop)',
     aiFabLabel: 'Tampilkan tombol AI mengambang',
-    aiFabHint: 'Kalau dimatikan, tombol robot di pojok kanan bawah disembunyikan. Preferensi ini tersimpan di perangkat ini saja.',
+    aiFabHint: 'Kalau dimatikan, tombol robot di pojok kanan bawah disembunyikan. Di HP tombol ini tidak tampil — pojok itu dipakai tombol + Entri Cepat. Preferensi ini tersimpan di perangkat ini saja.',
     // Telegram Bot card
     telegramTitle: 'Telegram Bot',
     telegramSubtitle: 'Input transaksi langsung dari Telegram',
