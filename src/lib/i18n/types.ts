@@ -592,6 +592,12 @@ export interface Translations {
     cashFrom: string;
     cashAccountGroupAria: string;
     saveAndAddAnother: string;
+    addFailed: string;
+    draftSavedToast: string;
+    draftFailed: string;
+    multiLineSavedToast: string;
+    journalFailed: string;
+    noCogsAccount: string;
     accountRequired: string;
     dividendModeRequired: string;
     uploadAttachmentFailed: string;

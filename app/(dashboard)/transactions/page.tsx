@@ -14,10 +14,10 @@ import TransactionImportModal from '@/components/transactions/TransactionImportM
 import { CreateInvoiceFromTransactionsModal } from '@/components/invoices/CreateInvoiceFromTransactionsModal';
 import { useInvoiceFromTransactions } from '@/hooks/useInvoiceFromTransactions';
 import type { TransactionCategory, Transaction } from '@/types';
-import { QuickTransactionForm } from '@/components/transactions/QuickTransactionForm';
 import { RecurringList } from '@/components/transactions/RecurringList';
 import { useRecurringTransactions } from '@/hooks/useRecurringTransactions';
-import { Plus, X, Trash2, CreditCard, CheckCircle2, Calculator, RefreshCw, Printer, Loader2, Contact as ContactIcon, Receipt, ArrowDownUp, Paperclip } from 'lucide-react';
+import { OPEN_QUICK_ADD_EVENT } from '@/components/transactions/FloatingQuickAdd';
+import { Plus, X, Trash2, BookOpen, CreditCard, CheckCircle2, Calculator, RefreshCw, Printer, Loader2, Contact as ContactIcon, Receipt, ArrowDownUp, Paperclip } from 'lucide-react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useState, useEffect, useCallback, Suspense, useMemo, useId } from 'react';
 import { motion } from 'framer-motion';
@@ -74,8 +74,6 @@ function TransactionsPageInner() {
     // Modal state
     showAddModal,
     setShowAddModal,
-    showQuickAddModal,
-    setShowQuickAddModal,
     showImportModal,
     setShowImportModal,
     transactionMode,
@@ -120,7 +118,6 @@ function TransactionsPageInner() {
     fetchTransactions,
     handleAddTransaction,
     handleAddMultiLineTransaction,
-    handleQuickAddTransaction,
     handleEditTransaction,
     handleEditMultiLineTransaction,
     handleDeleteTransaction,
@@ -662,12 +659,23 @@ function TransactionsPageInner() {
                 <span className="hidden sm:inline">{t.transactions.importExcel}</span>
               </button>
 
+              {/* Jurnal lengkap (debit/kredit) = jalur sekunder untuk yang paham
+                  akuntansi; CTA utama membuka Entri Cepat global (layout) yang
+                  cukup pilih "untuk apa" + nominal. */}
               <button
                 onClick={() => router.push('/transactions/journal-entry')}
+                className="btn-ghost flex min-h-[44px] items-center justify-center gap-2 whitespace-nowrap px-3 sm:min-h-0 sm:px-4"
+              >
+                <BookOpen className="h-4 w-4 flex-shrink-0" aria-hidden="true" />
+                {t.transactions.journalEntry}
+              </button>
+
+              <button
+                onClick={() => window.dispatchEvent(new Event(OPEN_QUICK_ADD_EVENT))}
                 className="btn-primary-glow flex min-h-[44px] flex-1 items-center justify-center gap-2 whitespace-nowrap sm:min-h-0 md:flex-none"
               >
                 <Plus className="h-4 w-4" />
-                {t.transactions.journalEntry}
+                {t.transactions.addTransaction}
               </button>
             </>
           )}
@@ -1033,41 +1041,6 @@ function TransactionsPageInner() {
         )}
         </>}
       </div>
-
-      {/* Quick Add Modal */}
-      <Modal
-        isOpen={showQuickAddModal}
-        onClose={() => { setShowQuickAddModal(false); setMultiLineOcrPrefill(null); setOcrPreviewResult(null); setPendingOcrApply(null); }}
-        title={multiLineOcrPrefill ? t.transactions.multiItemJournal : t.transactions.addTransaction}
-        size={multiLineOcrPrefill ? '3xl' : 'md'}
-        sidePanel={ocrSidePanel}
-        confirmOnClose
-      >
-        {multiLineOcrPrefill ? (
-          <MultiLineJournalForm
-            initialData={multiLineOcrPrefill}
-            onSubmit={async (data) => {
-              await handleAddMultiLineTransaction(data);
-              setMultiLineOcrPrefill(null);
-            }}
-            onCancel={() => { setShowQuickAddModal(false); setMultiLineOcrPrefill(null); }}
-            loading={saving}
-            businessId={businessId || undefined}
-            submitLabel={t.journalEntry.form.saveJournal}
-          />
-        ) : (
-          <QuickTransactionForm
-            onSubmit={handleQuickAddTransaction}
-            onCancel={() => setShowQuickAddModal(false)}
-            loading={saving}
-            businessId={businessId || undefined}
-            transactions={transactions}
-            onConvertStockToCOGS={handleConvertStockToCOGS}
-            onOcrResult={setOcrPreviewResult}
-            pendingOcrApply={pendingOcrApply}
-          />
-        )}
-      </Modal>
 
       {/* Add Modal */}
       <Modal

@@ -42,7 +42,7 @@ import { motion, useReducedMotion } from 'framer-motion';
 import { ThemeToggle } from '@/components/ui/ThemeToggle';
 import { NotificationBell } from '@/components/ui/NotificationBell';
 import { SegmentedToggle } from '@/components/ui/SegmentedToggle';
-import { FloatingQuickAdd } from '@/components/transactions/FloatingQuickAdd';
+import { FloatingQuickAdd, OPEN_QUICK_ADD_EVENT } from '@/components/transactions/FloatingQuickAdd';
 import { AIChatFAB } from '@/components/ai/AIChatFAB';
 import { useUIPreferences } from '@/context/UIPreferencesContext';
 import { useDialogA11y } from '@/hooks/useDialogA11y';
@@ -1188,6 +1188,9 @@ function Sidebar({
   );
 }
 
+/** Route yang sudah punya form/input sendiri di bawah layar — tanpa FAB "+" mobile. */
+const QUICK_FAB_HIDDEN_PREFIXES = ['/transactions/journal-entry', '/agent', '/point-of-sales', '/leads'];
+
 function DashboardLayoutInner({ children }: { children: React.ReactNode }) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [quickAddOpen, setQuickAddOpen] = useState(false);
@@ -1197,6 +1200,15 @@ function DashboardLayoutInner({ children }: { children: React.ReactNode }) {
   const { locale, t } = useLanguage();
   const { showAIFab } = useUIPreferences();
   const pathname = usePathname();
+  const canManageInner = isManagerRole(userRole);
+
+  // Halaman (mis. CTA "Tambah Transaksi" di /transactions) membuka Entri Cepat
+  // global lewat event — state modalnya hanya ada di layout ini.
+  useEffect(() => {
+    const open = () => setQuickAddOpen(true);
+    window.addEventListener(OPEN_QUICK_ADD_EVENT, open);
+    return () => window.removeEventListener(OPEN_QUICK_ADD_EVENT, open);
+  }, []);
   const prefersReducedMotion = useReducedMotion();
   const touchStartX = useRef<number | null>(null);
   const touchStartY = useRef<number | null>(null);
@@ -1343,6 +1355,25 @@ function DashboardLayoutInner({ children }: { children: React.ReactNode }) {
 
       {/* Global Floating Quick Add Button with shared state */}
       <FloatingQuickAdd isOpen={quickAddOpen} onOpenChange={setQuickAddOpen} />
+
+      {/* Tombol "+" Entri Cepat khusus HP — tombol di header `hidden md:flex`,
+          jadi tanpa ini pengguna HP tak punya jalan cepat untuk mencatat.
+          Disembunyikan di halaman yang sudah punya input sendiri di bawah layar.
+          Bila FAB AI aktif, tombol ini naik ke atasnya. */}
+      {canManageInner && activeBusiness && !QUICK_FAB_HIDDEN_PREFIXES.some((p) => pathname?.startsWith(p)) && (
+        <button
+          type="button"
+          onClick={() => setQuickAddOpen(true)}
+          aria-label={t.nav.quickEntry}
+          className={`md:hidden fixed right-4 z-40 w-14 h-14 rounded-full bg-primary-600 text-white shadow-lg shadow-primary-600/30 flex items-center justify-center active:scale-95 transition-transform focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-gray-900 ${
+            activeBusinessId && showAIFab
+              ? 'bottom-[calc(5.5rem+var(--safe-area-bottom))]'
+              : 'bottom-[calc(1.25rem+var(--safe-area-bottom))]'
+          }`}
+        >
+          <Plus className="w-6 h-6" aria-hidden="true" />
+        </button>
+      )}
 
       {/* Global AI Chat FAB — hanya tampil bila dinyalakan di /settings (default: sembunyi) */}
       {activeBusinessId && showAIFab && (

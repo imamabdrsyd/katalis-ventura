@@ -45,6 +45,13 @@ import { todayLocal } from '@/lib/utils/date';
 interface QuickTransactionFormProps {
   onSubmit: (data: TransactionFormData) => Promise<void>;
   /**
+   * "Simpan & tambah lagi": simpan lalu kosongkan form untuk transaksi
+   * berikutnya (tanggal, mata uang & rekening kas dipertahankan — pola input
+   * nota beberapa hari sekaligus). Kembalikan `true` bila tersimpan. Tanpa
+   * prop ini tombolnya tidak ditampilkan.
+   */
+  onSubmitAndContinue?: (data: TransactionFormData) => Promise<boolean>;
+  /**
    * Simpan sebagai draft tanpa memaksa field mandatory (akun boleh kosong).
    * Draft yang belum lengkap TIDAK bisa di-post sampai semua field wajib diisi.
    * Kalau tidak di-provide, tombol "Save Draft" tidak ditampilkan.
@@ -82,6 +89,7 @@ type SupplementaryTab = 'note' | 'attachment';
 
 export function QuickTransactionForm({
   onSubmit,
+  onSubmitAndContinue,
   onSaveDraft,
   onCancel,
   loading = false,
@@ -107,6 +115,8 @@ export function QuickTransactionForm({
   const [contactId, setContactId] = useState<string | null>(null);
   const [date, setDate] = useState(todayLocal());
   const [notes, setNotes] = useState('');
+  // Dinaikkan saat "Simpan & tambah lagi" → field nominal remount & autoFocus lagi
+  const [amountFieldKey, setAmountFieldKey] = useState(0);
   const [activeSupplementaryTab, setActiveSupplementaryTab] = useState<SupplementaryTab | null>(null);
 
   // Attachment state
@@ -531,9 +541,33 @@ export function QuickTransactionForm({
     formData.fx_rate_date = date;
   };
 
+  // Kosongkan isian untuk transaksi berikutnya. Tanggal, mata uang/kurs, dan
+  // rekening kas SENGAJA dipertahankan.
+  const resetForNextEntry = () => {
+    setAmount(0);
+    setDisplayAmount('');
+    setSelectedAccountId('');
+    setName('');
+    setContactId(null);
+    setNotes('');
+    setActiveSupplementaryTab(null);
+    setAttachments([]);
+    setUnitBreakdown(null);
+    setShowBreakdown(false);
+    setSelectedStockIds([]);
+    setPickedCatalogItem(null);
+    setDividendEntryMode(null);
+    setErrors({});
+    setAmountFieldKey((k) => k + 1);
+  };
+
   // Submit — jalur "Save Transaction": validasi penuh + double-entry lengkap.
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    void submitTransaction(false);
+  };
+
+  const submitTransaction = async (continueAfter: boolean) => {
     if (!validate()) return;
 
     const resolvedName = name.trim() || selectedAccount?.description || selectedAccount?.account_name || '';
@@ -575,6 +609,10 @@ export function QuickTransactionForm({
     formData.contact_id = contactId;
     applyCurrencyFields(formData, baseAmount);
 
+    if (continueAfter && onSubmitAndContinue) {
+      if (await onSubmitAndContinue(formData)) resetForNextEntry();
+      return;
+    }
     await onSubmit(formData);
   };
 
@@ -698,6 +736,7 @@ export function QuickTransactionForm({
         </div>
         <div className="mt-2">
           <CurrencyInputWithCalculator
+            key={amountFieldKey}
             displayValue={displayAmount}
             onChange={(numeric, formatted) => {
               setDisplayAmount(formatted);
@@ -735,7 +774,7 @@ export function QuickTransactionForm({
         </div>
       </div>
 
-      {/* 2. CATEGORY */}
+      {/* 2. AKUN (dulu berlabel "Kategori" — bentrok dengan kategori EARN/OPEX di form lain) */}
       <div>
         <label className="block text-[10px] font-semibold uppercase tracking-wider text-gray-400 dark:text-gray-500 mb-1.5">
           {t.quickForm.category}
@@ -1153,10 +1192,10 @@ export function QuickTransactionForm({
 
       {/* Action Buttons — Save primary, Save Draft secondary (lanjut nanti).
           Cancel/tutup form via tombol X di header modal. */}
-      <div className="flex items-center gap-4 pt-1">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 pt-1">
         <button
           type="submit"
-          className="btn-primary-glow flex-1 flex items-center justify-center gap-2"
+          className="btn-primary-glow flex-1 basis-full sm:basis-0 min-h-[44px] flex items-center justify-center gap-2"
           disabled={loading || loadingAccounts || uploadingAttachments}
         >
           {uploadingAttachments ? (
@@ -1170,6 +1209,16 @@ export function QuickTransactionForm({
             </>
           )}
         </button>
+        {onSubmitAndContinue && (
+          <button
+            type="button"
+            onClick={() => void submitTransaction(true)}
+            disabled={loading || loadingAccounts || uploadingAttachments}
+            className="btn-outline min-h-[44px] flex-1 sm:flex-none whitespace-nowrap disabled:opacity-50"
+          >
+            {t.quickForm.saveAndAddAnother}
+          </button>
+        )}
         {onSaveDraft ? (
           <button
             type="button"

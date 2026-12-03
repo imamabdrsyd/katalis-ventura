@@ -58,7 +58,6 @@ export function useTransactions() {
 
   // Modal state
   const [showAddModal, setShowAddModal] = useState(false);
-  const [showQuickAddModal, setShowQuickAddModal] = useState(false);
   const [showImportModal, setShowImportModal] = useState(false);
   const [transactionMode, setTransactionMode] = useState<'in' | 'out' | null>(null);
   const [detailTransaction, setDetailTransaction] = useState<Transaction | null>(null);
@@ -445,45 +444,6 @@ export function useTransactions() {
   const handlePrint = useCallback(() => {
     window.print();
   }, []);
-
-  const handleOpenInModal = useCallback(() => {
-    setTransactionMode('in');
-    setShowAddModal(true);
-  }, []);
-
-  const handleOpenOutModal = useCallback(() => {
-    setTransactionMode('out');
-    setShowAddModal(true);
-  }, []);
-
-  const handleOpenQuickAddModal = useCallback(() => {
-    setShowQuickAddModal(true);
-  }, []);
-
-  const handleQuickAddTransaction = useCallback(async (data: TransactionFormData) => {
-    if (!businessId || !user) return;
-    setSaving(true);
-    try {
-      const { recurring, ...transactionData } = data;
-      const createdTransaction = await transactionsApi.createTransaction({
-        ...transactionData,
-        business_id: businessId,
-        created_by: user.id,
-      });
-      setShowQuickAddModal(false);
-      invalidateTransactions();
-      markSavedHighlight(createdTransaction.id);
-      showTransactionSavedToast({
-        message: 'Transaksi berhasil disimpan',
-        createdAt: createdTransaction.created_at,
-        onOpenDetail: () => openCreatedTransactionDetail(createdTransaction),
-      });
-    } catch (err: any) {
-      toast.error(err.message || 'Gagal menambahkan transaksi');
-    } finally {
-      setSaving(false);
-    }
-  }, [businessId, user, invalidateTransactions, openCreatedTransactionDetail, markSavedHighlight]);
 
   // Convert stock transactions to COGS: change debit from Inventory to COGS account
   const handleConvertStockToCOGS = useCallback(async (transactionIds: string[]) => {
@@ -957,8 +917,6 @@ export function useTransactions() {
     // Modal state
     showAddModal,
     setShowAddModal,
-    showQuickAddModal,
-    setShowQuickAddModal,
     showImportModal,
     setShowImportModal,
     transactionMode,
@@ -1006,13 +964,9 @@ export function useTransactions() {
     fetchTransactions,
     handleAddTransaction,
     handleAddMultiLineTransaction,
-    handleQuickAddTransaction,
     handleEditTransaction,
     handleEditMultiLineTransaction,
     handleDeleteTransaction,
     handlePrint,
-    handleOpenInModal,
-    handleOpenOutModal,
-    handleOpenQuickAddModal,
   };
 }

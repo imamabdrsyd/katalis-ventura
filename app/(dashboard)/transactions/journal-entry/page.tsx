@@ -81,6 +81,7 @@ import FloatingField, { FloatingSelect } from '@/components/ui/FloatingField';
 import { UnitBreakdownSection } from '@/components/transactions/UnitBreakdownSection';
 import { FileUpload } from '@/components/ui/FileUpload';
 import { todayLocal } from '@/lib/utils/date';
+import { useConfirm } from '@/context/ConfirmContext';
 
 // ─── entry types ───────────────────────────────────────────────────────────
 
@@ -388,6 +389,7 @@ export default function JournalEntryPage() {
   const { user, activeBusiness, activeBusinessId: businessId } = useBusinessContext();
   const { t } = useLanguage();
   const entryTypes = useMemo(() => buildEntryTypes(t), [t]);
+  const confirm = useConfirm();
 
   // Invoice modal — Buat Invoice di header
   const {
@@ -991,7 +993,8 @@ export default function JournalEntryPage() {
   const validate = (): boolean => {
     const newErrors: Record<string, string> = {};
 
-    if (!name.trim()) newErrors.name = t.journalEntry.form.errNameRequired;
+    // Nama (pelanggan/vendor) opsional — sama dengan Entri Cepat; bila kosong
+    // dipakai label jenis transaksi (lihat resolvedName di handleSubmit).
     if (!date) newErrors.date = t.journalEntry.form.errDateRequired;
 
     if (isMultiLineMode) {
@@ -1025,6 +1028,8 @@ export default function JournalEntryPage() {
     e.preventDefault();
     if (!validate() || !businessId || !user) return;
 
+    const resolvedName = name.trim() || selectedEntryType?.label || t.quickForm.draftFallbackName;
+
     setSaving(true);
     try {
       let savedTransaction: Transaction | null = null;
@@ -1057,7 +1062,7 @@ export default function JournalEntryPage() {
           created_by: user.id,
           date,
           category,
-          name,
+          name: resolvedName,
           description: description || (selectedEntryType?.label ?? ''),
           notes: description || undefined,
           attachments: attachments.length > 0 ? attachments : undefined,
@@ -1102,7 +1107,7 @@ export default function JournalEntryPage() {
           created_by: user.id,
           date,
           category,
-          name,
+          name: resolvedName,
           description: description || (debitAccount?.account_name ?? ''),
           amount,
           account: 'Double-entry transaction',
@@ -1118,7 +1123,7 @@ export default function JournalEntryPage() {
           const nextDue = computeNextDueDate(date, recurringFrequency, recurringInterval);
           await createRecurringTransaction({
             business_id: businessId,
-            name,
+            name: resolvedName,
             description: description || (debitAccount?.account_name ?? ''),
             amount,
             category,
@@ -1140,7 +1145,8 @@ export default function JournalEntryPage() {
       setDisplayAmount('');
       setName('');
       setDescription('');
-      setDate(todayLocal());
+      // Tanggal SENGAJA dipertahankan — memasukkan nota beberapa hari lalu satu
+      // per satu tak perlu mengganti tanggal tiap kali simpan.
       setSelectedStockIds([]);
       setUnitBreakdown(null);
       setShowBreakdown(false);
@@ -1172,6 +1178,30 @@ export default function JournalEntryPage() {
     }
   };
 
+  // Keluar dari halaman tanpa membuang isian diam-diam (Modal lain sudah pakai
+  // confirmOnClose; halaman penuh ini dulu langsung router.push).
+  const isFormDirty =
+    amount > 0 ||
+    name.trim() !== '' ||
+    description.trim() !== '' ||
+    attachments.length > 0 ||
+    mlLines.some((l) => l.debit_amount > 0 || l.credit_amount > 0 || l.account_id !== '');
+
+  const handleLeave = async () => {
+    if (
+      isFormDirty &&
+      !(await confirm({
+        title: t.common.unsavedTitle,
+        message: t.common.unsavedMessage,
+        confirmLabel: t.common.discardChanges,
+        cancelLabel: t.common.keepEditing,
+      }))
+    ) {
+      return;
+    }
+    router.push('/transactions');
+  };
+
   // ─── render ──────────────────────────────────────────────────────────────
 
   return (
@@ -1180,7 +1210,7 @@ export default function JournalEntryPage() {
       <div className="flex items-center gap-3 px-8 pt-6 pb-3">
         {/* Back button */}
         <button
-          onClick={() => router.push('/transactions')}
+          onClick={handleLeave}
           className="p-2 text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-lg transition-colors flex-shrink-0"
           title={t.journalEntry.form.backToTransactions}
         >
@@ -1920,7 +1950,7 @@ export default function JournalEntryPage() {
             <div className="flex gap-3 pt-2 border-t border-gray-100 dark:border-gray-700">
               <button
                 type="button"
-                onClick={() => router.push('/transactions')}
+                onClick={handleLeave}
                 className="btn-secondary flex-1"
                 disabled={saving}
               >
