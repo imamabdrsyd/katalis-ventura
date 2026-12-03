@@ -30,6 +30,7 @@ import { AgentProgressToast, type AgentStep } from '@/components/agent/AgentProg
 import { AGENT_IMPORT_SESSION_EVENT, isAgentImportSessionRunning, readAgentImportSession } from '@/lib/agent/importSession';
 import { BulkDeleteProgressToast } from '@/components/transactions/BulkDeleteProgressToast';
 import { TableSkeleton } from '@/components/ui/PageSkeleton';
+import { todayLocal } from '@/lib/utils/date';
 
 const CATEGORIES: TransactionCategory[] = ['EARN', 'OPEX', 'VAR', 'CAPEX', 'TAX', 'FIN'];
 
@@ -163,7 +164,7 @@ function TransactionsPageInner() {
   // Duplikat transaksi: salin semua field transaksi (ID baru, tanggal default hari ini)
   // lalu buka modal Tambah dengan form yang sesuai (single/double-entry atau multi-line).
   const handleDuplicateTransaction = useCallback((transaction: Transaction) => {
-    const today = new Date().toISOString().split('T')[0];
+    const today = todayLocal();
     setIsDuplicateMode(true);
 
     if (transaction.is_multi_line && transaction.journal_lines && transaction.journal_lines.length > 0) {

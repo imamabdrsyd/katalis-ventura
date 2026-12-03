@@ -19,6 +19,7 @@ import { TransactionDetailModal } from '@/components/transactions/TransactionDet
 import { isTradeReceivableTransaction, isSettled, isSettlementEntry, getOutstandingAmount } from '@/lib/accounting/guidance/receivableSettlement';
 import type { Transaction } from '@/types';
 import { buildMonthlyProfitAndLossSeries } from '@/lib/monitoring';
+import { lastDayOfMonthLocal } from '@/lib/utils/date';
 
 // Lazy-load chart components — chart.js (~6.2 MB) only loads when charts render
 const MonitoringChart = dynamic(() => import('@/components/charts/MonitoringChart'), {
@@ -527,7 +528,7 @@ export default function DashboardPage() {
                 : `${selectedYear}-${String(selectedMonth + 1).padStart(2, '0')}-01`;
               const end = selectedMonth === null
                 ? `${selectedYear}-12-31`
-                : new Date(selectedYear, selectedMonth + 1, 0).toISOString().split('T')[0];
+                : lastDayOfMonthLocal(selectedYear, selectedMonth);
               router.push(`/income-statement?startDate=${start}&endDate=${end}&scrollTo=net-income`);
             }}
           >

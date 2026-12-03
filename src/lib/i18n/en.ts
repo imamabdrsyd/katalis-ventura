@@ -582,6 +582,10 @@ export const en: Translations = {
 
   quickForm: {
     fxRateMustBePositive: 'Exchange rate must be greater than 0',
+    cashInto: 'Into',
+    cashFrom: 'Paid from',
+    cashAccountGroupAria: 'Cash or bank account',
+    saveAndAddAnother: 'Save & add another',
     accountRequired: 'Account is required',
     dividendModeRequired: 'Select a dividend entry method (Declare or Cashout)',
     uploadAttachmentFailed: 'Failed to upload attachment',
@@ -643,6 +647,9 @@ export const en: Translations = {
     activate: 'Activate',
     systemAccountHint: 'System account cannot be modified',
     createFailed: 'Failed to create account. Please try again.',
+    createSuccess: 'Account "{name}" added',
+    quickCreateOption: 'Create account "{name}"',
+    quickCreateTitle: 'New account',
     updateFailed: 'Failed to update account. Please try again.',
     deactivateFailed: 'Failed to deactivate account. Please try again.',
     activateFailed: 'Failed to activate account. Please try again.',

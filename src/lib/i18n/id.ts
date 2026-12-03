@@ -582,6 +582,10 @@ export const id: Translations = {
 
   quickForm: {
     fxRateMustBePositive: 'Kurs harus lebih dari 0',
+    cashInto: 'Masuk ke',
+    cashFrom: 'Keluar dari',
+    cashAccountGroupAria: 'Rekening kas atau bank',
+    saveAndAddAnother: 'Simpan & tambah lagi',
     accountRequired: 'Akun harus dipilih',
     dividendModeRequired: 'Pilih metode entri dividen (Declare atau Cashout)',
     uploadAttachmentFailed: 'Gagal mengupload lampiran',
@@ -643,6 +647,9 @@ export const id: Translations = {
     activate: 'Aktifkan',
     systemAccountHint: 'Akun sistem tidak bisa diubah',
     createFailed: 'Gagal membuat akun. Silakan coba lagi.',
+    createSuccess: 'Akun "{name}" ditambahkan',
+    quickCreateOption: 'Buat akun "{name}"',
+    quickCreateTitle: 'Akun baru',
     updateFailed: 'Gagal mengupdate akun. Silakan coba lagi.',
     deactivateFailed: 'Gagal menonaktifkan akun. Silakan coba lagi.',
     activateFailed: 'Gagal mengaktifkan akun. Silakan coba lagi.',

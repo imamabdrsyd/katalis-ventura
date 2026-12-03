@@ -12,6 +12,7 @@ import type { AccountType, Transaction } from '@/types';
 import { TransactionDetailModal } from '@/components/transactions/TransactionDetailModal';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { ListSkeleton, TableSkeleton } from '@/components/ui/PageSkeleton';
+import { toLocalDateString, todayLocal } from '@/lib/utils/date';
 
 // Account type labels are now dynamic via useLanguage - see component body
 
@@ -112,7 +113,7 @@ function GeneralLedgerPageInner() {
         <EmptyState
           className="card-static"
           icon={AlertCircle}
-          title="{t.generalLedger.selectBusinessHint}"
+          title={t.generalLedger.selectBusinessHint}
         />
       </div>
     );
@@ -206,7 +207,7 @@ function GeneralLedgerPageInner() {
                 onClick={() => {
                   const today = new Date();
                   const firstDay = new Date(today.getFullYear(), today.getMonth(), 1);
-                  const fmt = (d: Date) => d.toISOString().slice(0, 10);
+                  const fmt = toLocalDateString;
                   setPeriod('custom');
                   setStartDate(fmt(firstDay));
                   setEndDate(fmt(today));
@@ -348,7 +349,7 @@ function GeneralLedgerPageInner() {
                     </h2>
                     <p className="text-xs text-gray-400 dark:text-gray-500 mt-0.5">
                       {isAllTime
-                        ? `As of ${formatDateShort(new Date().toISOString().slice(0, 10))}`
+                        ? `As of ${formatDateShort(todayLocal())}`
                         : `Periode: ${startDate ? formatDateShort(startDate) : '—'} — ${endDate ? formatDateShort(endDate) : '—'}`
                       }
                     </p>

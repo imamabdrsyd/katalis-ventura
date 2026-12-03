@@ -2,7 +2,10 @@
 
 import { useState, useMemo, useEffect, useRef, useId, useCallback } from 'react';
 import { createPortal } from 'react-dom';
-import type { Account } from '@/types';
+import type { Account, AccountType } from '@/types';
+import { Plus } from 'lucide-react';
+import { QuickCreateAccountDialog } from '@/components/accounts/QuickCreateAccountDialog';
+import { useLanguage } from '@/context/LanguageContext';
 import { filterAccountsByMode, type FilterMode } from '@/lib/utils/transactionHelpers';
 import { buildAccountTree, type AccountTreeNode } from '@/lib/api/accounts';
 
@@ -19,7 +22,24 @@ interface AccountDropdownProps {
   /** Optional sub-filter applied to selectable accounts (children).
    *  Parent accounts matching this filter but having no children will be shown as selectable items. */
   subFilter?: (acc: Account) => boolean;
+  /**
+   * Bila `businessId` + `onAccountCreated` diisi, pencarian menampilkan opsi
+   * "Buat akun …" — user bisa menambah akun tanpa meninggalkan form transaksi.
+   * Parent wajib memasukkan akun baru ke state `accounts`-nya di callback ini;
+   * dropdown sendiri yang memilihnya lewat `onChange`.
+   */
+  businessId?: string;
+  onAccountCreated?: (account: Account) => void;
+  /** Induk default untuk akun baru. Tanpa ini ditebak dari `filterMode`. */
+  createDefaultType?: AccountType;
 }
+
+const FILTER_MODE_TYPE: Record<NonNullable<FilterMode>, AccountType> = {
+  'in-destination': 'ASSET',
+  'out-source': 'ASSET',
+  'in-source': 'REVENUE',
+  'out-destination': 'EXPENSE',
+};
 
 export function AccountDropdown({
   label,
@@ -32,8 +52,13 @@ export function AccountDropdown({
   required = false,
   filterMode,
   subFilter,
+  businessId,
+  onAccountCreated,
+  createDefaultType,
 }: AccountDropdownProps) {
+  const { t } = useLanguage();
   const [searchTerm, setSearchTerm] = useState('');
+  const [createName, setCreateName] = useState<string | null>(null);
   const [isOpen, setIsOpen] = useState(false);
   const triggerRef = useRef<HTMLDivElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -188,6 +213,24 @@ export function AccountDropdown({
     setSearchTerm('');
   };
 
+  const canCreate = !!businessId && !!onAccountCreated;
+  const trimmedSearch = searchTerm.trim();
+  const showCreateOption =
+    canCreate &&
+    trimmedSearch.length >= 2 &&
+    !accounts.some((acc) => acc.account_name.toLowerCase() === trimmedSearch.toLowerCase());
+
+  const startCreate = () => {
+    setCreateName(trimmedSearch);
+    setIsOpen(false);
+    setSearchTerm('');
+  };
+
+  const handleCreated = (account: Account) => {
+    onAccountCreated?.(account);
+    onChange(account.id, account.account_code);
+  };
+
   // Dua varian render:
   // - label terisi  → field form gaya Material underline + floating label
   //   (label duduk di dalam field saat kosong, mengambang saat terpilih/terbuka)
@@ -297,7 +340,7 @@ export function AccountDropdown({
           <div className="p-2 border-b border-gray-200 dark:border-gray-700">
             <input
               type="text"
-              placeholder="Cari akun..."
+              placeholder={t.quickForm.searchAccountPlaceholder}
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               className="w-full px-3 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded bg-white dark:bg-gray-700 focus:ring-2 focus:ring-blue-500 dark:focus:ring-blue-400"
@@ -395,12 +438,37 @@ export function AccountDropdown({
             {/* No results */}
             {filteredTree.tree.length === 0 && filteredTree.promoted.length === 0 && (
               <div className="px-3 py-4 text-center text-gray-500 dark:text-gray-400 text-sm">
-                Tidak ada akun yang cocok
+                {t.quickForm.noMatchingAccounts}
               </div>
             )}
           </div>
+
+          {showCreateOption && (
+            <button
+              type="button"
+              onClick={startCreate}
+              className="w-full flex items-center gap-2 px-3 py-3 min-h-[44px] text-left text-sm font-medium text-primary-600 dark:text-primary-400 border-t border-gray-200 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-700/60"
+            >
+              <Plus className="w-4 h-4 flex-shrink-0" aria-hidden="true" />
+              <span className="truncate">
+                {t.accounts.quickCreateOption.replace('{name}', trimmedSearch)}
+              </span>
+            </button>
+          )}
         </div>,
         portalRef.current
+      )}
+
+      {canCreate && (
+        <QuickCreateAccountDialog
+          isOpen={createName !== null}
+          onClose={() => setCreateName(null)}
+          businessId={businessId!}
+          accounts={accounts}
+          initialName={createName ?? undefined}
+          defaultType={createDefaultType ?? (filterMode ? FILTER_MODE_TYPE[filterMode] : undefined)}
+          onCreated={handleCreated}
+        />
       )}
     </div>
   );

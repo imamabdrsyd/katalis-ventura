@@ -28,6 +28,11 @@ export interface QuickTransactionInput {
   notes?: string;
   /** Wajib di-set saat selected account adalah akun is_dividend */
   dividendEntryMode?: DividendEntryMode;
+  /**
+   * Rekening kas/bank lawan pilihan user. Diabaikan bila bukan akun kas/setara
+   * kas yang aktif — resolver lalu fallback ke `findDefaultCashAccount`.
+   */
+  cashAccountId?: string;
 }
 
 export interface ResolvedTransaction {
@@ -51,14 +56,11 @@ function isCashEquivalent(acc: Account): boolean {
 }
 
 /**
- * Find the default cash/bank account for counter-entry.
- * Looks for active ASSET sub-accounts flagged is_cash_equivalent.
- * Prefers code 1200 (Bank default) then 1100 (Cash default) untuk
- * konsistensi UX dengan bisnis yang masih pakai CoA default, lalu
- * fallback ke akun kas equivalent pertama berdasarkan sort_order.
+ * Semua rekening kas/setara kas aktif (sub-akun ASSET), urut sort_order.
+ * Dipakai Quick Entry untuk pilihan "Dari/Ke rekening".
  */
-export function findDefaultCashAccount(accounts: Account[]): Account | null {
-  const cashBankAccounts = accounts
+export function listCashAccounts(accounts: Account[]): Account[] {
+  return accounts
     .filter(
       (acc) =>
         acc.is_active &&
@@ -67,6 +69,17 @@ export function findDefaultCashAccount(accounts: Account[]): Account | null {
         isCashEquivalent(acc)
     )
     .sort((a, b) => a.sort_order - b.sort_order);
+}
+
+/**
+ * Find the default cash/bank account for counter-entry.
+ * Looks for active ASSET sub-accounts flagged is_cash_equivalent.
+ * Prefers code 1200 (Bank default) then 1100 (Cash default) untuk
+ * konsistensi UX dengan bisnis yang masih pakai CoA default, lalu
+ * fallback ke akun kas equivalent pertama berdasarkan sort_order.
+ */
+export function findDefaultCashAccount(accounts: Account[]): Account | null {
+  const cashBankAccounts = listCashAccounts(accounts);
 
   // Prefer Bank (1200) over Cash (1100) — preserve historical UX default
   const bank = cashBankAccounts.find((acc) => acc.account_code === '1200');
@@ -191,7 +204,10 @@ export function resolveQuickTransaction(
     return { error: 'Akun yang dipilih tidak ditemukan' };
   }
 
-  const cashAccount = findDefaultCashAccount(accounts);
+  const chosenCash = input.cashAccountId
+    ? listCashAccounts(accounts).find((acc) => acc.id === input.cashAccountId)
+    : undefined;
+  const cashAccount = chosenCash ?? findDefaultCashAccount(accounts);
   if (!cashAccount) {
     return { error: 'Tidak ada akun kas/bank yang aktif. Silakan buat akun kas/bank terlebih dahulu.' };
   }

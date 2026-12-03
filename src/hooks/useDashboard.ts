@@ -14,6 +14,7 @@ import {
   type DashboardPayload,
 } from '@/lib/api/financialCache';
 import type { Transaction } from '@/types';
+import { todayLocal } from '@/lib/utils/date';
 
 export function useDashboard() {
   const { activeBusiness: business, activeBusinessId: businessId, loading: businessLoading, userRole, user } = useBusinessContext();
@@ -53,7 +54,7 @@ export function useDashboard() {
   // Auto-generate due recurring transactions on dashboard load (once per day)
   useEffect(() => {
     if (!businessId || !user?.id) return;
-    const today = new Date().toISOString().split('T')[0];
+    const today = todayLocal();
     const key = `recurring_checked_${businessId}_${today}`;
     if (sessionStorage.getItem(key)) return;
 

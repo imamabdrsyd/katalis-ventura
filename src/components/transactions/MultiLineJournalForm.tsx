@@ -16,6 +16,7 @@ import { getSalesChannelOptions, SALES_CHANNEL_CONFIG } from '@/lib/salesChannel
 import { FileUpload } from '@/components/ui/FileUpload';
 import { AnimatedDialog } from '@/components/ui/AnimatedDialog';
 import { CatalogItemPicker, type PickedCatalogLine } from '@/components/catalog/CatalogItemPicker';
+import { todayLocal } from '@/lib/utils/date';
 
 export interface MultiLineFormData {
   date: string;
@@ -69,7 +70,7 @@ export function MultiLineJournalForm({
   const baseChannelOptions = getSalesChannelOptions(activeBusiness?.business_type);
 
   const [formData, setFormData] = useState<Omit<MultiLineFormData, 'journal_lines'>>({
-    date: initialData?.date ?? new Date().toISOString().split('T')[0],
+    date: initialData?.date ?? todayLocal(),
     category: initialData?.category ?? 'OPEX',
     name: initialData?.name ?? '',
     description: initialData?.description ?? '',
@@ -92,6 +93,10 @@ export function MultiLineJournalForm({
   );
 
   const [accounts, setAccounts] = useState<Account[]>([]);
+  // Akun baru dari opsi "Buat akun …" di AccountDropdown — masuk ke daftar lokal
+  // tanpa refetch; dropdown yang memicunya langsung memilih akun tsb.
+  const handleAccountCreated = (account: Account) =>
+    setAccounts((prev) => [...prev, account]);
   const [loadingAccounts, setLoadingAccounts] = useState(true);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [attachments, setAttachments] = useState<TransactionAttachment[]>(
@@ -396,6 +401,8 @@ export function MultiLineJournalForm({
                       <AccountDropdown
                         label=""
                         accounts={accounts}
+                        businessId={businessId ?? undefined}
+                        onAccountCreated={handleAccountCreated}
                         value={line.account_id || undefined}
                         onChange={(accountId) => updateLineAccount(idx, accountId)}
                         placeholder={t.journalEntry.form.selectAccount}

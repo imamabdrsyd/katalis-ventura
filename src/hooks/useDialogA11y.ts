@@ -23,6 +23,15 @@ const FOCUSABLE_SELECTOR = [
  */
 let scrollLockCount = 0;
 
+/**
+ * Tumpukan dialog yang sedang terbuka. Hanya dialog PALING ATAS yang menangani
+ * Escape & kurungan Tab — tanpa ini, dialog di atas dialog lain (mis. "buat akun
+ * baru" dari dalam form Entri Cepat, atau konfirmasi di atas Modal) membuat
+ * Escape menutup keduanya, dan Tab di dialog atas direbut dialog bawah karena
+ * fokusnya dianggap "di luar panel".
+ */
+const dialogStack: symbol[] = [];
+
 /** Elemen terlihat? `getClientRects` juga benar untuk elemen `position: fixed`. */
 function isVisible(el: HTMLElement): boolean {
   return el.getClientRects().length > 0;
@@ -60,6 +69,8 @@ export function useDialogA11y(isOpen: boolean, options: DialogA11yOptions = {}) 
     if (!isOpen) return;
 
     const previouslyFocused = document.activeElement as HTMLElement | null;
+    const token = Symbol('dialog');
+    dialogStack.push(token);
 
     if (lockScroll) {
       scrollLockCount += 1;
@@ -78,6 +89,7 @@ export function useDialogA11y(isOpen: boolean, options: DialogA11yOptions = {}) 
     });
 
     const handleKeyDown = (e: KeyboardEvent) => {
+      if (dialogStack[dialogStack.length - 1] !== token) return;
       if (e.key === 'Escape') {
         onEscapeRef.current?.();
         return;
@@ -117,6 +129,8 @@ export function useDialogA11y(isOpen: boolean, options: DialogA11yOptions = {}) 
     return () => {
       cancelAnimationFrame(raf);
       document.removeEventListener('keydown', handleKeyDown);
+      const idx = dialogStack.lastIndexOf(token);
+      if (idx !== -1) dialogStack.splice(idx, 1);
 
       if (lockScroll) {
         scrollLockCount = Math.max(0, scrollLockCount - 1);

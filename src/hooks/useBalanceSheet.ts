@@ -13,6 +13,7 @@ import {
   type BalanceSheetPayload,
 } from '@/lib/api/financialCache';
 import type { Account } from '@/types';
+import { todayLocal } from '@/lib/utils/date';
 
 export interface UseBalanceSheetReturn {
   activeBusiness: ReturnType<typeof useBusinessContext>['activeBusiness'];
@@ -33,7 +34,7 @@ export function useBalanceSheet(): UseBalanceSheetReturn {
   const { activeBusiness, user } = useBusinessContext();
   const activeBusinessId = activeBusiness?.id ?? null;
 
-  const today = new Date().toISOString().split('T')[0];
+  const today = todayLocal();
   const [asOfDate, setAsOfDate] = useState<string>(today);
   const [showExportMenu, setShowExportMenu] = useState(false);
   const exportButtonRef = useRef<HTMLDivElement>(null);

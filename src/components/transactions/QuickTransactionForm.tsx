@@ -10,6 +10,7 @@ import {
   resolveQuickTransaction,
   getQuickAddAccounts,
   getFlowLabel,
+  listCashAccounts,
   getFlowDirection,
   findDefaultCashAccount,
   isDividendChoiceAccount,
@@ -24,7 +25,8 @@ import type { CatalogItem } from '@/types';
 import { UnitBreakdownSection } from './UnitBreakdownSection';
 import { FileUpload } from '@/components/ui/FileUpload';
 import { makePendingAttachment, isPendingAttachment, uploadPendingAttachments } from '@/lib/storage/attachments';
-import { ChevronDown, StickyNote, Paperclip, Zap, ArrowDownLeft, ArrowUpRight, X } from 'lucide-react';
+import { ChevronDown, StickyNote, Paperclip, Zap, ArrowDownLeft, ArrowUpRight, X, Plus } from 'lucide-react';
+import { QuickCreateAccountDialog } from '@/components/accounts/QuickCreateAccountDialog';
 import { CurrencyInputWithCalculator } from '@/components/ui/CurrencyInputWithCalculator';
 import { CurrencyPill } from '@/components/ui/CurrencyPill';
 import { ContactAutocomplete } from '@/components/transactions/ContactAutocomplete';
@@ -38,6 +40,7 @@ import { matchAccountByKeywords, matchContactByVendor } from '@/lib/ocr/matcher'
 import { BASE_CURRENCY, SUPPORTED_CURRENCIES, calculateBaseAmount, normalizeCurrencyCode } from '@/lib/currency';
 
 import type { Transaction, UnitBreakdown } from '@/types';
+import { todayLocal } from '@/lib/utils/date';
 
 interface QuickTransactionFormProps {
   onSubmit: (data: TransactionFormData) => Promise<void>;
@@ -102,7 +105,7 @@ export function QuickTransactionForm({
   const [name, setName] = useState('');
   // Link ke business_contacts — terisi saat user memilih kontak dari autocomplete
   const [contactId, setContactId] = useState<string | null>(null);
-  const [date, setDate] = useState(new Date().toISOString().split('T')[0]);
+  const [date, setDate] = useState(todayLocal());
   const [notes, setNotes] = useState('');
   const [activeSupplementaryTab, setActiveSupplementaryTab] = useState<SupplementaryTab | null>(null);
 
@@ -129,6 +132,8 @@ export function QuickTransactionForm({
   // Dropdown state
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
+  // Nama akun baru yang sedang dibuat lewat opsi "Buat akun …" (null = dialog tertutup)
+  const [createAccountName, setCreateAccountName] = useState<string | null>(null);
   const triggerRef = useRef<HTMLDivElement>(null);
   const portalRef = useRef<HTMLDivElement | null>(null);
   const [dropdownPosition, setDropdownPosition] = useState({ top: 0, left: 0, width: 0 });
@@ -220,8 +225,32 @@ export function QuickTransactionForm({
     [accounts, selectedAccountId]
   );
 
-  // Default cash/bank account
-  const cashAccount = useMemo(() => findDefaultCashAccount(accounts), [accounts]);
+  // Rekening kas/bank lawan — default Bank→Kas, bisa diganti user & diingat
+  // per bisnis supaya belanja tunai tidak diam-diam tercatat keluar dari Bank.
+  const cashOptions = useMemo(() => listCashAccounts(accounts), [accounts]);
+  const cashStorageKey = businessId ? `katalis_quick_cash_account_${businessId}` : null;
+  const [cashAccountId, setCashAccountId] = useState('');
+  useEffect(() => {
+    if (!cashStorageKey) return;
+    try {
+      setCashAccountId(localStorage.getItem(cashStorageKey) || '');
+    } catch {
+      // localStorage tak tersedia (private mode) — pakai default
+    }
+  }, [cashStorageKey]);
+  const cashAccount = useMemo(
+    () => cashOptions.find((acc) => acc.id === cashAccountId) ?? findDefaultCashAccount(accounts),
+    [cashOptions, cashAccountId, accounts]
+  );
+  const handleSelectCashAccount = (id: string) => {
+    setCashAccountId(id);
+    if (!cashStorageKey) return;
+    try {
+      localStorage.setItem(cashStorageKey, id);
+    } catch {
+      // abaikan — pilihan tetap berlaku untuk sesi ini
+    }
+  };
 
   // Flow preview
   const flowDirection = selectedAccount ? getFlowDirection(selectedAccount) : null;
@@ -518,6 +547,7 @@ export function QuickTransactionForm({
         date,
         notes,
         dividendEntryMode: dividendEntryMode ?? undefined,
+        cashAccountId: cashAccount?.id,
       },
       accounts
     );
@@ -580,6 +610,7 @@ export function QuickTransactionForm({
           date,
           notes,
           dividendEntryMode: dividendEntryMode ?? undefined,
+          cashAccountId: cashAccount?.id,
         },
         accounts
       );
@@ -822,6 +853,26 @@ export function QuickTransactionForm({
                   </div>
                 )}
               </div>
+              {businessId &&
+                searchTerm.trim().length >= 2 &&
+                !accounts.some(
+                  (acc) => acc.account_name.toLowerCase() === searchTerm.trim().toLowerCase()
+                ) && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCreateAccountName(searchTerm.trim());
+                      setDropdownOpen(false);
+                      setSearchTerm('');
+                    }}
+                    className="w-full flex items-center gap-2 px-3 py-3 min-h-[44px] text-left text-sm font-medium text-primary-600 dark:text-primary-400 border-t border-gray-200 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-700/60"
+                  >
+                    <Plus className="w-4 h-4 flex-shrink-0" aria-hidden="true" />
+                    <span className="truncate">
+                      {t.accounts.quickCreateOption.replace('{name}', searchTerm.trim())}
+                    </span>
+                  </button>
+                )}
             </div>
           </>,
           portalRef.current
@@ -849,11 +900,42 @@ export function QuickTransactionForm({
             </div>
           ) : (
             <div className="mt-2 flex items-center justify-between gap-2 text-xs text-gray-500 dark:text-gray-400">
-              <span className="truncate">
-                {flowDirection === 'in'
-                  ? `→ ${cashAccount.account_name}`
-                  : `→ ${cashAccount.account_name}`}
-              </span>
+              <div className="flex items-center gap-2 min-w-0">
+                <span className="flex-shrink-0">
+                  {flowDirection === 'in' ? t.quickForm.cashInto : t.quickForm.cashFrom}
+                </span>
+                {cashOptions.length > 1 ? (
+                  <div
+                    role="radiogroup"
+                    aria-label={t.quickForm.cashAccountGroupAria}
+                    className="flex flex-wrap gap-1.5 min-w-0"
+                  >
+                    {cashOptions.map((acc) => {
+                      const active = acc.id === cashAccount.id;
+                      return (
+                        <button
+                          key={acc.id}
+                          type="button"
+                          role="radio"
+                          aria-checked={active}
+                          onClick={() => handleSelectCashAccount(acc.id)}
+                          className={`min-h-[32px] px-3 rounded-full border text-xs font-medium transition-colors ${
+                            active
+                              ? 'border-primary-500 bg-primary-50 text-primary-700 dark:border-primary-400 dark:bg-primary-900/30 dark:text-primary-300'
+                              : 'border-gray-200 text-gray-600 hover:border-gray-300 dark:border-gray-700 dark:text-gray-300 dark:hover:border-gray-600'
+                          }`}
+                        >
+                          {acc.account_name}
+                        </button>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <span className="truncate font-medium text-gray-700 dark:text-gray-300">
+                    {cashAccount.account_name}
+                  </span>
+                )}
+              </div>
               {selectedAccount && isDividendChoiceAccount(selectedAccount) && (
                 <button
                   type="button"
@@ -867,6 +949,21 @@ export function QuickTransactionForm({
           )
         )}
       </div>
+
+      {businessId && (
+        <QuickCreateAccountDialog
+          isOpen={createAccountName !== null}
+          onClose={() => setCreateAccountName(null)}
+          businessId={businessId}
+          accounts={accounts}
+          initialName={createAccountName ?? undefined}
+          defaultType="EXPENSE"
+          onCreated={(account) => {
+            setAccounts((prev) => [...prev, account]);
+            handleSelectAccount(account);
+          }}
+        />
+      )}
 
       {/* Dividend entry mode picker modal */}
       <DividendEntryModeModal

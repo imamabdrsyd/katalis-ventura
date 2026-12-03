@@ -32,6 +32,7 @@ import {
   calculateBaseAmount,
   normalizeCurrencyCode,
 } from '@/lib/currency';
+import { todayLocal } from '@/lib/utils/date';
 
 export interface RecurringFormData {
   frequency: 'weekly' | 'monthly' | 'yearly';
@@ -187,7 +188,7 @@ export function TransactionForm({
     ? 1
     : Number(transaction?.fx_rate ?? initialValues?.fx_rate ?? 1);
   const [formData, setFormData] = useState<TransactionFormData>({
-    date: transaction?.date || initialValues?.date || new Date().toISOString().split('T')[0],
+    date: transaction?.date || initialValues?.date || todayLocal(),
     category: transaction?.category || initialValues?.category || defaultCategory || categories[0],
     name: transaction?.name || initialValues?.name || '',
     description: transaction?.description || initialValues?.description || '',
@@ -197,7 +198,7 @@ export function TransactionForm({
     original_amount: initialOriginalAmount || null,
     currency_code: initialCurrency,
     fx_rate: initialFxRate,
-    fx_rate_date: transaction?.fx_rate_date || initialValues?.fx_rate_date || new Date().toISOString().split('T')[0],
+    fx_rate_date: transaction?.fx_rate_date || initialValues?.fx_rate_date || todayLocal(),
     fx_gain_loss_amount: transaction?.fx_gain_loss_amount ?? initialValues?.fx_gain_loss_amount ?? 0,
     account: transaction?.account || initialValues?.account || '',
     debit_account_id: transaction?.debit_account_id || initialValues?.debit_account_id,
@@ -209,6 +210,10 @@ export function TransactionForm({
   });
 
   const [accounts, setAccounts] = useState<Account[]>([]);
+  // Akun baru dari opsi "Buat akun …" di AccountDropdown — masuk ke daftar lokal
+  // tanpa refetch; dropdown yang memicunya langsung memilih akun tsb.
+  const handleAccountCreated = (account: Account) =>
+    setAccounts((prev) => [...prev, account]);
   const [loadingAccounts, setLoadingAccounts] = useState(true);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const descriptionErrorId = `${useId()}-description-error`;
@@ -1053,6 +1058,8 @@ export function TransactionForm({
               <AccountDropdown
                 label={tf.inflowTo}
                 accounts={accounts}
+                businessId={businessId ?? undefined}
+                onAccountCreated={handleAccountCreated}
                 value={formData.debit_account_id}
                 onChange={handleAccountChange('debit')}
                 placeholder={tf.selectDestinationAccount}
@@ -1064,6 +1071,8 @@ export function TransactionForm({
               <AccountDropdown
                 label={tf.sourceFrom}
                 accounts={accounts}
+                businessId={businessId ?? undefined}
+                onAccountCreated={handleAccountCreated}
                 value={formData.credit_account_id}
                 onChange={handleAccountChange('credit')}
                 placeholder={tf.selectRevenueSource}
@@ -1080,6 +1089,8 @@ export function TransactionForm({
               <AccountDropdown
                 label={tf.payFrom}
                 accounts={accounts}
+                businessId={businessId ?? undefined}
+                onAccountCreated={handleAccountCreated}
                 value={formData.credit_account_id}
                 onChange={handleAccountChange('credit')}
                 placeholder={tf.selectSourceAccount}
@@ -1091,6 +1102,8 @@ export function TransactionForm({
               <AccountDropdown
                 label={tf.expenseFor}
                 accounts={accounts}
+                businessId={businessId ?? undefined}
+                onAccountCreated={handleAccountCreated}
                 value={formData.debit_account_id}
                 onChange={handleAccountChange('debit')}
                 placeholder={tf.selectExpenseType}
@@ -1167,6 +1180,8 @@ export function TransactionForm({
                 <AccountDropdown
                   label={tf.debitLabel}
                   accounts={accounts}
+                  businessId={businessId ?? undefined}
+                  onAccountCreated={handleAccountCreated}
                   value={formData.debit_account_id}
                   onChange={handleAccountChange('debit')}
                   placeholder={tf.selectDebitAccount}
@@ -1176,6 +1191,8 @@ export function TransactionForm({
                 <AccountDropdown
                   label={tf.creditLabel}
                   accounts={accounts}
+                  businessId={businessId ?? undefined}
+                  onAccountCreated={handleAccountCreated}
                   value={formData.credit_account_id}
                   onChange={handleAccountChange('credit')}
                   placeholder={tf.selectCreditAccount}

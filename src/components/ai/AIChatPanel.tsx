@@ -296,7 +296,7 @@ function buildNavigateUrl(page: string, filters?: Record<string, string>): strin
     'general-ledger': '/general-ledger',
     'trial-balance': '/trial-balance',
     accounts: '/accounts',
-    reports: '/reports',
+    reports: '/financial-reports',
     dashboard: '/dashboard',
   };
   const base = paths[page] ?? `/${page}`;

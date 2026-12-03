@@ -43,6 +43,8 @@ interface AccountFormProps {
   existingCodes: string[];
   parentAccounts: Account[]; // Main accounts (parent_account_id IS NULL)
   parentAccountId?: string; // Pre-selected parent (when adding sub-account from card)
+  /** Prefill nama (mis. dari kata kunci pencarian di dropdown akun transaksi) */
+  initialName?: string;
 }
 
 // Helper: suggest normal balance based on type
@@ -59,6 +61,7 @@ export function AccountForm({
   existingCodes,
   parentAccounts,
   parentAccountId,
+  initialName,
 }: AccountFormProps) {
   const { t } = useLanguage();
   const af = t.accountForm;
@@ -67,7 +70,7 @@ export function AccountForm({
 
   const [formData, setFormData] = useState<AccountFormData>({
     account_code: account?.account_code || '',
-    account_name: account?.account_name || '',
+    account_name: account?.account_name || initialName || '',
     account_type: account?.account_type || 'ASSET',
     normal_balance: account?.normal_balance || 'DEBIT',
     parent_account_id: account?.parent_account_id || parentAccountId || '',

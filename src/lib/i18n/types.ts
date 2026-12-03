@@ -588,6 +588,10 @@ export interface Translations {
 
   quickForm: {
     fxRateMustBePositive: string;
+    cashInto: string;
+    cashFrom: string;
+    cashAccountGroupAria: string;
+    saveAndAddAnother: string;
     accountRequired: string;
     dividendModeRequired: string;
     uploadAttachmentFailed: string;
@@ -650,6 +654,9 @@ export interface Translations {
     activate: string;
     systemAccountHint: string;
     createFailed: string;
+    createSuccess: string;
+    quickCreateOption: string;
+    quickCreateTitle: string;
     updateFailed: string;
     deactivateFailed: string;
     activateFailed: string;

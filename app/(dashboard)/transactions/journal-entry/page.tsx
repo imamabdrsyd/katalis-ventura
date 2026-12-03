@@ -80,6 +80,7 @@ import { CurrencyInputWithCalculator } from '@/components/ui/CurrencyInputWithCa
 import FloatingField, { FloatingSelect } from '@/components/ui/FloatingField';
 import { UnitBreakdownSection } from '@/components/transactions/UnitBreakdownSection';
 import { FileUpload } from '@/components/ui/FileUpload';
+import { todayLocal } from '@/lib/utils/date';
 
 // ─── entry types ───────────────────────────────────────────────────────────
 
@@ -479,7 +480,7 @@ export default function JournalEntryPage() {
   const [category, setCategory] = useState<TransactionCategory>('OPEX');
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
-  const [date, setDate] = useState(new Date().toISOString().split('T')[0]);
+  const [date, setDate] = useState(todayLocal());
 
   // unit breakdown state
   const [unitBreakdown, setUnitBreakdown] = useState<UnitBreakdown | null>(null);
@@ -520,6 +521,10 @@ export default function JournalEntryPage() {
 
   // data state
   const [accounts, setAccounts] = useState<Account[]>([]);
+  // Akun baru dari opsi "Buat akun …" di AccountDropdown — masuk ke daftar lokal
+  // tanpa refetch; dropdown yang memicunya langsung memilih akun tsb.
+  const handleAccountCreated = (account: Account) =>
+    setAccounts((prev) => [...prev, account]);
   const [allTransactions, setAllTransactions] = useState<Transaction[]>([]);
   const [catalogItems, setCatalogItems] = useState<CatalogItem[]>([]);
   const [loadingAccounts, setLoadingAccounts] = useState(true);
@@ -1135,7 +1140,7 @@ export default function JournalEntryPage() {
       setDisplayAmount('');
       setName('');
       setDescription('');
-      setDate(new Date().toISOString().split('T')[0]);
+      setDate(todayLocal());
       setSelectedStockIds([]);
       setUnitBreakdown(null);
       setShowBreakdown(false);
@@ -1434,6 +1439,8 @@ export default function JournalEntryPage() {
                     <AccountDropdown
                       label={t.journalEntry.form.debitAccount}
                       accounts={accounts}
+                      businessId={businessId ?? undefined}
+                      onAccountCreated={handleAccountCreated}
                       value={debitAccountId}
                       onChange={(id, _code) => {
                         setDebitAccountId(id);
@@ -1448,6 +1455,8 @@ export default function JournalEntryPage() {
                     <AccountDropdown
                       label={t.journalEntry.form.creditAccount}
                       accounts={accounts}
+                      businessId={businessId ?? undefined}
+                      onAccountCreated={handleAccountCreated}
                       value={creditAccountId}
                       onChange={(id, _code) => {
                         setCreditAccountId(id);
@@ -1554,6 +1563,8 @@ export default function JournalEntryPage() {
                                 <AccountDropdown
                                   label=""
                                   accounts={accounts}
+                                  businessId={businessId ?? undefined}
+                                  onAccountCreated={handleAccountCreated}
                                   value={line.account_id || undefined}
                                   onChange={(accountId) => mlUpdateAccount(idx, accountId)}
                                   placeholder={t.journalEntry.form.selectAccount}
