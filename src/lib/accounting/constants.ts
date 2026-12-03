@@ -142,7 +142,7 @@ export const VALID_COMBINATIONS: AccountCombination[] = [
 export const ERROR_MESSAGES: Record<string, string> = {
   INVALID_AMOUNT: 'Jumlah transaksi harus lebih dari 0',
   SAME_ACCOUNT: 'Akun debit dan kredit tidak boleh sama. Transaksi harus melibatkan minimal dua akun yang berbeda.',
-  INVALID_COMBINATION: 'Kombinasi akun tidak sesuai dengan aturan akuntansi. Silakan periksa kembali jenis transaksi yang ingin dicatat.',
+  INVALID_COMBINATION: 'Pasangan akun ini tidak lazim dalam pembukuan. Cek lagi: uangnya masuk ke akun mana (debit) dan berasal dari akun mana (kredit)? Untuk pencatatan sehari-hari, Entri Cepat menentukan pasangannya otomatis.',
   ACCOUNT_NOT_FOUND: 'Akun tidak ditemukan. Pastikan akun yang dipilih masih aktif.',
   MISSING_DEBIT_ACCOUNT: 'Akun debit harus dipilih',
   MISSING_CREDIT_ACCOUNT: 'Akun kredit harus dipilih',
@@ -158,9 +158,9 @@ export const WARNING_MESSAGES: Record<string, string> = {
   UNUSUAL_EXPENSE_CREDIT:
     'Perhatian: Mengkredit akun beban akan mengurangi beban. Ini biasanya untuk koreksi atau penggantian biaya. Apakah ini yang Anda maksud?',
   CAPITAL_AS_REVENUE:
-    'Perhatian: Jika ini adalah setoran modal dari pemilik, gunakan akun Modal (Equity), bukan Pendapatan (Revenue).',
+    'Perhatian: Jika ini adalah setoran modal dari pemilik, gunakan akun Modal Pemilik (Ekuitas), bukan Pendapatan.',
   WITHDRAWAL_AS_EXPENSE:
-    'Perhatian: Jika ini adalah penarikan pribadi pemilik, gunakan akun Prive (Equity), bukan Beban (Expense).',
+    'Perhatian: Jika ini adalah penarikan pribadi pemilik, gunakan akun Prive (Ekuitas), bukan Beban.',
 };
 
 // ============================================

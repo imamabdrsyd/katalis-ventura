@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback, useId } from 'react';
+import { useState, useEffect, useCallback, useId, useRef } from 'react';
 import type { Account, AccountType, NormalBalance, TransactionCategory, Contact } from '@/types';
 import { AlertCircle, Check } from 'lucide-react';
 import * as accountsApi from '@/lib/api/accounts';
@@ -48,6 +48,18 @@ interface AccountFormProps {
 }
 
 // Helper: suggest normal balance based on type
+/**
+ * Nama yang lazim untuk rekening tempat uang disimpan (bank, e-wallet, kas).
+ * HANYA untuk menampilkan saran yang bisa ditolak — tidak pernah menyetel
+ * flag diam-diam (lihat aturan klasifikasi: struktur data, bukan keyword).
+ * Kata piutang/hutang/kasbon/talangan dikecualikan.
+ */
+function looksLikeCashAccountName(name: string): boolean {
+  const lower = name.toLowerCase();
+  if (/piutang|hutang|utang|kasbon|talangan|pinjaman|receivable|payable/.test(lower)) return false;
+  return /\b(kas|cash|bank|rekening|tabungan|giro)\b|\b(bca|bri|bni|mandiri|cimb|permata|btn|bsi|jago|seabank|blu)\b|gopay|ovo|\bdana\b|shopeepay|linkaja|e-?wallet|dompet/.test(lower);
+}
+
 function suggestNormalBalance(type: AccountType): NormalBalance {
   return ['ASSET', 'EXPENSE'].includes(type) ? 'DEBIT' : 'CREDIT';
 }
@@ -103,6 +115,14 @@ export function AccountForm({
   // Track auto-generated suggestion separately so user can override
   const [suggestedCode, setSuggestedCode] = useState('');
   const [codeValidation, setCodeValidation] = useState<{ valid: boolean; message: string } | null>(null);
+  // Kode akun dibuat otomatis — field-nya baru dibuka bila user minta ("Ubah")
+  // atau ada masalah dengan kode. Pemilik usaha tidak perlu memikirkan kode.
+  const [codeExpanded, setCodeExpanded] = useState(false);
+  // Setelah user memilih kategori sendiri, tebakan dari nama akun berhenti
+  // menimpanya.
+  const categoryTouchedRef = useRef(false);
+  // Saran "tandai sebagai rekening kas" yang sudah ditolak user.
+  const [cashHintDismissed, setCashHintDismissed] = useState(false);
 
   // Kontak (untuk link akun is_stock ke pemilik) & daftar akun stock (untuk mapping owner akun dividen)
   const [contacts, setContacts] = useState<Contact[]>([]);
@@ -273,7 +293,7 @@ export function AccountForm({
     }
 
     // Auto-suggest default_category for ASSET sub-accounts based on account name
-    if (name === 'account_name' && selectedParent?.account_type === 'ASSET' && !isEditMode) {
+    if (name === 'account_name' && selectedParent?.account_type === 'ASSET' && !isEditMode && !categoryTouchedRef.current) {
       const lower = value.toLowerCase();
       let suggested: TransactionCategory | undefined;
       if (/persediaan|inventory|stok|bahan|barang/.test(lower)) {
@@ -323,14 +343,14 @@ export function AccountForm({
             <option value="" disabled hidden />
             {parentAccounts.map(parent => (
               <option key={parent.id} value={parent.id}>
-                {parent.account_code} - {parent.account_name}
+                {t.common.accountTypes[parent.account_type]} — {parent.account_name}
               </option>
             ))}
           </FloatingSelect>
           {parentAccountId && selectedParent && (
             <p className="flex items-center gap-1.5 text-xs text-emerald-500 dark:text-emerald-400 mt-1">
               <Check className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-              <span>Sub-akun akan ditambahkan ke: {selectedParent.account_name}</span>
+              <span>{af.addingToParent.replace('{name}', selectedParent.account_name)}</span>
             </p>
           )}
 
@@ -352,13 +372,13 @@ export function AccountForm({
             <div className="px-3 pb-3 space-y-1.5 text-gray-700 dark:text-gray-300">
               <p><strong>{af.guideCurrentAssets}</strong> {af.guideCurrentAssetsNote}</p>
               <ul className="list-disc list-inside pl-2 space-y-0.5">
-                <li>{af.guideInventory} <strong>VAR</strong></li>
-                <li>{af.guideReceivable} <strong>EARN</strong></li>
+                <li>{af.guideInventory} <strong>{af.optVar}</strong></li>
+                <li>{af.guideReceivable} <strong>{af.optEarn}</strong></li>
                 <li>{af.guidePrepaid}</li>
               </ul>
               <p><strong>{af.guideFixedAssets}</strong> {af.guideFixedAssetsNote}</p>
               <ul className="list-disc list-inside pl-2 space-y-0.5">
-                <li>{af.guideFixedAssetsItems} <strong>CAPEX</strong></li>
+                <li>{af.guideFixedAssetsItems} <strong>{af.optCapex}</strong></li>
               </ul>
               <p className="text-gray-500 dark:text-gray-400 italic">{af.guideAutoDetect}</p>
             </div>
@@ -366,78 +386,103 @@ export function AccountForm({
         </div>
       )}
 
-      {/* Account Code — editable in create mode, read-only in edit mode */}
-      <div className="grid grid-cols-2 gap-4">
-        <div>
-          <FloatingField
-            label={af.codeLabel}
-            name="account_code"
-            value={loadingCode ? '' : formData.account_code}
-            onChange={handleCodeChange}
-            placeholder={loadingCode ? af.codeGenerating : suggestedCode || undefined}
-            className={`${
-              !isEditMode && codeValidation
-                ? codeValidation.valid
-                  ? '!border-emerald-400 dark:!border-emerald-500'
-                  : '!border-red-400 dark:!border-red-500'
-                : ''
-            }`}
-            disabled={loading || loadingCode || isEditMode}
-            readOnly={isEditMode}
-            inputMode="numeric"
-            maxLength={4}
-            aria-describedby={codeStatusId}
-            aria-invalid={
-              errors.account_code || codeRangeError || (codeValidation && !codeValidation.valid)
-                ? true
-                : undefined
-            }
-            trailing={
-              !isEditMode && !loadingCode && formData.account_code && codeValidation ? (
-                codeValidation.valid ? (
-                  <Check className="w-4 h-4 text-emerald-500" />
-                ) : (
-                  <AlertCircle className="w-4 h-4 text-red-500" />
-                )
-              ) : undefined
-            }
-          />
-          {/* Semua pesan status kode akun — satu live region, lihat codeStatusId */}
-          <div id={codeStatusId} aria-live="polite">
-            {!isEditMode && !loadingCode && codeValidation && (
-              <p className={`text-xs mt-1 ${codeValidation.valid ? 'text-emerald-500 dark:text-emerald-400' : 'text-red-500 dark:text-red-400'}`}>
-                {codeValidation.message}
-              </p>
+      {/* Kode & tipe akun — ringkas satu baris. Kode dibuat otomatis dari induk;
+          field-nya hanya dibuka saat user menekan "Ubah" atau ada masalah kode. */}
+      {(() => {
+        const codeProblem =
+          !!errors.account_code || !!codeRangeError || (!!codeValidation && !codeValidation.valid);
+        const showCodeField = !isEditMode && (codeExpanded || codeProblem);
+        if (showCodeField) {
+          return (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <FloatingField
+                  label={af.codeLabel}
+                  name="account_code"
+                  value={loadingCode ? '' : formData.account_code}
+                  onChange={handleCodeChange}
+                  placeholder={loadingCode ? af.codeGenerating : suggestedCode || undefined}
+                  className={`${
+                    !isEditMode && codeValidation
+                      ? codeValidation.valid
+                        ? '!border-emerald-400 dark:!border-emerald-500'
+                        : '!border-red-400 dark:!border-red-500'
+                      : ''
+                  }`}
+                  disabled={loading || loadingCode || isEditMode}
+                  readOnly={isEditMode}
+                  inputMode="numeric"
+                  maxLength={4}
+                  aria-describedby={codeStatusId}
+                  aria-invalid={
+                    errors.account_code || codeRangeError || (codeValidation && !codeValidation.valid)
+                      ? true
+                      : undefined
+                  }
+                  trailing={
+                    !isEditMode && !loadingCode && formData.account_code && codeValidation ? (
+                      codeValidation.valid ? (
+                        <Check className="w-4 h-4 text-emerald-500" />
+                      ) : (
+                        <AlertCircle className="w-4 h-4 text-red-500" />
+                      )
+                    ) : undefined
+                  }
+                />
+                {/* Semua pesan status kode akun — satu live region, lihat codeStatusId */}
+                <div id={codeStatusId} aria-live="polite">
+                  {!isEditMode && !loadingCode && codeValidation && (
+                    <p className={`text-xs mt-1 ${codeValidation.valid ? 'text-emerald-500 dark:text-emerald-400' : 'text-red-500 dark:text-red-400'}`}>
+                      {codeValidation.message}
+                    </p>
+                  )}
+                  {!isEditMode && !codeValidation && formData.account_code && !codeRangeError && !loadingCode && (
+                    <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
+                      {af.codeAutoHint}
+                    </p>
+                  )}
+                  {codeRangeError && (
+                    <p className="text-sm text-red-500 dark:text-red-400 mt-1">{codeRangeError}</p>
+                  )}
+                  {errors.account_code && (
+                    <p className="text-sm text-red-500 dark:text-red-400 mt-1">{errors.account_code}</p>
+                  )}
+                </div>
+              </div>
+            </div>
+          );
+        }
+        // Sebelum jenis akun dipilih, tipe di state masih default — jangan tampilkan.
+        if (!isEditMode && !formData.parent_account_id) return null;
+        return (
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-gray-500 dark:text-gray-400">
+            <span className="font-medium text-gray-700 dark:text-gray-300">
+              {t.common.accountTypes[formData.account_type]}
+            </span>
+            {(formData.account_code || loadingCode) && (
+              <>
+                <span aria-hidden="true">·</span>
+                <span>
+                  {loadingCode
+                    ? af.codeGenerating
+                    : isEditMode
+                      ? `${af.codeLabel} ${formData.account_code}`
+                      : af.codeSummary.replace('{code}', formData.account_code)}
+                </span>
+              </>
             )}
-            {!isEditMode && !codeValidation && formData.account_code && !codeRangeError && !loadingCode && (
-              <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
-                {af.codeAutoHint}
-              </p>
-            )}
-            {codeRangeError && (
-              <p className="text-sm text-red-500 dark:text-red-400 mt-1">{codeRangeError}</p>
-            )}
-            {errors.account_code && (
-              <p className="text-sm text-red-500 dark:text-red-400 mt-1">{errors.account_code}</p>
+            {!isEditMode && !loadingCode && formData.account_code && (
+              <button
+                type="button"
+                onClick={() => setCodeExpanded(true)}
+                className="text-primary-600 dark:text-primary-400 hover:underline min-h-[24px]"
+              >
+                {t.quickForm.change}
+              </button>
             )}
           </div>
-        </div>
-
-        {/* Account Type (auto from parent, read-only) */}
-        <div>
-          <FloatingField
-            label={af.typeLabel}
-            value={formData.account_type}
-            disabled
-            readOnly
-          />
-          {selectedParent && (
-            <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
-              {af.typeFromParent} {selectedParent.account_name}
-            </p>
-          )}
-        </div>
-      </div>
+        );
+      })()}
 
       {/* Account Name */}
       <div>
@@ -452,6 +497,34 @@ export function AccountForm({
           required
           error={errors.account_name}
         />
+        {/* Saran (bukan penandaan diam-diam): nama mirip rekening bank / e-wallet
+            tapi belum ditandai Kas — tanpa tanda ini akun tidak muncul sebagai
+            pilihan "Masuk ke / Keluar dari" saat mencatat. User yang memutuskan. */}
+        {!isEditMode &&
+          formData.account_type === 'ASSET' &&
+          !formData.is_cash_equivalent &&
+          !cashHintDismissed &&
+          looksLikeCashAccountName(formData.account_name) && (
+            <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-primary-100 dark:border-primary-900/50 bg-primary-50/60 dark:bg-primary-950/20 px-3 py-2 text-sm">
+              <span className="text-gray-700 dark:text-gray-300 flex-1 min-w-[12rem]">{af.cashSuggestion}</span>
+              <span className="flex items-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => setFormData((prev) => ({ ...prev, is_cash_equivalent: true }))}
+                  className="font-medium text-primary-600 dark:text-primary-400 hover:underline min-h-[24px]"
+                >
+                  {af.cashSuggestionAccept}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setCashHintDismissed(true)}
+                  className="text-gray-500 dark:text-gray-400 hover:underline min-h-[24px]"
+                >
+                  {af.cashSuggestionDismiss}
+                </button>
+              </span>
+            </div>
+          )}
       </div>
 
       {/* Description */}
@@ -479,6 +552,7 @@ export function AccountForm({
           value={formData.default_category || ''}
           onChange={(e) => {
             const value = e.target.value as TransactionCategory | '';
+            categoryTouchedRef.current = true;
             setFormData(prev => ({
               ...prev,
               default_category: value || undefined
@@ -540,7 +614,7 @@ export function AccountForm({
                 disabled={loading}
               />
               <p className="text-xs text-gray-400 dark:text-gray-500 mt-1">
-                Kendaraan: 96, Peralatan: 48, Bangunan: 240
+                {af.usefulLifeExamples}
               </p>
             </div>
           </div>

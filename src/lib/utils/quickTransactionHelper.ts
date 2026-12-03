@@ -214,7 +214,7 @@ export function resolveQuickTransaction(
 
   // Don't allow selecting cash/bank as the category (it would be same-account)
   if (selectedAccount.id === cashAccount.id) {
-    return { error: 'Tidak bisa memilih akun kas/bank sebagai kategori. Gunakan form lengkap untuk transfer antar rekening.' };
+    return { error: 'Rekening kas/bank tidak bisa dipilih sebagai akun di sini. Untuk pindah dana antar rekening, pakai Jurnal Entri: rekening tujuan sebagai akun debit, rekening asal sebagai akun kredit.' };
   }
 
   // === Special path: Dividen / Prive dengan mode 'declare' ===
@@ -227,7 +227,7 @@ export function resolveQuickTransaction(
     if (!payableAccount) {
       return {
         error:
-          'Akun Hutang Dividen belum tersedia. Silakan buat akun LIABILITY lalu aktifkan toggle "Akun Hutang Dividen" di Chart of Accounts.',
+          'Akun Utang Dividen belum ada. Buka Bagan Akun, buat akun di jenis Liabilitas, lalu nyalakan "Akun Utang Dividen".',
       };
     }
 

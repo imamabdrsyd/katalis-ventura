@@ -567,9 +567,12 @@ function SubAccountRow({
       </div>
 
       <div className="flex items-center gap-1" onClick={e => e.stopPropagation()}>
-        {/* Normal Balance Badge — neutral */}
-        <span className="text-xs px-2 py-0.5 rounded bg-gray-100 dark:bg-gray-700 text-gray-500 dark:text-gray-400">
-          {account.normal_balance}
+        {/* Normal Balance Badge — neutral; disembunyikan di HP (info untuk yang paham akuntansi) */}
+        <span
+          className="hidden sm:inline text-xs px-2 py-0.5 rounded bg-gray-100 dark:bg-gray-700 text-gray-500 dark:text-gray-400"
+          title={t.accounts.normalBalanceTooltip}
+        >
+          {account.normal_balance === 'DEBIT' ? t.accounts.normalDebit : t.accounts.normalCredit}
         </span>
 
         {/* 3-dots menu */}

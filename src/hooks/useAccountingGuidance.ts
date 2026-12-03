@@ -5,6 +5,7 @@ import type { Account } from '@/types';
 import {
   TransactionGuidanceService,
   TransactionValidator,
+  ERROR_MESSAGES,
   type ValidationResult,
   type TransactionGuidance,
 } from '@/lib/accounting';
@@ -78,7 +79,7 @@ export function useAccountingGuidance(
           {
             field: 'account',
             code: 'ACCOUNT_NOT_FOUND',
-            message: 'Akun tidak ditemukan. Pastikan akun yang dipilih masih aktif.',
+            message: ERROR_MESSAGES.ACCOUNT_NOT_FOUND,
             severity: 'error' as const,
           },
         ],

@@ -4,6 +4,7 @@ import { useId } from 'react';
 import type { Account } from '@/types';
 import { AlertTriangle, Lock } from 'lucide-react';
 import { AnimatedDialog } from '@/components/ui/AnimatedDialog';
+import { useLanguage } from '@/context/LanguageContext';
 
 interface AccountDeleteModalProps {
   isOpen: boolean;
@@ -21,6 +22,8 @@ export function AccountDeleteModal({
   account,
 }: AccountDeleteModalProps) {
   const titleId = useId();
+  const { t } = useLanguage();
+  const ad = t.accountDelete;
 
   if (!account) return null;
 
@@ -46,14 +49,14 @@ export function AccountDeleteModal({
 
         {/* Title */}
         <h3 id={titleId} className="text-xl font-bold text-center text-gray-900 dark:text-gray-100 mb-2">
-          {isSystemAccount ? 'Cannot Deactivate' : 'Deactivate Account?'}
+          {isSystemAccount ? ad.titleSystem : ad.titleConfirm}
         </h3>
 
         {/* Content */}
         {isSystemAccount ? (
           <div className="space-y-3 mb-6">
             <p className="text-center text-gray-600 dark:text-gray-400">
-              System accounts cannot be deactivated as they are essential for the application to function properly.
+              {ad.systemBody}
             </p>
             <div className="bg-gray-50 dark:bg-gray-900/50 border border-gray-200 dark:border-gray-700 rounded-lg p-3">
               <div className="flex items-center gap-2 mb-1">
@@ -62,13 +65,13 @@ export function AccountDeleteModal({
                   {account.account_code} - {account.account_name}
                 </span>
               </div>
-              <p className="text-xs text-gray-500 dark:text-gray-400">System Account</p>
+              <p className="text-xs text-gray-500 dark:text-gray-400">{ad.systemBadge}</p>
             </div>
           </div>
         ) : (
           <div className="space-y-3 mb-6">
             <p className="text-center text-gray-600 dark:text-gray-400">
-              Are you sure you want to deactivate this account?
+              {ad.confirmBody}
             </p>
             <div className="bg-gray-50 dark:bg-gray-900/50 border border-gray-200 dark:border-gray-700 rounded-lg p-3">
               <div className="flex items-center gap-2 mb-1">
@@ -80,11 +83,11 @@ export function AccountDeleteModal({
                 </span>
               </div>
               <p className="text-xs text-gray-500 dark:text-gray-400">
-                Type: {account.account_type} | Balance: {account.normal_balance}
+                {t.common.accountTypes[account.account_type]}
               </p>
             </div>
             <p className="text-sm text-gray-500 dark:text-gray-400 text-center">
-              This account will be deactivated and hidden from dropdowns. It can be reactivated later if needed.
+              {ad.historyKept}
             </p>
           </div>
         )}
@@ -97,7 +100,7 @@ export function AccountDeleteModal({
               className="btn-primary w-full"
               disabled={loading}
             >
-              Understood
+              {ad.understood}
             </button>
           ) : (
             <>
@@ -106,14 +109,14 @@ export function AccountDeleteModal({
                 className="btn-secondary flex-1"
                 disabled={loading}
               >
-                Cancel
+                {t.common.cancel}
               </button>
               <button
                 onClick={onConfirm}
                 className="flex-1 px-4 py-2 bg-red-500 dark:bg-red-600 text-white font-medium rounded-lg hover:bg-red-600 dark:hover:bg-red-500 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                 disabled={loading}
               >
-                {loading ? 'Deactivating...' : 'Deactivate'}
+                {loading ? ad.deactivating : t.accounts.deactivate}
               </button>
             </>
           )}

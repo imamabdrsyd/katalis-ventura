@@ -668,9 +668,22 @@ export interface Translations {
     updateFailed: string;
     deactivateFailed: string;
     activateFailed: string;
+    normalDebit: string;
+    normalCredit: string;
+    normalBalanceTooltip: string;
   };
 
   // Catalog Page
+  accountDelete: {
+    titleSystem: string;
+    titleConfirm: string;
+    systemBody: string;
+    systemBadge: string;
+    confirmBody: string;
+    historyKept: string;
+    understood: string;
+    deactivating: string;
+  };
   accountForm: {
     titleEdit: string;
     titleCreate: string;
@@ -694,8 +707,6 @@ export interface Translations {
     codeValid: string;
     codeTakenLive: string;
     codeFormat: string;
-    typeLabel: string;
-    typeFromParent: string;
     nameLabel: string;
     namePlaceholder: string;
     descriptionLabel: string;
@@ -745,6 +756,12 @@ export interface Translations {
     errNameMax: string;
     errCodeMissing: string;
     errCodeTaken: string;
+    addingToParent: string;
+    codeSummary: string;
+    cashSuggestion: string;
+    cashSuggestionAccept: string;
+    cashSuggestionDismiss: string;
+    usefulLifeExamples: string;
   };
 
   catalog: {
