@@ -31,19 +31,14 @@ export function buildMonitoringDataPoints({
   period,
   interval,
   selectedYear,
-  now = new Date(),
 }: {
   transactions: Transaction[];
   period: MonitoringPeriod;
   interval: MonitoringInterval;
   selectedYear: number;
-  now?: Date;
 }): MonitoringDataPoint[] {
   const buckets = new Map<string, { label: string; transactions: Transaction[] }>();
   const yearStart = new Date(selectedYear, 0, 1);
-  const cutoff = selectedYear === now.getFullYear()
-    ? now
-    : new Date(selectedYear, 11, 31, 23, 59, 59, 999);
 
   for (const transaction of transactions) {
     const date = new Date(transaction.date);
@@ -51,7 +46,9 @@ export function buildMonitoringDataPoints({
     let label: string;
 
     if (period === 'monthly') {
-      if (date.getFullYear() !== selectedYear || date > cutoff) continue;
+      // Tanpa batas "hari ini": transaksi bertanggal ke depan (mis. booking yang sudah
+      // dicatat sbg piutang) tetap diakui di bulannya — konsisten dgn KPI card & sparkline.
+      if (date.getFullYear() !== selectedYear) continue;
 
       const day = dayOfYear(date, yearStart);
       if (interval === '1m') {

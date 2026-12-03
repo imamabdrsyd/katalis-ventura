@@ -31,7 +31,6 @@ describe('monitoring data aggregation', () => {
       period: 'monthly',
       interval: '1m',
       selectedYear: 2026,
-      now: new Date('2026-06-10T12:00:00Z'),
     });
 
     expect(points).toEqual([
@@ -71,10 +70,33 @@ describe('monitoring data aggregation', () => {
       period: 'monthly',
       interval: '1m',
       selectedYear: 2026,
-      now: new Date('2026-06-10T12:00:00Z'),
     });
 
     expect(point.expense).toBe(500_000);
+  });
+
+  it('includes future-dated entries within the selected month (accrual / piutang)', () => {
+    const transactions = [
+      multiLineTxn({
+        date: '2099-12-22',
+        category: 'EARN',
+        amount: 1_358_379,
+        lines: [
+          { account: ACC.piutang, debit: 1_124_670 },
+          { account: ACC.opexExpense, debit: 233_709 },
+          { account: ACC.revenue, credit: 1_358_379 },
+        ],
+      }),
+    ];
+
+    const points = buildMonitoringDataPoints({
+      transactions,
+      period: 'monthly',
+      interval: '1m',
+      selectedYear: 2099,
+    });
+
+    expect(points).toEqual([{ label: 'Dec', earning: 1_358_379, expense: 233_709 }]);
   });
 
   it('keeps dashboard monthly sparklines consistent with multi-line revenue', () => {

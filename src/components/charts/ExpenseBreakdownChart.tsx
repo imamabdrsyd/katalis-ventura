@@ -15,6 +15,7 @@ import {
 } from 'chart.js';
 import type { Transaction } from '@/types';
 import { formatCurrency } from '@/lib/utils';
+import { isClosingEntry } from '@/lib/calculations';
 
 ChartJS.register(ArcElement, Tooltip, Legend);
 
@@ -61,7 +62,31 @@ export default function ExpenseBreakdownChart({
   const allExpenseData = useMemo(() => {
     const expenseMap = new Map<string, number>();
 
+    const add = (name: string, amount: number) => {
+      expenseMap.set(name, (expenseMap.get(name) || 0) + amount);
+    };
+
     transactions.forEach((t) => {
+      // Closing entry men-nol-kan beban ke Laba Ditahan — bukan beban periode.
+      if (isClosingEntry(t)) return;
+
+      const d = new Date(t.date);
+      if (d.getFullYear() !== selectedYear) return;
+      if (selectedMonth !== null && d.getMonth() !== selectedMonth) return;
+
+      // Multi-line: ambil baris EXPENSE langsung dari journal_lines, apa pun kategori
+      // header-nya (mis. EARN booking OTA = Dr Piutang + Dr Komisi / Cr Pendapatan).
+      // Konsisten dgn calculateFinancialSummary; beban bunga (FIN) tidak ikut.
+      if (t.is_multi_line && t.journal_lines && t.journal_lines.length > 0) {
+        if (t.category === 'FIN') return;
+        for (const line of t.journal_lines) {
+          if (line.account?.account_type !== 'EXPENSE') continue;
+          const net = Number(line.debit_amount) - Number(line.credit_amount);
+          if (net !== 0) add(line.account.account_name, net);
+        }
+        return;
+      }
+
       if (t.category !== 'OPEX' && t.category !== 'VAR' && t.category !== 'TAX') return;
       // Skip inventory purchases (VAR + debit ASSET) — these are balance sheet movements,
       // not expenses until recognized as COGS. Konsisten dengan calculateFinancialSummary.
@@ -70,17 +95,22 @@ export default function ExpenseBreakdownChart({
         t.is_double_entry &&
         t.debit_account?.account_type === 'ASSET'
       ) return;
-
-      const d = new Date(t.date);
-      if (d.getFullYear() !== selectedYear) return;
-      if (selectedMonth !== null && d.getMonth() !== selectedMonth) return;
+      // Pelunasan akrual (Dr Hutang / Cr Kas) — beban sudah diakui saat akrual.
+      if (t.is_double_entry && t.debit_account?.account_type === 'LIABILITY') return;
 
       const amount = Number(t.amount);
-      const accountName = t.debit_account?.account_name || t.description || t.category;
-      expenseMap.set(accountName, (expenseMap.get(accountName) || 0) + amount);
+      // Reimbursement / restitusi (Dr Kas / Cr Beban) = contra-expense.
+      if (t.is_double_entry && t.credit_account?.account_type === 'EXPENSE') {
+        add(t.credit_account.account_name, -amount);
+        return;
+      }
+      add(t.debit_account?.account_name || t.description || t.category, amount);
     });
 
-    return Array.from(expenseMap.entries()).sort(([, a], [, b]) => b - a);
+    // Buang akun yang netonya ≤ 0 (mis. full reimbursement) agar donut tidak rusak.
+    return Array.from(expenseMap.entries())
+      .filter(([, amount]) => amount > 0)
+      .sort(([, a], [, b]) => b - a);
   }, [transactions, selectedYear, selectedMonth]);
 
 
