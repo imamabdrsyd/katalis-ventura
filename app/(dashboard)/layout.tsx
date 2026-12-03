@@ -433,6 +433,7 @@ function SearchDialog({ open, onClose }: { open: boolean; onClose: () => void })
 
 function Header({ onMenuClick, onQuickAddClick, isCollapsed }: { onMenuClick: () => void; onQuickAddClick: () => void; isCollapsed: boolean }) {
   const router = useRouter();
+  const pathname = usePathname();
   const { user, businesses, activeBusiness, activeBusinessId, setActiveBusiness, userRole, displayRole, leadCounts } = useBusinessContext();
   const { roleLabels, t } = useNavData();
   const { locale, setLocale } = useLanguage();
@@ -513,8 +514,9 @@ function Header({ onMenuClick, onQuickAddClick, isCollapsed }: { onMenuClick: ()
           </kbd>
         </button>
 
-        {/* Quick Entry Button */}
-        {canManage && activeBusiness && (
+        {/* Quick Entry Button — disembunyikan di /transactions: CTA utama
+            "Tambah Transaksi" di halaman itu membuka form yang sama persis. */}
+        {canManage && activeBusiness && pathname !== '/transactions' && (
           <button
             onClick={onQuickAddClick}
             className="hidden md:flex btn-outline items-center gap-2 text-gray-500 dark:text-gray-400 border-[1.5px] border-primary-300 dark:border-primary-800 hover:border-primary-500 dark:hover:border-primary-400 hover:text-primary-500 dark:hover:text-primary-400 hover:shadow-md hover:shadow-primary-500/20 dark:hover:shadow-primary-500/15"
