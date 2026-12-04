@@ -37,6 +37,7 @@ import {
   Paperclip,
   Globe,
   Bot,
+  Loader2,
 } from 'lucide-react';
 
 import { motion, useReducedMotion } from 'framer-motion';
@@ -420,7 +421,7 @@ function SearchDialog({ open, onClose }: { open: boolean; onClose: () => void })
               {/* Loading indicator */}
               {searching && (
                 <div className="px-5 py-3 flex items-center gap-2 text-xs text-gray-400">
-                  <div className="w-3 h-3 border-2 border-indigo-500 border-t-transparent rounded-full animate-spin" />
+                  <Loader2 className="w-3 h-3 animate-spin text-indigo-500" />
                   {t.nav.searchingData}
                 </div>
               )}

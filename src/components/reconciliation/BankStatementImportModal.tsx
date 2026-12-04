@@ -165,13 +165,13 @@ export function BankStatementImportModal({ businessId, isOpen, onClose, onSucces
     if (step === 'form') {
       return (
         <div className="flex justify-end gap-2">
-          <button onClick={handleClose} className="px-4 py-2 text-sm text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-lg">
+          <button onClick={handleClose} className="btn-ghost">
             {t.common.cancel}
           </button>
           <button
             onClick={handleParse}
             disabled={parsing || !file || !accountId}
-            className="px-4 py-2 text-sm bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 disabled:opacity-50 flex items-center gap-2"
+            className="btn-primary flex items-center gap-2"
           >
             {parsing ? <Loader2 className="w-4 h-4 animate-spin" /> : <Upload className="w-4 h-4" />}
             {parsing ? t.reconciliation.importMutasiParsing : t.reconciliation.importMutasiParseButton}
@@ -202,7 +202,7 @@ export function BankStatementImportModal({ businessId, isOpen, onClose, onSucces
     }
     return (
       <div className="flex justify-end">
-        <button onClick={handleClose} className="px-4 py-2 text-sm bg-indigo-600 text-white rounded-lg hover:bg-indigo-700">
+        <button onClick={handleClose} className="btn-primary">
           {t.common.close}
         </button>
       </div>

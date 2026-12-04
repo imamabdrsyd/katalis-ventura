@@ -42,7 +42,7 @@ export default function MarketInsightsLayout({
             </Link>
             <Link
               href="/login"
-              className="px-4 py-2 bg-indigo-600 text-white text-sm font-semibold rounded-lg hover:bg-indigo-700 transition-colors"
+              className="text-sm font-semibold px-4 py-2 rounded-full bg-gray-900 text-white hover:bg-primary-600 dark:bg-white dark:text-gray-900 dark:hover:bg-primary-500 dark:hover:text-white transition-colors"
             >
               Masuk AXION
             </Link>

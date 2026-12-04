@@ -38,14 +38,14 @@ export default function GlobalError({
             <div className="flex gap-3 justify-center">
               <button
                 onClick={reset}
-                className="inline-flex items-center gap-2 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium rounded-lg transition-colors"
+                className="btn-primary inline-flex items-center gap-2"
               >
                 <RefreshCw className="w-4 h-4" />
                 Coba Lagi
               </button>
               <a
                 href="/dashboard"
-                className="inline-flex items-center gap-2 px-4 py-2 bg-gray-200 hover:bg-gray-300 dark:bg-gray-800 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-300 text-sm font-medium rounded-lg transition-colors"
+                className="btn-secondary inline-flex items-center gap-2"
               >
                 <Home className="w-4 h-4" />
                 Dashboard

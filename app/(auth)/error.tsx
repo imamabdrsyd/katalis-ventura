@@ -29,7 +29,7 @@ export default function AuthError({
       </div>
       <button
         onClick={reset}
-        className="inline-flex items-center gap-2 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium rounded-lg transition-colors"
+        className="btn-primary inline-flex items-center gap-2"
       >
         <RefreshCw className="w-4 h-4" />
         Coba Lagi

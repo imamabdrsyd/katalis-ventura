@@ -10,7 +10,7 @@ import { useBusinessContext } from '@/context/BusinessContext';
 import { useLanguage } from '@/context/LanguageContext';
 import type { BusinessTypeKey } from '@/lib/salesChannels';
 import type { SalesChannel } from '@/types';
-import { Bot, Upload, FileSpreadsheet, CheckCircle, ChevronDown, X, Info, Check, Ban } from 'lucide-react';
+import { Bot, Upload, FileSpreadsheet, CheckCircle, ChevronDown, X, Info, Check, Ban, Loader2 } from 'lucide-react';
 
 const SUPPORTED_CHANNELS = [
   { value: 'airbnb', label: 'Airbnb', badges: ['airbnb'], descriptionKey: 'sourceAirbnb', available: true, businessTypes: ['jasa'] },
@@ -427,7 +427,7 @@ export function ChannelImportTab({ businessId, onImportComplete }: ChannelImport
       >
         {isRunning ? (
           <>
-            <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+            <Loader2 className="w-4 h-4 animate-spin" />
             Bianca sedang membukukan...
           </>
         ) : (

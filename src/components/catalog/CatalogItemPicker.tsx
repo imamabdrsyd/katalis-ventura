@@ -291,7 +291,7 @@ export function CatalogItemPicker({
             <button
               type="button"
               onClick={onClose}
-              className="flex-1 px-4 py-2 rounded-lg border border-gray-300 dark:border-gray-600 text-sm font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800"
+              className="btn-ghost flex-1"
             >
               {tc.cancel}
             </button>
@@ -300,7 +300,7 @@ export function CatalogItemPicker({
             type="button"
             disabled={cartLines.length === 0}
             onClick={() => onApply?.(cartLines)}
-            className="flex-1 px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium disabled:opacity-40 disabled:cursor-not-allowed"
+            className="btn-primary flex-1"
           >
             {tc.pickerApply} {cartLines.length > 0 && `(${cartLines.length})`}
           </button>

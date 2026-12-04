@@ -1230,7 +1230,7 @@ function TransactionsPageInner() {
             <button
               onClick={handleExportSelectedPdf}
               disabled={pdfExporting || !pdfTitle.trim()}
-              className="px-4 py-2 text-sm font-medium text-white bg-indigo-500 hover:bg-indigo-600 rounded-lg transition-colors flex items-center gap-2 disabled:opacity-50"
+              className="btn-primary flex items-center gap-2"
             >
               {pdfExporting ? (
                 <>

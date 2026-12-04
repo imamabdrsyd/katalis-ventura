@@ -1,12 +1,12 @@
 'use client';
 
-import { useEffect, useState, useMemo } from 'react';
+import { useEffect, useId, useState, useMemo } from 'react';
 import { toast } from 'sonner';
-import { createPortal } from 'react-dom';
 import { ArrowLeft, ArrowRight, RotateCcw, X, Loader2 } from 'lucide-react';
 import type { Account } from '@/types';
 import { bulkUpdateIncomeStatementSection } from '@/lib/api/accounts';
 import { useLanguage } from '@/context/LanguageContext';
+import { AnimatedDialog } from '@/components/ui/AnimatedDialog';
 
 type Section = 'cost_of_revenue' | 'operating_expense';
 
@@ -30,9 +30,7 @@ function currentSection(acc: Account): Section {
 
 export function IncomeStatementConfigModal({ isOpen, onClose, accounts, businessId, onSaved }: Props) {
   const { t } = useLanguage();
-  const [mounted, setMounted] = useState(false);
-  const [shouldRender, setShouldRender] = useState(false);
-  const [isVisible, setIsVisible] = useState(false);
+  const titleId = useId();
   const [saving, setSaving] = useState(false);
   // Map of accountId → Section (working state)
   const [assignments, setAssignments] = useState<Record<string, Section>>({});
@@ -42,21 +40,6 @@ export function IncomeStatementConfigModal({ isOpen, onClose, accounts, business
   // supaya modal dan laporan tidak menyebut hal yang sama dengan istilah berbeda.
   const cogsName = t.incomeStatement.costOfRevenue;
   const opexName = t.incomeStatement.opex;
-
-  useEffect(() => {
-    setMounted(true);
-  }, []);
-
-  useEffect(() => {
-    if (isOpen) {
-      setShouldRender(true);
-      const raf = requestAnimationFrame(() => setIsVisible(true));
-      return () => cancelAnimationFrame(raf);
-    }
-    setIsVisible(false);
-    const timeout = setTimeout(() => setShouldRender(false), 200);
-    return () => clearTimeout(timeout);
-  }, [isOpen]);
 
   // Filter ke EXPENSE account yang non-TAX (TAX punya section terpisah di income statement)
   const expenseAccounts = useMemo(
@@ -81,19 +64,11 @@ export function IncomeStatementConfigModal({ isOpen, onClose, accounts, business
     setSelectedId(null);
   }, [isOpen, expenseAccounts]);
 
-  useEffect(() => {
-    const handleEscape = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !saving) onClose();
-    };
-    if (isOpen) {
-      document.addEventListener('keydown', handleEscape);
-      document.body.style.overflow = 'hidden';
-    }
-    return () => {
-      document.removeEventListener('keydown', handleEscape);
-      document.body.style.overflow = '';
-    };
-  }, [isOpen, onClose, saving]);
+  // Escape, klik backdrop, kurungan fokus, dan kunci scroll ditangani
+  // AnimatedDialog. Selama menyimpan, semua jalan tutup diabaikan.
+  const handleClose = () => {
+    if (!saving) onClose();
+  };
 
   const cogsAccounts = expenseAccounts.filter((a) => assignments[a.id] === 'cost_of_revenue');
   const opexAccounts = expenseAccounts.filter((a) => assignments[a.id] === 'operating_expense');
@@ -152,8 +127,6 @@ export function IncomeStatementConfigModal({ isOpen, onClose, accounts, business
     }
   };
 
-  if (!shouldRender || !mounted) return null;
-
   const selected = selectedId ? expenseAccounts.find((a) => a.id === selectedId) : null;
 
   const renderAccountRow = (acc: Account) => {
@@ -193,19 +166,18 @@ export function IncomeStatementConfigModal({ isOpen, onClose, accounts, business
     );
   };
 
-  const modalContent = (
-    <div
-      className={`fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4 backdrop-blur-sm transition-opacity duration-200 ease-out ${isVisible ? 'opacity-100' : 'opacity-0'}`}
-      onClick={() => !saving && onClose()}
+  return (
+    <AnimatedDialog
+      isOpen={isOpen}
+      onClose={handleClose}
+      ariaLabelledBy={titleId}
+      backdropClassName="fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4 backdrop-blur-sm"
+      panelClassName="relative bg-white dark:bg-gray-800 rounded-2xl shadow-2xl w-full max-w-5xl max-h-modal overflow-hidden flex flex-col"
     >
-      <div
-        className={`relative bg-white dark:bg-gray-800 rounded-2xl shadow-2xl w-full max-w-5xl max-h-modal overflow-hidden flex flex-col transition-all duration-200 ease-out ${isVisible ? 'opacity-100 scale-100 translate-y-0' : 'opacity-0 scale-95 translate-y-2'}`}
-        onClick={(e) => e.stopPropagation()}
-      >
         {/* Header */}
         <div className="flex items-start justify-between px-6 py-4 border-b border-gray-100 dark:border-gray-700 shrink-0">
           <div>
-            <h2 className="text-lg font-bold text-gray-800 dark:text-gray-100">
+            <h2 id={titleId} className="text-lg font-bold text-gray-800 dark:text-gray-100">
               {t.incomeStatementConfig.title}
             </h2>
             <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
@@ -363,23 +335,20 @@ export function IncomeStatementConfigModal({ isOpen, onClose, accounts, business
             <button
               onClick={onClose}
               disabled={saving}
-              className="px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg transition-colors disabled:opacity-50"
+              className="btn-ghost"
             >
               {t.common.cancel}
             </button>
             <button
               onClick={handleSave}
               disabled={!hasChanges || saving}
-              className="px-4 py-2 text-sm font-medium bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
+              className="btn-primary flex items-center gap-2"
             >
               {saving && <Loader2 className="w-4 h-4 animate-spin" />}
               {saving ? t.common.saving : t.common.save}
             </button>
           </div>
         </div>
-      </div>
-    </div>
+    </AnimatedDialog>
   );
-
-  return createPortal(modalContent, document.body);
 }
