@@ -7,6 +7,7 @@ import { Modal } from '@/components/ui/Modal';
 import type { Transaction, Account, AuditLog, Contact, TransactionAttachment } from '@/types';
 import type { TransactionFormData } from '@/components/transactions/TransactionForm';
 import { CATEGORY_BADGE_CLASSES } from '@/lib/categoryColors';
+import { ACCOUNT_TYPE_BADGE_CLASSES } from '@/lib/accountTypeColors';
 import { isStockTransaction } from '@/lib/utils/inventoryHelper';
 import { SalesChannelBadge } from '@/components/transactions/SalesChannelBadge';
 import { formatCurrency, formatDate, formatDateWithDay, formatDateTime } from '@/lib/utils';
@@ -90,15 +91,6 @@ function rawValueTitle(value: unknown): string | undefined {
   return typeof value === 'object' ? JSON.stringify(value) : String(value);
 }
 
-const STOCK_COLOR = 'bg-blue-100 dark:bg-blue-900/50 text-blue-700 dark:text-blue-300';
-
-const ACCOUNT_TYPE_BG: Record<string, string> = {
-  ASSET: 'bg-blue-50 dark:bg-blue-900/20 text-blue-700 dark:text-blue-300',
-  LIABILITY: 'bg-amber-50 dark:bg-amber-900/20 text-amber-500 dark:text-amber-300',
-  EQUITY: 'bg-purple-50 dark:bg-purple-900/20 text-purple-500 dark:text-purple-300',
-  REVENUE: 'bg-green-50 dark:bg-green-900/20 text-green-700 dark:text-green-300',
-  EXPENSE: 'bg-red-50 dark:bg-red-900/20 text-red-500 dark:text-red-300',
-};
 
 
 export function TransactionDetailModal({
@@ -727,11 +719,11 @@ export function TransactionDetailModal({
         )}
 
         {/* Amount Hero Card — gabungan amount, badge kategori, breakdown unit, status */}
-        <div className="rounded-2xl border border-gray-200 dark:border-gray-700 bg-gradient-to-br from-gray-50 to-white dark:from-gray-800/60 dark:to-gray-800/20 p-5">
+        <div className="rounded-2xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800/40 p-5">
           <div className="flex items-start justify-between gap-3">
             <div className="flex items-center gap-2 flex-wrap">
               {isStockTransaction(transaction) ? (
-                <span className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold ${STOCK_COLOR}`}>
+                <span className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold ${CATEGORY_BADGE_CLASSES.STOCK}`}>
                   {t.transactionDetail.stock}
                 </span>
               ) : (
@@ -992,7 +984,7 @@ export function TransactionDetailModal({
                   {transaction.debit_account?.account_name || 'Unknown'}
                 </p>
                 {transaction.debit_account?.account_type && (
-                  <span className={`text-[10px] px-1.5 py-0.5 rounded font-medium flex-shrink-0 ${ACCOUNT_TYPE_BG[transaction.debit_account.account_type] ?? 'bg-gray-100 dark:bg-gray-700 text-gray-500 dark:text-gray-400'}`}>
+                  <span className={`text-[10px] px-1.5 py-0.5 rounded font-medium flex-shrink-0 ${ACCOUNT_TYPE_BADGE_CLASSES[transaction.debit_account.account_type] ?? 'bg-gray-100 dark:bg-gray-700 text-gray-500 dark:text-gray-400'}`}>
                     {ACCOUNT_TYPE_LABEL[transaction.debit_account.account_type] ?? transaction.debit_account.account_type}
                   </span>
                 )}
@@ -1008,7 +1000,7 @@ export function TransactionDetailModal({
                   {transaction.credit_account?.account_name || 'Unknown'}
                 </p>
                 {transaction.credit_account?.account_type && (
-                  <span className={`text-[10px] px-1.5 py-0.5 rounded font-medium flex-shrink-0 ${ACCOUNT_TYPE_BG[transaction.credit_account.account_type] ?? 'bg-gray-100 dark:bg-gray-700 text-gray-500 dark:text-gray-400'}`}>
+                  <span className={`text-[10px] px-1.5 py-0.5 rounded font-medium flex-shrink-0 ${ACCOUNT_TYPE_BADGE_CLASSES[transaction.credit_account.account_type] ?? 'bg-gray-100 dark:bg-gray-700 text-gray-500 dark:text-gray-400'}`}>
                     {ACCOUNT_TYPE_LABEL[transaction.credit_account.account_type] ?? transaction.credit_account.account_type}
                   </span>
                 )}

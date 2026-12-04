@@ -3,6 +3,7 @@
 import { useState, useEffect, useMemo, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import type { Account, AccountType, TransactionAttachment } from '@/types';
+import { ACCOUNT_TYPE_TEXT_CLASSES } from '@/lib/accountTypeColors';
 import type { TransactionFormData } from './TransactionForm';
 import { getAccounts } from '@/lib/api/accounts';
 import { useParams } from 'next/navigation';
@@ -77,13 +78,6 @@ interface QuickTransactionFormProps {
   pendingOcrApply?: OcrResult | null;
 }
 
-const ACCOUNT_TYPE_COLORS: Record<AccountType, string> = {
-  ASSET: 'text-blue-600 dark:text-blue-400',
-  LIABILITY: 'text-amber-500 dark:text-amber-400',
-  EQUITY: 'text-purple-500 dark:text-purple-400',
-  REVENUE: 'text-emerald-500 dark:text-emerald-400',
-  EXPENSE: 'text-red-500 dark:text-red-400',
-};
 
 type SupplementaryTab = 'note' | 'attachment';
 
@@ -692,7 +686,7 @@ export function QuickTransactionForm({
       )}
 
       {/* 1. AMOUNT HERO CARD — gabungan flow badge, jumlah besar, breakdown unit, OCR scan */}
-      <div className="rounded-2xl border border-gray-200 dark:border-gray-700 bg-gradient-to-br from-gray-50 to-white dark:from-gray-800/60 dark:to-gray-800/20 p-5">
+      <div className="rounded-2xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800/40 p-5">
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-2">
             <span className="text-[10px] font-semibold uppercase tracking-wider text-gray-400 dark:text-gray-500">
@@ -802,7 +796,7 @@ export function QuickTransactionForm({
             <div className="flex items-center gap-2 min-w-0">
               <span
                 className={`text-xs font-semibold px-1.5 py-0.5 rounded ${
-                  ACCOUNT_TYPE_COLORS[selectedAccount.account_type]
+                  ACCOUNT_TYPE_TEXT_CLASSES[selectedAccount.account_type]
                 } bg-gray-100 dark:bg-gray-700`}
               >
                 {selectedAccount.account_code}
@@ -851,7 +845,7 @@ export function QuickTransactionForm({
                     return (
                       <div key={type}>
                         <div className="px-3 py-1.5 bg-gray-50 dark:bg-gray-700/50 text-xs font-semibold uppercase tracking-wide sticky top-0">
-                          <span className={ACCOUNT_TYPE_COLORS[type]}>
+                          <span className={ACCOUNT_TYPE_TEXT_CLASSES[type]}>
                             {t.common.accountTypes[type]}
                           </span>
                         </div>

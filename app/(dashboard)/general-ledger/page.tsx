@@ -8,21 +8,12 @@ import { useGeneralLedger, type AccountTypeFilter } from '@/hooks/useGeneralLedg
 import { useLanguage } from '@/context/LanguageContext';
 import { formatCurrency, formatDateShort } from '@/lib/utils';
 import type { Period } from '@/hooks/useReportData';
-import type { AccountType, Transaction } from '@/types';
+import type { Transaction } from '@/types';
 import { TransactionDetailModal } from '@/components/transactions/TransactionDetailModal';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { ListSkeleton, TableSkeleton } from '@/components/ui/PageSkeleton';
 import { toLocalDateString, todayLocal } from '@/lib/utils/date';
-
-// Account type labels are now dynamic via useLanguage - see component body
-
-const ACCOUNT_TYPE_BG: Record<AccountType, string> = {
-  ASSET: 'bg-blue-50 dark:bg-blue-900/20 text-blue-700 dark:text-blue-300',
-  LIABILITY: 'bg-amber-50 dark:bg-amber-900/20 text-amber-500 dark:text-amber-300',
-  EQUITY: 'bg-purple-50 dark:bg-purple-900/20 text-purple-500 dark:text-purple-300',
-  REVENUE: 'bg-green-50 dark:bg-green-900/20 text-green-700 dark:text-green-300',
-  EXPENSE: 'bg-red-50 dark:bg-red-900/20 text-red-500 dark:text-red-300',
-};
+import { ACCOUNT_TYPE_BADGE_CLASSES } from '@/lib/accountTypeColors';
 
 function GeneralLedgerPageInner() {
   const {
@@ -293,7 +284,7 @@ function GeneralLedgerPageInner() {
                             <span className="text-xs font-mono text-gray-400 dark:text-gray-500">
                               {al.account.account_code}
                             </span>
-                            <span className={`text-xs px-1.5 py-0.5 rounded font-medium ${ACCOUNT_TYPE_BG[al.account.account_type]}`}>
+                            <span className={`text-xs px-1.5 py-0.5 rounded font-medium ${ACCOUNT_TYPE_BADGE_CLASSES[al.account.account_type]}`}>
                               {ACCOUNT_TYPE_LABELS[al.account.account_type]}
                             </span>
                           </div>
@@ -346,7 +337,7 @@ function GeneralLedgerPageInner() {
                       <span className="font-mono text-sm text-gray-400 dark:text-gray-500">
                         {selectedAccount.account_code}
                       </span>
-                      <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${ACCOUNT_TYPE_BG[selectedAccount.account_type]}`}>
+                      <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${ACCOUNT_TYPE_BADGE_CLASSES[selectedAccount.account_type]}`}>
                         {ACCOUNT_TYPE_LABELS[selectedAccount.account_type]}
                       </span>
                       <span className="text-xs px-2 py-0.5 rounded-full bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-400 font-medium">

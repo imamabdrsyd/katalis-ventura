@@ -780,11 +780,13 @@ export async function exportBalanceSheetToPDF(
   );
   blank();
 
-  // Balance status
+  // Balance status. Teks polos saja: font bawaan jsPDF (helvetica) memakai
+  // encoding WinAnsi, dan ✓ ⚠ ≠ tidak ada di sana — jsPDF lalu menulis seluruh
+  // baris sebagai byte UTF-16, jadi yang tercetak `'` + huruf berspasi NUL.
   rows.push({
     cells: [
-      isBalanced ? '✓ Seimbang' : '⚠ Tidak Seimbang',
-      isBalanced ? 'Aset = Liabilitas + Ekuitas' : 'Aset ≠ Liabilitas + Ekuitas',
+      isBalanced ? 'Seimbang' : 'Tidak Seimbang',
+      isBalanced ? 'Aset = Liabilitas + Ekuitas' : 'Aset tidak sama dengan Liabilitas + Ekuitas',
     ],
     kind: 'item',
   });
@@ -1166,13 +1168,17 @@ export interface LoanReceivablePDFData {
   notes?: string | null;
 }
 
-// Label + warna badge per tipe akun (senada ACCOUNT_TYPE_BG di modal detail).
+// Label + warna badge per tipe akun. jsPDF butuh RGB, jadi ini salinan NILAI
+// dari ACCOUNT_TYPE_BADGE_CLASSES (src/lib/accountTypeColors.ts): latar
+// Tailwind -50 + teks -700, persis badge di aplikasi. Kalau palet di sana
+// berubah, ubah juga di sini. Nilai lama (teks setengah pekat) gagal AA:
+// LIABILITY 3.39, EXPENSE 4.23, EQUITY 4.24, REVENUE 4.34.
 const ACCOUNT_TYPE_BADGE: Record<AccountTypeCode, { label: string; fill: [number, number, number]; text: [number, number, number] }> = {
-  ASSET: { label: 'Asset', fill: [238, 244, 255], text: [37, 99, 168] },
-  LIABILITY: { label: 'Liability', fill: [254, 243, 224], text: [180, 120, 20] },
-  EQUITY: { label: 'Equity', fill: [243, 238, 254], text: [124, 92, 214] },
-  REVENUE: { label: 'Revenue', fill: [232, 247, 238], text: [22, 130, 90] },
-  EXPENSE: { label: 'Expense', fill: [254, 238, 238], text: [200, 70, 70] },
+  ASSET: { label: 'Asset', fill: [239, 246, 255], text: [29, 78, 216] },
+  LIABILITY: { label: 'Liability', fill: [255, 251, 235], text: [180, 83, 9] },
+  EQUITY: { label: 'Equity', fill: [250, 245, 255], text: [126, 34, 206] },
+  REVENUE: { label: 'Revenue', fill: [236, 253, 245], text: [4, 120, 87] },
+  EXPENSE: { label: 'Expense', fill: [254, 242, 242], text: [185, 28, 28] },
 };
 
 const INDIGO: [number, number, number] = [79, 70, 229];
