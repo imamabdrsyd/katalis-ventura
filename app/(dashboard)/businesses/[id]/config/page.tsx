@@ -686,12 +686,9 @@ export default function BusinessMembersPage() {
             {/* Join Requests — hanya tampil untuk creator/superadmin */}
             {isCreator && user && business && (
               <div>
-                <div className="flex items-center gap-2 mb-4">
-                  <div className="h-7 w-1 rounded-full bg-gradient-to-b from-indigo-400 to-indigo-600" />
-                  <h2 className="text-base font-semibold text-gray-800 dark:text-gray-100">
-                    {t.businessConfig.joinRequests}
-                  </h2>
-                </div>
+                <h2 className="mb-4 text-base font-semibold text-gray-800 dark:text-gray-100">
+                  {t.businessConfig.joinRequests}
+                </h2>
                 <JoinRequestList
                   businessId={business.id}
                   onApproved={fetchMembers}

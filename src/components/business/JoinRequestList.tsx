@@ -4,7 +4,7 @@ import { EmptyState } from '@/components/ui/EmptyState';
 
 import { useState, useEffect, useCallback } from 'react';
 import Image from 'next/image';
-import { CheckCircle, XCircle, Clock, UserCheck } from 'lucide-react';
+import { CheckCircle, XCircle, Clock, UserCheck, Loader2 } from 'lucide-react';
 import { getBusinessJoinRequests, type JoinRequest } from '@/lib/api/joinRequests';
 
 interface JoinRequestListProps {
@@ -176,10 +176,6 @@ function RequestCard({
         ? 'bg-white dark:bg-gray-800 border-amber-200 dark:border-amber-800/50 hover:shadow-card hover:-translate-y-px'
         : 'bg-gray-50/60 dark:bg-gray-800/40 border-gray-200 dark:border-gray-700'
     }`}>
-      {isPending && (
-        <span className="absolute left-0 top-1/2 -translate-y-1/2 h-8 w-0.5 rounded-r-full bg-gradient-to-b from-amber-300 to-amber-500" />
-      )}
-
       {/* Avatar */}
       <div className="relative flex-shrink-0">
         <div className="relative w-11 h-11 rounded-full bg-gray-100 dark:bg-gray-700/60 flex items-center justify-center text-gray-700 dark:text-gray-300 font-semibold text-sm overflow-hidden ring-2 ring-white dark:ring-gray-800">
@@ -206,22 +202,17 @@ function RequestCard({
             disabled={processing}
             className="p-2 rounded-lg text-gray-400 hover:text-red-500 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors disabled:opacity-50"
             title="Tolak"
+            aria-label="Tolak"
           >
             <XCircle className="w-5 h-5" />
           </button>
           <button
             onClick={onApprove}
             disabled={processing}
-            className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white rounded-lg
-                       bg-gradient-to-b from-indigo-500 to-indigo-600
-                       hover:from-indigo-600 hover:to-indigo-700
-                       active:from-indigo-700 active:to-indigo-800
-                       shadow-sm shadow-indigo-500/20 hover:shadow-md hover:shadow-indigo-500/30
-                       transition-all duration-150
-                       disabled:opacity-50 disabled:shadow-none"
+            className="btn-primary flex items-center gap-1.5 px-3 py-1.5 text-xs"
           >
             {processing ? (
-              <div className="w-3.5 h-3.5 border-2 border-current border-t-transparent rounded-full animate-spin" />
+              <Loader2 className="w-3.5 h-3.5 animate-spin" />
             ) : (
               <CheckCircle className="w-3.5 h-3.5" />
             )}

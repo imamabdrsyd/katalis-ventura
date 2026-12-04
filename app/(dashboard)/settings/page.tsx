@@ -7,7 +7,7 @@ import { useLanguage } from '@/context/LanguageContext';
 import { useUIPreferences } from '@/context/UIPreferencesContext';
 import { createClient } from '@/lib/supabase';
 import { LOCALE_LABELS, LOCALE_FLAGS, type Locale } from '@/lib/i18n';
-import { Camera, User, Mail, Briefcase, Save, Globe, CheckCircle2, XCircle, Copy, RefreshCw, FileEdit, CheckCheck, Database, Bot } from 'lucide-react';
+import { Camera, User, Mail, Briefcase, Save, Globe, CheckCircle2, XCircle, Copy, RefreshCw, FileEdit, CheckCheck, Database, Bot, Loader2 } from 'lucide-react';
 
 function TelegramIcon({ className }: { className?: string }) {
   return (
@@ -480,7 +480,7 @@ export default function SettingsPage() {
 
               {telegramLoading ? (
                 <div className="flex items-center gap-2 text-gray-500 dark:text-gray-400 text-sm">
-                  <div className="w-4 h-4 border-2 border-gray-400 border-t-transparent rounded-full animate-spin" />
+                  <Loader2 className="w-4 h-4 animate-spin" />
                   {t.settings.telegramLoadingStatus}
                 </div>
               ) : telegramConn ? (
@@ -565,7 +565,7 @@ export default function SettingsPage() {
                           href={`https://t.me/${telegramBotUsername}?start=${telegramToken}`}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="flex items-center gap-2 px-5 py-2.5 text-white text-sm font-semibold rounded-xl transition-all duration-150 bg-gradient-to-b from-indigo-500 to-indigo-600 hover:from-indigo-600 hover:to-indigo-700 active:from-indigo-700 active:to-indigo-800 shadow-sm shadow-indigo-500/20 hover:shadow-md hover:shadow-indigo-500/30"
+                          className="btn-primary-glow flex items-center gap-2"
                         >
                           <TelegramIcon className="w-4 h-4" />
                           {t.settings.telegramOpen}
@@ -595,7 +595,7 @@ export default function SettingsPage() {
                         className="flex items-center gap-2 px-5 py-2.5 text-sm font-semibold rounded-xl transition-colors duration-150 bg-gray-100 dark:bg-gray-700/50 text-gray-800 dark:text-gray-100 hover:bg-gray-200 dark:hover:bg-gray-700 disabled:opacity-50 disabled:cursor-not-allowed"
                       >
                         {telegramActionLoading ? (
-                          <div className="w-4 h-4 border-2 border-sky-500 border-t-transparent rounded-full animate-spin" />
+                          <Loader2 className="w-4 h-4 animate-spin text-sky-500" />
                         ) : (
                           <TelegramIcon className="w-4 h-4 text-sky-500" />
                         )}

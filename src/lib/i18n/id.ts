@@ -454,6 +454,8 @@ export const id: Translations = {
   transactionForm: {
     ocrHint: 'Punya foto struk? Scan otomatis untuk isi form.',
     ocrScanLabel: 'Scan Struk',
+    ocrReading: 'Membaca struk…',
+    ocrFailed: 'Gagal memproses gambar',
     useTemplate: 'Gunakan Template',
     deleteTemplate: 'Hapus template',
     saveAsTemplate: 'Simpan sebagai Template',

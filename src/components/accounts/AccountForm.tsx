@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useCallback, useId, useRef } from 'react';
 import type { Account, AccountType, NormalBalance, TransactionCategory, Contact } from '@/types';
-import { AlertCircle, Check } from 'lucide-react';
+import { AlertCircle, Check, ChevronDown } from 'lucide-react';
 import * as accountsApi from '@/lib/api/accounts';
 import * as contactsApi from '@/lib/api/contacts';
 import FloatingField, { FloatingSelect } from '@/components/ui/FloatingField';
@@ -363,10 +363,11 @@ export function AccountForm({
           <button
             type="button"
             onClick={() => setGuideOpen((v) => !v)}
+            aria-expanded={guideOpen}
             className="w-full flex items-center justify-between px-3 py-2.5 text-left"
           >
             <span className="font-semibold text-blue-700 dark:text-blue-400">{af.guideTitle}</span>
-            <span className="text-gray-400 dark:text-gray-500">{guideOpen ? '▲' : '▼'}</span>
+            <ChevronDown className={`w-4 h-4 text-gray-400 dark:text-gray-500 transition-transform ${guideOpen ? 'rotate-180' : ''}`} aria-hidden />
           </button>
           {guideOpen && (
             <div className="px-3 pb-3 space-y-1.5 text-gray-700 dark:text-gray-300">

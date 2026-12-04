@@ -460,6 +460,8 @@ export interface Translations {
   transactionForm: {
     ocrHint: string;
     ocrScanLabel: string;
+    ocrReading: string;
+    ocrFailed: string;
     useTemplate: string;
     deleteTemplate: string;
     saveAsTemplate: string;

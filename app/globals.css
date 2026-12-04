@@ -287,64 +287,16 @@
   }
 }
 
-/* OCR rotating phrase fade-in (Claude Code style) */
-@keyframes ocr-phrase-fade {
-  0% {
-    opacity: 0;
-    transform: translateY(3px);
-  }
-  100% {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-.ocr-phrase-fade {
-  animation: ocr-phrase-fade 280ms ease-out;
-}
-
-/* OCR shimmer — sweeping highlight behind glass loading card */
-@keyframes ocr-shimmer {
-  0% {
-    transform: translateX(-100%);
-  }
-  100% {
-    transform: translateX(100%);
-  }
-}
-
-.ocr-shimmer::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(
-    90deg,
-    transparent 0%,
-    rgba(129, 140, 248, 0.18) 45%,
-    rgba(165, 180, 252, 0.28) 50%,
-    rgba(129, 140, 248, 0.18) 55%,
-    transparent 100%
-  );
-  animation: ocr-shimmer 2.2s ease-in-out infinite;
-}
-
-.dark .ocr-shimmer::before,
-.midnight .ocr-shimmer::before {
-  background: linear-gradient(
-    90deg,
-    transparent 0%,
-    rgba(129, 140, 248, 0.12) 45%,
-    rgba(165, 180, 252, 0.22) 50%,
-    rgba(129, 140, 248, 0.12) 55%,
-    transparent 100%
-  );
-}
-
+/* Animasi Tailwind yang berulang tanpa henti — pulse (skeleton, titik status),
+   ping (titik "live"), bounce (indikator mengetik) — dimatikan untuk pengguna
+   yang meminta gerak minimal. Satu aturan di sini, bukan `motion-reduce:` di
+   tiap call site: per Desember 2026 baru 3 dari 63 pemakaian yang ingat
+   menulisnya. Elemennya tetap tampil diam, jadi statusnya tetap terbaca.
+   animate-spin SENGAJA tidak ikut — spinner yang berhenti terbaca seperti macet. */
 @media (prefers-reduced-motion: reduce) {
-  .ocr-phrase-fade {
-    animation: none;
-  }
-  .ocr-shimmer::before {
+  .animate-pulse,
+  .animate-ping,
+  .animate-bounce {
     animation: none;
   }
 }

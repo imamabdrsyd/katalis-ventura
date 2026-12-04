@@ -1123,13 +1123,14 @@ export function TransactionForm({
                   <button
                     type="button"
                     onClick={() => setGuidanceOpen((v) => !v)}
+                    aria-expanded={guidanceOpen}
                     className="w-full flex items-center gap-2 p-3 text-left"
                   >
                     <Lightbulb className="w-4 h-4 text-blue-600 dark:text-blue-400 flex-shrink-0" />
                     <h4 className="font-medium text-sm text-blue-700 dark:text-blue-400 flex-1">
                       {guidance.pattern.name}
                     </h4>
-                    <span className="text-xs text-gray-400 dark:text-gray-500">{guidanceOpen ? '▲' : '▼'}</span>
+                    <ChevronDown className={`w-4 h-4 text-gray-400 dark:text-gray-500 transition-transform ${guidanceOpen ? 'rotate-180' : ''}`} aria-hidden />
                   </button>
                   {guidanceOpen && (
                     <div className="px-3 pb-3">
@@ -1209,13 +1210,14 @@ export function TransactionForm({
                       <button
                         type="button"
                         onClick={() => setGuidanceOpen((v) => !v)}
+                        aria-expanded={guidanceOpen}
                         className="w-full flex items-center gap-2 p-4 text-left"
                       >
                         <Lightbulb className="w-5 h-5 text-blue-600 dark:text-blue-400 flex-shrink-0" />
                         <h4 className="font-semibold text-blue-700 dark:text-blue-400 flex-1">
                           {guidance.pattern.name}
                         </h4>
-                        <span className="text-xs text-gray-400 dark:text-gray-500">{guidanceOpen ? '▲' : '▼'}</span>
+                        <ChevronDown className={`w-4 h-4 text-gray-400 dark:text-gray-500 transition-transform ${guidanceOpen ? 'rotate-180' : ''}`} aria-hidden />
                       </button>
                       {guidanceOpen && (
                         <div className="px-4 pb-4">

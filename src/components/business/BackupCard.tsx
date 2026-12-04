@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { DatabaseBackup, Download, FileJson, Info, Sheet } from 'lucide-react';
+import { DatabaseBackup, Download, FileJson, Info, Loader2, Sheet } from 'lucide-react';
 import { useLanguage } from '@/context/LanguageContext';
 import { runExportToast } from '@/lib/exportToast';
 import {
@@ -109,7 +109,7 @@ export function BackupCard({
           >
             {busy === 'json' ? (
               <>
-                <Download className="w-4 h-4 animate-pulse" aria-hidden />
+                <Loader2 className="w-4 h-4 animate-spin" aria-hidden />
                 {tb.preparing}
               </>
             ) : (
@@ -127,7 +127,7 @@ export function BackupCard({
           >
             {busy === 'excel' ? (
               <>
-                <Download className="w-4 h-4 animate-pulse" aria-hidden />
+                <Loader2 className="w-4 h-4 animate-spin" aria-hidden />
                 {tb.preparing}
               </>
             ) : (

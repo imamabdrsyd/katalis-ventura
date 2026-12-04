@@ -133,7 +133,7 @@ export function OcrResultPreviewModal({
   return (
     <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-xl ring-1 ring-gray-200/70 dark:ring-gray-700/70 flex flex-col w-[320px] max-h-modal overflow-hidden">
       {/* Header */}
-      <div className="relative flex items-center justify-between px-4 py-3 border-b border-gray-100 dark:border-gray-700/60 shrink-0 bg-gradient-to-r from-indigo-50 via-white to-indigo-50/30 dark:from-indigo-950/40 dark:via-gray-800 dark:to-indigo-950/20">
+      <div className="flex items-center justify-between px-4 py-3 border-b border-gray-100 dark:border-gray-700/60 shrink-0">
         <div className="flex items-center gap-2 min-w-0">
           <div className="w-7 h-7 rounded-lg bg-indigo-100 dark:bg-indigo-900/40 flex items-center justify-center shrink-0">
             <ScanText className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-300" />
@@ -151,7 +151,7 @@ export function OcrResultPreviewModal({
           <button
             type="button"
             onClick={() => setCollapsed(true)}
-            className="p-1.5 rounded-md hover:bg-white/80 dark:hover:bg-gray-700 text-gray-500 dark:text-gray-400 transition-colors"
+            className="p-1.5 rounded-md hover:bg-gray-100 dark:hover:bg-gray-700 text-gray-500 dark:text-gray-400 transition-colors"
             title={t.ocrPreview.collapse}
             aria-label={t.ocrPreview.collapse}
           >
@@ -160,7 +160,7 @@ export function OcrResultPreviewModal({
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-md hover:bg-white/80 dark:hover:bg-gray-700 text-gray-500 dark:text-gray-400 transition-colors"
+            className="p-1.5 rounded-md hover:bg-gray-100 dark:hover:bg-gray-700 text-gray-500 dark:text-gray-400 transition-colors"
             title={t.ocrPreview.close}
             aria-label={t.ocrPreview.close}
           >
@@ -174,11 +174,11 @@ export function OcrResultPreviewModal({
         {/* Hero total card */}
         {typeof parsed.total === 'number' && (
           <div className="px-4 pt-4 pb-3">
-            <div className="relative overflow-hidden rounded-xl bg-gradient-to-br from-indigo-500 to-indigo-700 dark:from-indigo-600 dark:to-indigo-900 p-3.5 text-white shadow-md shadow-indigo-500/20">
-              <div className="absolute -right-4 -top-4 w-20 h-20 rounded-full bg-white/10 blur-xl" />
-              <div className="relative flex items-start justify-between gap-2">
+            {/* primary-600, bukan -500: teks putih di -500 cuma 4.47:1 (di bawah AA) */}
+            <div className="rounded-xl bg-primary-600 p-3.5 text-white">
+              <div className="flex items-start justify-between gap-2">
                 <div>
-                  <div className="text-[10px] uppercase tracking-[0.14em] text-indigo-100/80 font-medium flex items-center gap-1">
+                  <div className="text-[10px] uppercase tracking-[0.14em] text-indigo-100 font-medium flex items-center gap-1">
                     <Receipt className="w-3 h-3" />
                     {t.ocrPreview.total}
                   </div>
@@ -190,7 +190,7 @@ export function OcrResultPreviewModal({
                   />
                 </div>
                 {parsed.category && t.categories[parsed.category as keyof typeof t.categories] && (
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-white/15 backdrop-blur-sm text-[10px] font-medium text-white ring-1 ring-white/20 shrink-0">
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-white/15 text-[10px] font-medium text-white ring-1 ring-white/20 shrink-0">
                     <Sparkles className="w-2.5 h-2.5" />
                     {t.categories[parsed.category as keyof typeof t.categories]}
                   </span>
@@ -348,7 +348,7 @@ export function OcrResultPreviewModal({
           type="button"
           onClick={handleChooseMultiLine}
           disabled={!multiLineEnabled || accounts.length === 0}
-          className="group w-full inline-flex items-center justify-center gap-2 px-3 py-2.5 rounded-lg bg-gradient-to-b from-indigo-500 to-indigo-600 hover:from-indigo-600 hover:to-indigo-700 active:from-indigo-700 active:to-indigo-800 text-white text-[12px] font-semibold shadow-sm shadow-indigo-500/20 disabled:opacity-40 disabled:cursor-not-allowed disabled:shadow-none transition-all"
+          className="btn-primary w-full inline-flex items-center justify-center gap-2 px-3 py-2.5 text-[12px]"
           title={
             !multiLineEnabled
               ? t.ocrPreview.multiLineDisabled
@@ -368,7 +368,7 @@ export function OcrResultPreviewModal({
         <button
           type="button"
           onClick={() => onChooseSingle(result)}
-          className="w-full inline-flex items-center justify-center gap-2 px-3 py-2 rounded-lg border border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-800 hover:bg-gray-50 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-200 text-[12px] font-medium transition-colors"
+          className="btn-ghost w-full inline-flex items-center justify-center gap-2 px-3 py-2 text-[12px]"
         >
           <FileText className="w-3.5 h-3.5" />
           {t.ocrPreview.singleForm}

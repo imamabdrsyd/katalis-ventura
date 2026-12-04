@@ -454,6 +454,8 @@ export const en: Translations = {
   transactionForm: {
     ocrHint: 'Got a receipt photo? Scan it to fill the form automatically.',
     ocrScanLabel: 'Scan Receipt',
+    ocrReading: 'Reading receipt…',
+    ocrFailed: "Couldn't process the image",
     useTemplate: 'Use Template',
     deleteTemplate: 'Delete template',
     saveAsTemplate: 'Save as Template',

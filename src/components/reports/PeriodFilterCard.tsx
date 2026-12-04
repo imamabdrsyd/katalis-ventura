@@ -1,7 +1,7 @@
 'use client';
 
 import { useRef, useState, useEffect } from 'react';
-import { Calendar, ChevronLeft, ChevronRight, Download, FileText, FileSpreadsheet, Table2 } from 'lucide-react';
+import { Calendar, ChevronLeft, ChevronRight, Download, FileText, FileSpreadsheet, Loader2, Table2 } from 'lucide-react';
 import { useLanguage } from '@/context/LanguageContext';
 import type { Period } from '@/hooks/useReportData';
 
@@ -308,7 +308,7 @@ export function PeriodFilterCard({
             disabled={isExporting}
             className="w-full px-4 py-2.5 rounded-lg bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600 text-gray-800 dark:text-gray-100 font-medium text-sm transition-all duration-200 flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
           >
-            <Download className={`w-4 h-4 ${isExporting ? 'animate-bounce' : ''}`} />
+            {isExporting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}
             {isExporting ? t.common.exporting : t.common.export}
           </button>
 
