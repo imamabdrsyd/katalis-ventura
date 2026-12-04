@@ -3,7 +3,7 @@
 > **Live document** — setiap perubahan pada token, komponen kanonik, atau pattern UI wajib update dokumen ini di sesi yang sama.
 > Source of truth untuk semua keputusan visual di Katalis Ventura (branding: **AXION**).
 >
-> Terakhir diupdate: 13 September 2026 (§5 famili neutral tunggal, §6 ambang tap target, §7.1 anti-slop; sebelumnya §1.4a palet tipe akun, §1.12 avatar, §4.6 kartu KPI hero, §8.5.5 varian panel gelap)
+> Terakhir diupdate: 4 Desember 2026 (§1.4a palet tipe akun kini satu modul `accountTypeColors.ts`, §3.1 warna track toggle, §4.3 reduced-motion global, §7.1 anti-slop +5 pola; sebelumnya §5 famili neutral tunggal, §6 ambang tap target, §1.12 avatar, §4.6 kartu KPI hero, §8.5.5 varian panel gelap)
 
 ---
 
@@ -97,23 +97,32 @@ Dipakai di CoA, trial balance, general ledger, dan picker akun untuk menandai
 `account_type`. **Ini warna semantik, bukan dekorasi** — `purple` di sini berarti
 EQUITY, jangan dipakai ulang untuk hiasan.
 
-| Tipe | Hue | Dipakai di |
-|------|-----|------------|
-| ASSET | `blue` | badge, dot, teks akun |
-| LIABILITY | `amber` | idem |
-| EQUITY | `purple` | idem |
-| REVENUE | `green` / `emerald` ⚠️ | idem |
-| EXPENSE | `red` | idem |
+**Source of truth: [`src/lib/accountTypeColors.ts`](../src/lib/accountTypeColors.ts)** —
+pasangan `categoryColors.ts` untuk sumbu akun. Tiga peta, hue-nya wajib sama:
 
-⚠️ **Belum ada source of truth.** Palet ini diduplikasi inline di 5+ file
-([trial-balance](<../app/(dashboard)/trial-balance/page.tsx>),
-[general-ledger](<../app/(dashboard)/general-ledger/page.tsx>),
-[accounts](<../app/(dashboard)/accounts/page.tsx>),
-[TransactionDetailModal](../src/components/transactions/TransactionDetailModal.tsx),
-[QuickTransactionForm](../src/components/transactions/QuickTransactionForm.tsx))
-dan REVENUE sudah melenceng: `green-*` di tiga file, `emerald-*` di dua file.
-Ini pola drift yang sama dengan `.badge-*` sebelum dicabut (§1.3) — perlu
-dikonsolidasi ke satu modul seperti `categoryColors.ts`.
+| Tipe | Hue | `ACCOUNT_TYPE_BADGE_CLASSES` (teks) | Kontras light |
+|------|-----|-------------------------------------|---------------|
+| ASSET | `blue` | `text-blue-700 dark:text-blue-300` | 6.16 ✓ |
+| LIABILITY | `amber` | `text-amber-700 dark:text-amber-300` | 4.84 ✓ |
+| EQUITY | `purple` | `text-purple-700 dark:text-purple-300` | 6.51 ✓ |
+| REVENUE | `emerald` | `text-emerald-700 dark:text-emerald-300` | 5.21 ✓ |
+| EXPENSE | `red` | `text-red-700 dark:text-red-300` | 5.91 ✓ |
+
+- `ACCOUNT_TYPE_BADGE_CLASSES` — badge bertulisan (`bg-{hue}-50 dark:bg-{hue}-900/20`
+  + teks di atas). Dipakai trial balance, buku besar, modal detail transaksi.
+- `ACCOUNT_TYPE_TEXT_CLASSES` — teks berwarna tanpa latar sendiri (judul grup &
+  chip kode akun di picker Entri Cepat). Shade-nya sama dengan badge: `-700` lolos
+  AA sampai di atas `gray-100` (terendah amber 4.56); `-300` lolos di atas
+  `gray-700` (terendah red 5.43). **`-400` di mode gelap gagal** untuk
+  blue/purple/red di atas `gray-700` — jangan diturunkan.
+- `ACCOUNT_TYPE_DOT_CLASSES` — strip/titik solid `-500 dark:-400` (strip akun induk di CoA).
+
+Sejarah drift-nya (dikonsolidasi 4 Des 2026): palet ini dulu disalin di lima
+berkas. REVENUE `green` di tiga berkas vs `emerald` di dua — dipilih **emerald**
+karena sehue dengan kategori EARN. Yang lebih serius, teks badge
+LIABILITY/EQUITY/EXPENSE memakai `-500` (kontras **2.07** / 3.69 / 3.44, gagal
+AA) sementara ASSET & REVENUE di peta yang sama sudah `-700` — kesalahan yang
+sama persis dengan OPEX/VAR di §1.3 sebelum diperbaiki.
 
 ### 1.5 Surface (Background)
 
@@ -299,7 +308,7 @@ Preferensikan utility class sebelum menulis classes Tailwind panjang. Yang terse
 
 **Anatomi:**
 ```tsx
-<div className="inline-flex p-1 bg-gray-100 dark:bg-gray-700 rounded-full">
+<div className="inline-flex p-1 bg-[#EEF0F2] dark:bg-gray-700 rounded-full">
   <button
     onClick={() => setValue('a')}
     className={`px-4 py-1.5 text-sm rounded-full transition-all ${
@@ -315,7 +324,7 @@ Preferensikan utility class sebelum menulis classes Tailwind panjang. Yang terse
 ```
 
 **Spec:**
-- Container: `rounded-full` + `bg-gray-100 dark:bg-gray-700` + `p-1`
+- Container: `rounded-full` + `bg-[#EEF0F2] dark:bg-gray-700` + `p-1` — track abu yang sama dengan `<Tabs>` (§3.2). Hex di sisi terang aman untuk Midnight karena sisi `dark:`-nya tetap `gray-*` (§5)
 - Child: `rounded-full` + `px-4 py-1.5` + `text-sm`
 - Active: `bg-white dark:bg-gray-600` + `text-indigo-500 dark:text-indigo-400` + `font-semibold shadow-sm`
 - Inactive: `bg-transparent` + `text-gray-500 dark:text-gray-400` + `font-normal` + hover warna naik 1 level
@@ -800,9 +809,11 @@ if (loading) return <ReportSkeleton />;
 </Suspense>
 ```
 
-Semua skeleton dibungkus `SkeletonRoot`: `role="status"` + `aria-busy` + teks `sr-only` dari `t.common.loading`, supaya status memuat tetap terbaca screen reader setelah teks "Memuat…" milik spinner dihapus. Animasi `animate-pulse` selalu berpasangan dengan `motion-reduce:animate-none`.
+Semua skeleton dibungkus `SkeletonRoot`: `role="status"` + `aria-busy` + teks `sr-only` dari `t.common.loading`, supaya status memuat tetap terbaca screen reader setelah teks "Memuat…" milik spinner dihapus.
 
-**Spinner (`animate-spin`) tetap benar untuk aksi inline** — tombol Save/Submit yang sedang proses, ikon Refresh yang berputar — bukan untuk memuat seluruh halaman atau region daftar.
+**Reduced motion — sudah global, jangan diulang di call site.** `app/globals.css` mematikan `animate-pulse`, `animate-ping`, dan `animate-bounce` di bawah `prefers-reduced-motion: reduce` (elemennya tetap tampil diam, jadi statusnya tetap terbaca). Aturan per-call-site `motion-reduce:animate-none` dulu wajib, tapi per Desember 2026 baru 3 dari 63 pemakaian yang menulisnya — makanya dipindah ke satu tempat. `animate-spin` sengaja **tidak** ikut: spinner yang berhenti terbaca seperti macet.
+
+**Spinner (`animate-spin`) tetap benar untuk aksi inline** — tombol Save/Submit yang sedang proses, ikon Refresh yang berputar — bukan untuk memuat seluruh halaman atau region daftar. Pakai `<Loader2 className="w-4 h-4 animate-spin" />` dari lucide, bukan `div` ber-`border-t-transparent` buatan tangan atau SVG sendiri, dan bukan ikon aksi yang dibuat memantul/berdenyut (`Download` + `animate-bounce`/`animate-pulse`) — itu bukan pola loading yang dikenali pengguna.
 
 ### 4.4 Nested Panel (info box)
 
@@ -938,10 +949,36 @@ berlaku di dashboard, onboarding, modal, dan halaman publik juga:
 - ❌ Blob dekoratif `blur-2xl`/`blur-3xl` di dalam kartu
 - ❌ Shimmer sweep (`-translate-x-full` + gradient overlay) saat hover
 - ❌ Emoji di dalam UI copy atau sebagai ikon — pakai lucide
-- ❌ Glyph teks `✓ ✕ ✗ ⚠` sebagai ikon — pakai lucide, supaya berat & warnanya terkontrol
+- ❌ Glyph teks `✓ ✕ ✗ ⚠ ▲ ▼` sebagai ikon — pakai lucide, supaya berat & warnanya terkontrol. Untuk disclosure: `ChevronDown` + `rotate-180` saat terbuka, dan tombolnya wajib `aria-expanded`
+
+Ditambahkan 4 Des 2026 dari sapuan ulang (semuanya ditemukan di kode nyata):
+
+- ❌ **Progres palsu** — frasa status bertahap yang digilir pakai timer untuk satu
+  request ("Menganalisis layout…", "Mencocokkan akun…", "Hampir selesai…"). Pengguna
+  membaca itu sebagai laporan progres; kalau server tidak mengirim progres sungguhan,
+  itu bohong — apalagi bila gilirannya berputar ulang sehingga "Hampir selesai" muncul
+  sebelum langkah pertama. Pakai SATU status jujur + `Loader2` (contoh: `OCRScanButton`)
+- ❌ **Glassmorphism** di luar backdrop modal & header sticky — `backdrop-blur-md/xl` +
+  `bg-white/70` + `border-white/30` + bayangan glow berwarna
+- ❌ **Bar aksen gradient** di samping judul section (`w-1 bg-gradient-to-b from-indigo-400 …`)
+  atau di tepi baris. Status sudah dibawa border/badge/aksi barisnya
+- ❌ Blob blur ukuran berapa pun — aturan `blur-2xl/3xl` di atas juga berlaku untuk `blur-xl`
+- ❌ **Menulis ulang `.btn-primary-glow` inline** (`bg-gradient-to-b from-indigo-500 to-indigo-600 … shadow-indigo-500/20`).
+  Kalau glow memang tepat, pakai kelasnya; kalau tombolnya di modal/baris, `.btn-primary` (§3.3)
+- ❌ Glyph Unicode di PDF — `jsPDF` dengan font bawaan (helvetica, encoding WinAnsi) tidak
+  punya `✓ ⚠ ≠ → −`; begitu satu karakter itu muncul, seluruh baris ditulis sebagai byte
+  UTF-16 dan tercetak sebagai `'` + huruf berspasi. Di PDF pakai teks polos. Excel &
+  Google Sheets aman
 
 Ukurannya sederhana: **kalau elemen itu dihapus dan tidak ada informasi yang
 hilang, elemen itu dekorasi.** Hapus.
+
+**Yang sudah diperiksa dan SENGAJA dipertahankan** (jangan "diperbaiki" di sapuan berikutnya):
+- Orb gradient radial pada FAB AI & tombol kirim agent (`c2d837f`) — identitas visual AI yang dipilih user
+- Hover-lift pada panel dashboard, KPI kalender, widget Import Revenue (`c0dda6f`, `d878325`, `a085122`) — keputusan user
+- Gradient fungsional: scrim foto (`from-black/70`), papan catur pratinjau transparansi, mask tepi marquee, `brandGradient()` warna owner, gradient logo Instagram
+- Titik `animate-ping` status "live"/agent berjalan & titik `animate-bounce` indikator mengetik — membawa status, dan sudah dimatikan otomatis saat reduced-motion (§4.3)
+- Emoji di bot Telegram (medium chat teks polos) dan `⚠️`/`📎` di konten pesan chat AI (butuh state pesan tersendiri — perubahan model, bukan pass visual)
 
 ---
 

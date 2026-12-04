@@ -28,17 +28,17 @@ The full design system spec lives in **[docs/DESIGN_SYSTEM.md](../../../docs/DES
 ## The toggle distinction (common source of inconsistency)
 
 - **Segmented Toggle** (2–3 options, mutually exclusive, values setara):
-  - Container `rounded-full` + `bg-gray-100 dark:bg-gray-700` + `p-1`
+  - Container `rounded-full` + `bg-[#EEF0F2] dark:bg-gray-700` + `p-1`
   - Child `rounded-full` + `px-4 py-1.5 text-sm`
   - Active: `bg-white dark:bg-gray-600 text-indigo-500 dark:text-indigo-400 font-semibold shadow-sm`
   - Inactive: `bg-transparent text-gray-500 dark:text-gray-400 font-normal` + hover
   - Canonical component: [src/components/ui/SegmentedToggle.tsx](../../../src/components/ui/SegmentedToggle.tsx) — use it instead of re-implementing. Example call site: `MonitoringChart.tsx` (Monthly/Yearly).
 
 - **Tab Navigation** (3+ options, switching views/sections):
-  - Container `rounded-xl` + `bg-gray-100 dark:bg-gray-800` + `p-1`
-  - Child `rounded-lg` + `px-4 py-2 font-medium`
+  - Container `rounded-xl` + `bg-[#EEF0F2] dark:bg-gray-800` + `p-1`
+  - Child `rounded-lg` + `px-4 py-1.5 text-sm font-medium`
   - Active: `bg-white dark:bg-gray-700 text-gray-800 dark:text-gray-100 shadow-sm` (no color accent)
-  - Reference: [app/(dashboard)/roi-forecast/page.tsx:170](../../../app/(dashboard)/roi-forecast/page.tsx#L170)
+  - Canonical component: [src/components/ui/Tabs.tsx](../../../src/components/ui/Tabs.tsx) — use it, don't write tabs inline.
 
 - **Never** use `bg-primary-500 text-white` for an active toggle state — that's a **Button** pattern, not a Toggle.
 
@@ -64,6 +64,12 @@ If the user asks for a component that doesn't exist yet (e.g. "dropdown menu", "
 
 - ❌ `.badge-earn` / `.badge-opex` / … — deleted; use `<CategoryBadge>`
 - ❌ Hardcoding a category hue (`bg-red-500` for OPEX, `text-yellow-600` for TAX) — import `CATEGORY_BADGE_CLASSES` / `CATEGORY_DOT_CLASSES` from `src/lib/categoryColors.ts`
+- ❌ Hardcoding an account-type hue (`text-amber-500` for LIABILITY, `green-*` for REVENUE) — import `ACCOUNT_TYPE_BADGE_CLASSES` / `ACCOUNT_TYPE_TEXT_CLASSES` / `ACCOUNT_TYPE_DOT_CLASSES` from `src/lib/accountTypeColors.ts` (REVENUE is emerald; badge text is `-700`, never `-500`)
+- ❌ Re-writing `.btn-primary-glow` inline (`bg-gradient-to-b from-indigo-500 to-indigo-600 … shadow-indigo-500/20`) — use the class, or `.btn-primary` inside modals/rows
+- ❌ Hand-rolled spinners (`div` with `border-t-transparent animate-spin`) or bouncing/pulsing action icons as a loading state — use `<Loader2 className="w-4 h-4 animate-spin" />`
+- ❌ Fake progress: timer-rotated status phrases for a single request — one honest status + spinner
+- ❌ Unicode glyphs (`✓ ⚠ ≠`) in jsPDF output — the built-in font can't encode them and the whole line prints garbled
+- ❌ `motion-reduce:animate-none` boilerplate for pulse/ping/bounce — already handled globally in `globals.css`
 - ❌ `bg-indigo-500` — use `bg-primary-500`
 - ❌ Inline `px-4 py-2 bg-primary-500 text-white rounded-xl hover:bg-primary-600 transition-colors` — use `.btn-primary`
 - ❌ `text-gray-800` tanpa `dark:text-gray-100`
