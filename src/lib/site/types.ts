@@ -102,7 +102,141 @@ export interface LandingFooterLink {
   href: string;
 }
 
+// ─────────────────────────────────────────────────────────────────────────────
+// Template halaman depan
+// ─────────────────────────────────────────────────────────────────────────────
+
+/**
+ * Template yang dirender di `/`.
+ *
+ *   - `saas`      — landing produk AXION (accounting engine, omnichannel, dst).
+ *   - `portfolio` — etalase bisnis yang dibangun & dijalankan Katalis Ventura.
+ *
+ * Keduanya hidup di SATU dokumen `landing`, bukan dua `page_key`. Alasannya:
+ * ganti template = satu kali publikasi yang atomik, ikut riwayat versi yang
+ * sama, dan pratinjau tidak perlu menebak isi dokumen lain. Footer dipakai
+ * bersama karena memuat link legal yang diverifikasi Google.
+ */
+export const LANDING_VARIANTS = ['saas', 'portfolio'] as const;
+export type LandingVariant = (typeof LANDING_VARIANTS)[number];
+
+export const PORTFOLIO_SECTION_KEYS = [
+  'manifesto',
+  'ventures',
+  'approach',
+  'numbers',
+  'platform',
+] as const;
+
+export type PortfolioSectionKey = (typeof PORTFOLIO_SECTION_KEYS)[number];
+
+/** Jangkar section template portofolio — peran sama dengan `LANDING_SECTION_ANCHOR`. */
+export const PORTFOLIO_SECTION_ANCHOR: Record<PortfolioSectionKey, string> = {
+  manifesto: 'about',
+  ventures: 'portfolio',
+  approach: 'approach',
+  numbers: 'numbers',
+  platform: 'platform',
+};
+
+export const PORTFOLIO_ANCHOR_TO_SECTION: Record<string, PortfolioSectionKey> =
+  Object.fromEntries(
+    Object.entries(PORTFOLIO_SECTION_ANCHOR).map(([key, value]) => [
+      value,
+      key as PortfolioSectionKey,
+    ])
+  );
+
+/** Satu bisnis di portofolio. */
+export interface PortfolioVenture {
+  /** Kunci stabil — dipakai React key, tidak ditampilkan. */
+  key: string;
+  /** Nama merek apa adanya — tidak diterjemahkan. */
+  name: string;
+  sector: LocalizedText;
+  /** Kota, apa adanya. Kosong = tidak ditampilkan. */
+  city: string;
+  /** Tahun mulai sebagai teks ('2026'). Kosong = tidak ditampilkan. */
+  year: string;
+  description: LocalizedText;
+  /** Kutipan/tagline pendek, dirender miring serif. Kosong = tidak ditampilkan. */
+  highlight: LocalizedText;
+  /** Logo (path lokal / https). Kosong = inisial nama. */
+  logo: string;
+  /** Foto sampul (path lokal / https). Kosong = panel logo. */
+  image: string;
+  /** Tujuan tombol "Kunjungi" — biasanya halaman bio `/slug`. Kosong = tanpa tombol. */
+  href: string;
+}
+
+export interface PortfolioStat {
+  /** Teks bebas ('6', '120+', '100%'). Angka di depan dianimasikan menghitung naik. */
+  value: string;
+  label: LocalizedText;
+}
+
+export interface PortfolioLandingContent {
+  nav: {
+    items: LandingNavItem[];
+    cta: SiteCta;
+  };
+  hero: {
+    eyebrow: LocalizedText;
+    /**
+     * Judul besar. Baris baru = baris judul baru; `*kata*` dirender miring
+     * dengan huruf serif sebagai penekanan (pengganti gradient text yang
+     * dilarang di design system).
+     */
+    title: LocalizedText;
+    subtitle: LocalizedText;
+    primaryCta: SiteCta;
+    secondaryCta: SiteCta;
+  };
+  sectionOrder: PortfolioSectionKey[];
+  sections: {
+    /** Pernyataan besar yang menyala kata demi kata mengikuti scroll. */
+    manifesto: {
+      visible: boolean;
+      eyebrow: LocalizedText;
+      statement: LocalizedText;
+    };
+    ventures: LandingSectionHeader & { items: PortfolioVenture[] };
+    approach: LandingSectionHeader & { steps: LandingFeatureItem[] };
+    numbers: {
+      visible: boolean;
+      eyebrow: LocalizedText;
+      items: PortfolioStat[];
+    };
+    platform: LandingSectionHeader & {
+      cta: SiteCta;
+      imageLight: string;
+      imageDark: string;
+    };
+  };
+  closing: {
+    visible: boolean;
+    /** Teks raksasa yang berjalan; kecepatannya ikut kecepatan scroll. */
+    marquee: LocalizedText;
+    title: LocalizedText;
+    lead: LocalizedText;
+    cta: SiteCta;
+  };
+  /**
+   * Judul & deskripsi `/` saat template ini aktif. Metadata SEO global tetap
+   * dipakai halaman lain; tanpa ini Google akan menampilkan deskripsi produk
+   * SaaS di atas halaman portofolio.
+   */
+  seo: {
+    title: string;
+    description: string;
+  };
+}
+
 export interface LandingContent {
+  /** Template yang dirender di `/`. Dokumen lama tanpa field ini = `saas`. */
+  variant: LandingVariant;
+  /** Isi template portofolio. Disimpan walau template SaaS yang aktif. */
+  portfolio: PortfolioLandingContent;
   nav: {
     items: LandingNavItem[];
     loginLabel: LocalizedText;

@@ -8,7 +8,7 @@
  */
 
 import { z } from 'zod';
-import { LANDING_SECTION_KEYS } from './types';
+import { LANDING_SECTION_KEYS, LANDING_VARIANTS, PORTFOLIO_SECTION_KEYS } from './types';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Primitif
@@ -70,18 +70,112 @@ const sectionHeader = z.object({
   lead: localizedText(longText),
 });
 
-export const landingContentSchema = z.object({
+/** Field opsional: string kosong berarti "tidak ditampilkan", sisanya wajib lolos saringan. */
+const optionalHref = z.union([z.literal(''), safeHref]);
+const optionalImage = z.union([z.literal(''), imageSrc]);
+
+const navItem = z.object({
+  key: z.string().min(1).max(50).regex(/^[a-z0-9-]+$/, 'Kunci hanya huruf kecil, angka, dan tanda hubung'),
+  label: localizedText(),
+  href: safeHref,
+  visible: z.boolean(),
+});
+
+const featureItem = z.object({
+  n: z.string().max(10),
+  title: localizedText(),
+  body: localizedText(longText),
+});
+
+/**
+ * Skema template portofolio. Ikut divalidasi walau template SaaS yang aktif —
+ * isinya tetap tersimpan di dokumen yang sama dan bisa diaktifkan kapan saja,
+ * jadi tidak boleh ada isi rusak yang menunggu dinyalakan.
+ */
+const portfolioContentSchema = z.object({
   nav: z.object({
-    items: z
-      .array(
-        z.object({
-          key: z.string().min(1).max(50).regex(/^[a-z0-9-]+$/, 'Kunci hanya huruf kecil, angka, dan tanda hubung'),
-          label: localizedText(),
-          href: safeHref,
-          visible: z.boolean(),
-        })
-      )
-      .max(8),
+    items: z.array(navItem).max(8),
+    cta,
+  }),
+  hero: z.object({
+    eyebrow: localizedText(),
+    title: localizedText(z.string().max(200)),
+    subtitle: localizedText(longText),
+    primaryCta: cta,
+    secondaryCta: cta,
+  }),
+  sectionOrder: z
+    .array(z.enum(PORTFOLIO_SECTION_KEYS))
+    .max(PORTFOLIO_SECTION_KEYS.length)
+    .refine((keys) => new Set(keys).size === keys.length, {
+      message: 'Urutan section tidak boleh memuat key ganda',
+    }),
+  sections: z.object({
+    manifesto: z.object({
+      visible: z.boolean(),
+      eyebrow: localizedText(),
+      statement: localizedText(z.string().max(1200)),
+    }),
+    ventures: sectionHeader.extend({
+      items: z
+        .array(
+          z.object({
+            key: z
+              .string()
+              .min(1)
+              .max(60)
+              .regex(/^[a-z0-9-]+$/, 'Kunci hanya huruf kecil, angka, dan tanda hubung'),
+            name: z.string().min(1, 'Nama bisnis wajib diisi').max(80),
+            sector: localizedText(),
+            city: z.string().max(80),
+            year: z.string().max(10),
+            description: localizedText(longText),
+            highlight: localizedText(),
+            logo: optionalImage,
+            image: optionalImage,
+            href: optionalHref,
+          })
+        )
+        .max(24)
+        .refine((items) => new Set(items.map((item) => item.key)).size === items.length, {
+          message: 'Kunci bisnis di portofolio tidak boleh ganda',
+        }),
+    }),
+    approach: sectionHeader.extend({
+      steps: z.array(featureItem).max(8),
+    }),
+    numbers: z.object({
+      visible: z.boolean(),
+      eyebrow: localizedText(),
+      items: z
+        .array(z.object({ value: z.string().min(1).max(20), label: localizedText() }))
+        .max(6),
+    }),
+    platform: sectionHeader.extend({
+      cta,
+      imageLight: imageSrc,
+      imageDark: imageSrc,
+    }),
+  }),
+  closing: z.object({
+    visible: z.boolean(),
+    marquee: localizedText(z.string().max(80)),
+    title: localizedText(z.string().max(500)),
+    lead: localizedText(longText),
+    cta,
+  }),
+  seo: z.object({
+    title: z.string().min(1).max(200),
+    description: z.string().min(1).max(500),
+  }),
+});
+
+export const landingContentSchema = z.object({
+  variant: z.enum(LANDING_VARIANTS),
+  portfolio: portfolioContentSchema,
+
+  nav: z.object({
+    items: z.array(navItem).max(8),
     loginLabel: localizedText(),
   }),
 
@@ -118,15 +212,7 @@ export const landingContentSchema = z.object({
 
   sections: z.object({
     accounting: sectionHeader.extend({
-      items: z
-        .array(
-          z.object({
-            n: z.string().max(10),
-            title: localizedText(),
-            body: localizedText(longText),
-          })
-        )
-        .max(12),
+      items: z.array(featureItem).max(12),
     }),
     ssot: sectionHeader,
     omnichannel: sectionHeader,

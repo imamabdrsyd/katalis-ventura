@@ -16,8 +16,14 @@
  */
 
 import type { LandingContent } from '../types';
+import { PORTFOLIO_DEFAULTS } from './portfolio';
 
 export const LANDING_DEFAULTS: LandingContent = {
+  // Default tetap SaaS: dokumen yang tersimpan sebelum template portofolio ada
+  // tidak punya `variant`, dan halaman depan tidak boleh berganti sendiri.
+  variant: 'saas',
+  portfolio: PORTFOLIO_DEFAULTS,
+
   nav: {
     items: [
       {

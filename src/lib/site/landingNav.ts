@@ -11,7 +11,14 @@
  *                           supaya centang "Tampilkan menu ini" tidak terlihat rusak
  */
 
-import { LANDING_ANCHOR_TO_SECTION, type LandingContent, type LandingSectionKey } from './types';
+import {
+  LANDING_ANCHOR_TO_SECTION,
+  PORTFOLIO_ANCHOR_TO_SECTION,
+  type LandingContent,
+  type LandingSectionKey,
+  type PortfolioLandingContent,
+  type PortfolioSectionKey,
+} from './types';
 
 /** Key section yang dituju sebuah href, atau null bila bukan jangkar section. */
 export function anchorSectionKey(href: string): LandingSectionKey | null {
@@ -39,4 +46,28 @@ export function hasLiveTarget(content: LandingContent, href: string): boolean {
   const key = anchorSectionKey(href);
   if (!key) return true;
   return isSectionRendered(content, key);
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Template portofolio — aturan yang sama, peta jangkar sendiri
+// ─────────────────────────────────────────────────────────────────────────────
+
+/** Key section portofolio yang dituju sebuah href, atau null bila bukan jangkarnya. */
+export function portfolioAnchorSectionKey(href: string): PortfolioSectionKey | null {
+  if (!href.startsWith('#')) return null;
+  return PORTFOLIO_ANCHOR_TO_SECTION[href.slice(1)] ?? null;
+}
+
+export function isPortfolioSectionRendered(
+  content: PortfolioLandingContent,
+  key: PortfolioSectionKey
+): boolean {
+  return content.sections[key].visible && content.sectionOrder.includes(key);
+}
+
+/** Padanan `hasLiveTarget` untuk template portofolio. */
+export function hasLivePortfolioTarget(content: PortfolioLandingContent, href: string): boolean {
+  const key = portfolioAnchorSectionKey(href);
+  if (!key) return true;
+  return isPortfolioSectionRendered(content, key);
 }

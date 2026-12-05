@@ -15,7 +15,7 @@ const ENTRIES = [
     icon: Globe,
     title: 'Landing Page',
     description:
-      'Teks hero, urutan section, tombol, dan footer halaman depan axionventura.com.',
+      'Pilih template halaman depan (SaaS atau Portofolio), lalu sunting teks, urutan section, dan footer-nya.',
     ready: true,
   },
   {

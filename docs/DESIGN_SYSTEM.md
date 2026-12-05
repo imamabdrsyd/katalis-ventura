@@ -3,7 +3,7 @@
 > **Live document** — setiap perubahan pada token, komponen kanonik, atau pattern UI wajib update dokumen ini di sesi yang sama.
 > Source of truth untuk semua keputusan visual di Katalis Ventura (branding: **AXION**).
 >
-> Terakhir diupdate: 4 Desember 2026 (§1.4a palet tipe akun kini satu modul `accountTypeColors.ts`, §3.1 warna track toggle, §4.3 reduced-motion global, §7.1 anti-slop +5 pola; sebelumnya §5 famili neutral tunggal, §6 ambang tap target, §1.12 avatar, §4.6 kartu KPI hero, §8.5.5 varian panel gelap)
+> Terakhir diupdate: 5 Desember 2026 (§8.6 pola landing Portofolio — motion sinematik + serif display, pengecualian terdokumentasi dari §8.5.6; sebelumnya 4 Desember 2026: §1.4a palet tipe akun kini satu modul `accountTypeColors.ts`, §3.1 warna track toggle, §4.3 reduced-motion global, §7.1 anti-slop +5 pola; sebelumnya §5 famili neutral tunggal, §6 ambang tap target, §1.12 avatar, §4.6 kartu KPI hero, §8.5.5 varian panel gelap)
 
 ---
 
@@ -1124,7 +1124,9 @@ CTA sekunder = text link dengan ikon arrow yang nudge:
 | Hero word reveal | Hanya h1 hero | Tiap kata `motion.span` dengan `opacity 0→1`, `y 24→0`, di-stagger lewat parent |
 | `useReducedMotion()` | Selalu | Skip animasi jika user prefer reduced motion |
 
-Definisi variants ada di [app/page.tsx](../app/page.tsx). **Jangan** tambah scroll-linked parallax atau infinite loop animation — itu masuk kategori AI-slop untuk produk fintech.
+Definisi variants ada di [LandingPageClient.tsx](../src/components/landing/LandingPageClient.tsx). **Jangan** tambah scroll-linked parallax atau infinite loop animation — itu masuk kategori AI-slop untuk produk fintech.
+
+> Larangan di atas berlaku untuk template **SaaS**. Template **Portofolio** (§8.6) sengaja memakai motion scroll-driven atas permintaan user — jangan "membersihkannya" di sapuan anti-slop berikutnya, dan jangan menyalin polanya ke template SaaS atau dashboard.
 
 ### 8.5.7 Trust strip (logo marquee + inline stats)
 
@@ -1156,6 +1158,51 @@ function Stat({ value, label }: { value: string; label: string }) {
 - ❌ 3 feature cards seragam icon-top-left dengan `hover:-translate-y-1`
 - ❌ Shadow blur tebal sebagai pemisah section
 - ❌ Emoji sebagai icon (pakai SVG / lucide)
+
+### 8.6 Landing Pattern — Template Portofolio (Sinematik)
+
+Template halaman depan kedua ([PortfolioLandingClient.tsx](../src/components/landing/portfolio/PortfolioLandingClient.tsx)),
+dipilih di /admin/landing. Etalase bisnis Katalis Ventura, bukan halaman produk.
+Basisnya tetap editorial §8.5 (eyebrow, pill CTA netral → hover `primary-*`,
+palet gray + aksen primary), dengan dua tambahan yang disengaja:
+
+**1. Serif display untuk penekanan.** `Instrument Serif` italic (dimuat hanya di
+template ini lewat `portfolio/fonts.ts`) untuk kata yang diapit `*bintang*` di
+judul/manifesto, nomor langkah, dan tagline bisnis. Ini **pengganti** gradient
+text yang dilarang §7.1 — penekanan lewat rupa huruf, bukan warna.
+
+**2. Motion scroll-driven** (Motion v12 + Lenis). Setiap efek membawa isi:
+
+| Efek | Komponen | Isi yang dibawa |
+|------|----------|-----------------|
+| Judul huruf-per-huruf dari balik masker | `KineticTitle` | Pernyataan utama |
+| Deretan foto bisnis, clip-path reveal + geser saat scroll | `HeroFilmStrip` | Wajah portofolio di atas lipatan |
+| Paragraf menyala kata demi kata | `ScrollRevealText` | Manifesto, dibaca sesuai ritme scroll |
+| Kartu bisnis bertumpuk (sticky + skala + redup) | `VentureStack` | Satu bisnis per layar |
+| Gelembung "Kunjungi" mengikuti kursor | `VentureStack` | Penanda foto bisa diklik (mouse saja) |
+| Rel langkah mendatar (section di-pin) | `ApproachRail` | Cara kerja, berurutan |
+| Angka menghitung naik | `CountUpStat` | Statistik |
+| Screenshot rebah → tegak | `TiltShowcase` | Produk yang dipakai semua bisnis |
+| Marquee berkecepatan scroll | `VelocityMarquee` | Ajakan penutup |
+| Progres baca (bar `primary-500` 2px) | page | Posisi di halaman panjang |
+| Navbar sembunyi saat scroll turun | page | Ruang baca |
+
+**Aturan yang tetap mengikat:**
+- **Reduced motion wajib.** Halaman dibungkus `<MotionConfig reducedMotion="user">`;
+  komponen yang mengganti STRUKTUR (sticky stack → daftar, rel → grid, marquee →
+  diam, Lenis tidak dipasang) memakai `useSafeReducedMotion()` — bukan
+  `useReducedMotion()` langsung, karena nilai server (`null`) ≠ nilai browser dan
+  struktur DOM yang berbeda memicu hydration mismatch.
+- **Anti-slop §7.1 tetap berlaku**: tanpa gradient text, blob, glow, glassmorphism
+  (kecuali header sticky), shimmer. Scrim `from-black/70` hanya di atas FOTO.
+- **Plat logo bisnis putih di kedua tema** (`bg-white dark:bg-white`) — logo merek
+  didesain di atas putih; di latar gelap banyak yang hilang.
+- **Band gelap** (`bg-gray-950 text-white`, rel langkah & closing) diberi
+  `border-y border-gray-800` supaya tetap terpisah di dark mode.
+- Gambar dari CMS lewat `canOptimizeImage()` → host di luar `remotePatterns` =
+  `unoptimized`, bukan error.
+- Teks animasi tetap teks asli: judul kinetik punya `aria-label` utuh dengan span
+  huruf `aria-hidden`; angka count-up merender nilai akhir di HTML server.
 
 ---
 

@@ -25,6 +25,8 @@ interface EditorState<T> {
   draft: T | null;
   savedDraft: T | null;
   defaults: T | null;
+  /** Isi yang sedang tayang (sudah di-merge default); null = belum pernah publish. */
+  published: T | null;
   publishedAt: string | null;
   hasUnpublishedChanges: boolean;
 }
@@ -33,6 +35,7 @@ const EMPTY_STATE = {
   draft: null,
   savedDraft: null,
   defaults: null,
+  published: null,
   publishedAt: null,
   hasUnpublishedChanges: false,
 };
@@ -57,6 +60,7 @@ export function useSiteEditor<T>(pageKey: SitePageKey) {
         draft: body.draft,
         savedDraft: body.draft,
         defaults: body.defaults,
+        published: body.published ?? null,
         publishedAt: body.publishedAt,
         hasUnpublishedChanges: body.hasUnpublishedChanges,
       });
@@ -133,6 +137,8 @@ export function useSiteEditor<T>(pageKey: SitePageKey) {
 
       setState((prev) => ({
         ...prev,
+        // Publish menayangkan draft tersimpan — yang di layar sudah disimpan di atas.
+        published: prev.savedDraft,
         publishedAt: body.publishedAt,
         hasUnpublishedChanges: false,
       }));
@@ -187,6 +193,7 @@ export function useSiteEditor<T>(pageKey: SitePageKey) {
   return {
     draft: state.draft,
     defaults: state.defaults,
+    published: state.published,
     publishedAt: state.publishedAt,
     hasUnpublishedChanges: state.hasUnpublishedChanges,
     versions,
