@@ -17,7 +17,7 @@ import { toast } from 'sonner';
 import { ArrowLeft, ExternalLink, FileText, Plus, Trash2 } from 'lucide-react';
 import { useConfirm } from '@/context/ConfirmContext';
 import { BlockEditor, MarkupHint } from './BlockEditor';
-import { SectionCard, TextField } from './SiteEditorFields';
+import { ImageField, SectionCard, TextField } from './SiteEditorFields';
 import type { ContentBlock, Locale, PostCollection, SitePost } from '@/lib/site/types';
 
 interface DraftPost {
@@ -264,9 +264,9 @@ export function PostsManager({ collection }: { collection: PostCollection }) {
               value={String(editing.readingMinutes)}
               onChange={(value) => update({ readingMinutes: Number(value) || 0 })}
             />
-            <TextField
+            <ImageField
               label="Gambar sampul"
-              hint="Path /images/… atau URL https (opsional)"
+              hint="Opsional"
               value={editing.coverImageUrl}
               onChange={(coverImageUrl) => update({ coverImageUrl })}
             />

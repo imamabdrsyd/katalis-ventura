@@ -16,6 +16,7 @@ import { ArrowDown, ArrowUp, Download, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 import {
   ArrayEditor,
+  ImageField,
   LocalizedField,
   SectionCard,
   TextField,
@@ -402,13 +403,12 @@ export function PortfolioEditor({ content, onChange, openCards, onToggleCard }: 
                   onChange={(cta) => updateSection('platform', { cta })}
                 />
                 <div className="grid gap-4 sm:grid-cols-2">
-                  <TextField
+                  <ImageField
                     label="Tangkapan layar (mode terang)"
-                    hint="Path di /public atau URL https"
                     value={content.sections.platform.imageLight}
                     onChange={(imageLight) => updateSection('platform', { imageLight })}
                   />
-                  <TextField
+                  <ImageField
                     label="Tangkapan layar (mode gelap)"
                     value={content.sections.platform.imageDark}
                     onChange={(imageDark) => updateSection('platform', { imageDark })}
@@ -694,13 +694,14 @@ function VenturesField({
               onChange={(highlight) => onItemChange({ ...item, highlight })}
             />
             <div className="grid gap-4 sm:grid-cols-2">
-              <TextField
+              <ImageField
                 label="Logo"
-                hint="URL https atau path /images/…; kosong = inisial nama"
+                kind="logo"
+                hint="Kosong = inisial nama"
                 value={item.logo}
                 onChange={(logo) => onItemChange({ ...item, logo })}
               />
-              <TextField
+              <ImageField
                 label="Foto sampul"
                 hint="Kosong = panel logo"
                 value={item.image}

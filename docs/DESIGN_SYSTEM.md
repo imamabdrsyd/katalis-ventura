@@ -3,7 +3,7 @@
 > **Live document** — setiap perubahan pada token, komponen kanonik, atau pattern UI wajib update dokumen ini di sesi yang sama.
 > Source of truth untuk semua keputusan visual di Katalis Ventura (branding: **AXION**).
 >
-> Terakhir diupdate: 5 Desember 2026 (§8.6 pola landing Portofolio — motion sinematik + serif display, pengecualian terdokumentasi dari §8.5.6; sebelumnya 4 Desember 2026: §1.4a palet tipe akun kini satu modul `accountTypeColors.ts`, §3.1 warna track toggle, §4.3 reduced-motion global, §7.1 anti-slop +5 pola; sebelumnya §5 famili neutral tunggal, §6 ambang tap target, §1.12 avatar, §4.6 kartu KPI hero, §8.5.5 varian panel gelap)
+> Terakhir diupdate: 5 Desember 2026 (§1.11 pengecualian kedua: kartu lipat `SectionCard` beranimasi tinggi 0↔auto; §8.6 pola landing Portofolio — motion sinematik + serif display, pengecualian terdokumentasi dari §8.5.6; sebelumnya 4 Desember 2026: §1.4a palet tipe akun kini satu modul `accountTypeColors.ts`, §3.1 warna track toggle, §4.3 reduced-motion global, §7.1 anti-slop +5 pola; sebelumnya §5 famili neutral tunggal, §6 ambang tap target, §1.12 avatar, §4.6 kartu KPI hero, §8.5.5 varian panel gelap)
 
 ---
 
@@ -236,7 +236,17 @@ Ikut skala Tailwind default. Padding kanonik per komponen:
 
 ### 1.11 Transition
 
-Default: `transition-colors` untuk perubahan warna, `transition-all` untuk kombinasi color + shadow + transform. Durasi default Tailwind (150ms). **Jangan** pakai animasi custom kecuali untuk modal (`animate-in fade-in zoom-in-95 duration-200`).
+Default: `transition-colors` untuk perubahan warna, `transition-all` untuk kombinasi color + shadow + transform. Durasi default Tailwind (150ms). **Jangan** pakai animasi custom kecuali untuk dua hal berikut:
+
+1. **Modal** — `animate-in fade-in zoom-in-95 duration-200`.
+2. **Panel lipat (collapse/expand)** — isi panel yang muncul/hilang tanpa animasi
+   membuat seluruh konten di bawahnya melompat, dan mata kehilangan jejak posisi.
+   Pola kanoniknya `SectionCard` (`src/components/admin/SiteEditorFields.tsx`):
+   - `AnimatePresence initial={false}` + `motion.div` `height 0 ↔ 'auto'`, `overflow-hidden`
+   - Buka: tinggi `0.32s`, opasitas `0.22s` dengan `delay 0.06` (isi tidak tampil sebelum ada ruang)
+   - Tutup: tinggi `0.26s`, opasitas `0.12s` (isi hilang duluan)
+   - Kurva `[0.22, 1, 0.36, 1]`; chevron `transition-transform duration-300 ease-out`
+   - `useReducedMotion()` → `duration: 0` (framer tidak ikut aturan reduced-motion global CSS)
 
 ---
 
