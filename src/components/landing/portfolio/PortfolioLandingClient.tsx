@@ -455,7 +455,11 @@ function PillLink({
   );
 }
 
-/** Grid editorial (sama dengan hero landing SaaS) yang memudar masuk saat dimuat. */
+/**
+ * Grid editorial yang memudar masuk saat dimuat. Kotaknya 60px — separuh grid
+ * hero SaaS (120px) agar lebih rapat; garis sedikit ditipiskan supaya jumlah
+ * garis yang dua kali lipat tidak membuat latar terasa ramai.
+ */
 function EditorialGrid() {
   const mask = 'radial-gradient(ellipse 80% 65% at 50% 25%, black 25%, transparent 78%)';
   return (
@@ -470,8 +474,8 @@ function EditorialGrid() {
         className="absolute inset-0 dark:hidden"
         style={{
           backgroundImage:
-            'linear-gradient(to right, rgba(0,0,0,0.06) 1px, transparent 1px), linear-gradient(to bottom, rgba(0,0,0,0.06) 1px, transparent 1px)',
-          backgroundSize: '120px 120px',
+            'linear-gradient(to right, rgba(0,0,0,0.045) 1px, transparent 1px), linear-gradient(to bottom, rgba(0,0,0,0.045) 1px, transparent 1px)',
+          backgroundSize: '60px 60px',
           maskImage: mask,
           WebkitMaskImage: mask,
         }}
@@ -480,8 +484,8 @@ function EditorialGrid() {
         className="absolute inset-0 hidden dark:block"
         style={{
           backgroundImage:
-            'linear-gradient(to right, rgba(255,255,255,0.055) 1px, transparent 1px), linear-gradient(to bottom, rgba(255,255,255,0.055) 1px, transparent 1px)',
-          backgroundSize: '120px 120px',
+            'linear-gradient(to right, rgba(255,255,255,0.04) 1px, transparent 1px), linear-gradient(to bottom, rgba(255,255,255,0.04) 1px, transparent 1px)',
+          backgroundSize: '60px 60px',
           maskImage: mask,
           WebkitMaskImage: mask,
         }}
