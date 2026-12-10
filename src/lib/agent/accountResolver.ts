@@ -9,6 +9,7 @@
  */
 
 import type { Account } from '@/types';
+import { isCashAccount } from '@/lib/accounting/classification';
 
 export interface ChannelAccountConfig {
   /** Akun kredit untuk pendapatan (misal: 4200 Short-term Rent) */
@@ -47,6 +48,19 @@ function findByCode(accounts: Account[], codes: string[]): Account | undefined {
   return undefined;
 }
 
+/**
+ * Rekening penerima dana. Hanya akun kas/setara kas aktif yang boleh terpilih —
+ * kode 1200/1100 saja tidak cukup, karena CoA custom bisa memakainya untuk akun
+ * induk seperti "Fixed Assets". Urutan: kode bawaan, nama bank, nama kas, lalu
+ * rekening kas pertama.
+ */
+function findCashAccount(accounts: Account[], preferredCodes: string[]): Account | undefined {
+  const pool = accounts.filter(a => a.is_active && isCashAccount(a));
+  const byName = (keywords: string[]) =>
+    pool.find(a => keywords.some(kw => a.account_name.toLowerCase().includes(kw)));
+  return findByCode(pool, preferredCodes) ?? byName(BANK_KEYWORDS) ?? byName(CASH_KEYWORDS) ?? pool[0];
+}
+
 function findByKeywords(accounts: Account[], keywords: string[], type: string): Account | undefined {
   const lower = accounts
     .filter(a => a.account_type === type && a.is_active)
@@ -76,21 +90,7 @@ export function resolveAirbnbAccounts(accounts: Account[]): AccountResolveResult
   // Commission tidak wajib — kalau tidak ada, service fee digabung ke revenue (net entry)
 
   // 3. Bank account (DEBIT)
-  let bankAccount =
-    findByCode(accounts, AIRBNB_PREFERRED_CODES.bank) ??
-    accounts.find(a =>
-      a.account_type === 'ASSET' &&
-      a.is_active &&
-      (a.is_cash_equivalent ?? false) &&
-      BANK_KEYWORDS.some(kw => a.account_name.toLowerCase().includes(kw))
-    ) ??
-    accounts.find(a =>
-      a.account_type === 'ASSET' &&
-      a.is_active &&
-      (a.is_cash_equivalent ?? false) &&
-      CASH_KEYWORDS.some(kw => a.account_name.toLowerCase().includes(kw))
-    ) ??
-    accounts.find(a => a.account_type === 'ASSET' && a.is_active && (a.is_cash_equivalent ?? false));
+  const bankAccount = findCashAccount(accounts, AIRBNB_PREFERRED_CODES.bank);
 
   if (!bankAccount) missingAccounts.push('akun Bank/Kas (Asset)');
 
@@ -134,21 +134,7 @@ export function resolveMarketplaceAccounts(accounts: Account[]): AccountResolveR
 
   if (!revenueAccount) missingAccounts.push('akun Pendapatan Penjualan (Revenue)');
 
-  const bankAccount =
-    findByCode(accounts, MARKETPLACE_PREFERRED_CODES.bank) ??
-    accounts.find(a =>
-      a.account_type === 'ASSET' &&
-      a.is_active &&
-      (a.is_cash_equivalent ?? false) &&
-      BANK_KEYWORDS.some(kw => a.account_name.toLowerCase().includes(kw))
-    ) ??
-    accounts.find(a =>
-      a.account_type === 'ASSET' &&
-      a.is_active &&
-      (a.is_cash_equivalent ?? false) &&
-      CASH_KEYWORDS.some(kw => a.account_name.toLowerCase().includes(kw))
-    ) ??
-    accounts.find(a => a.account_type === 'ASSET' && a.is_active && (a.is_cash_equivalent ?? false));
+  const bankAccount = findCashAccount(accounts, MARKETPLACE_PREFERRED_CODES.bank);
 
   if (!bankAccount) missingAccounts.push('akun Kas/Bank (Asset)');
 

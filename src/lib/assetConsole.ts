@@ -18,6 +18,7 @@
  */
 
 import type { Account, AssetClass, CatalogItem, JournalLine, Transaction } from '@/types';
+import { isCashAccount } from '@/lib/accounting/classification';
 
 /** Toleransi pembulatan rupiah — sama dengan yang dipakai calculations.ts. */
 const EPSILON = 0.01;
@@ -234,7 +235,7 @@ export interface AssetConsoleSummary {
 function isPositionAccount(account: Account | undefined): boolean {
   if (!account) return false;
   if (account.account_type !== 'ASSET') return false;
-  if (account.is_cash_equivalent) return false;
+  if (isCashAccount(account)) return false;
   if (account.is_trade_receivable) return false;
   return true;
 }

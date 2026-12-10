@@ -8,9 +8,9 @@ import {
   calculateCapTable,
   filterTransactionsUpToDate,
   calculateAccountBalances,
-  isCashBalanceAccount,
   type AccountBalanceLine,
 } from '@/lib/calculations';
+import { isCashAccount } from '@/lib/accounting/classification';
 import { runExportToast } from '@/lib/exportToast';
 import * as accountsApi from '@/lib/api/accounts';
 import * as transactionsApi from '@/lib/api/transactions';
@@ -107,7 +107,7 @@ export function useBalanceSheet(): UseBalanceSheetReturn {
   );
 
   const cashBreakdown = useMemo(
-    () => calculateAccountBalances(cumulativeTransactions, isCashBalanceAccount),
+    () => calculateAccountBalances(cumulativeTransactions, isCashAccount),
     [cumulativeTransactions]
   );
   const liabilityBreakdown = useMemo(

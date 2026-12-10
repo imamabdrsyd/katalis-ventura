@@ -1,4 +1,6 @@
 import type { Account, TransactionCategory } from '@/types';
+import { isCashAccount } from '@/lib/accounting/classification';
+import { DEFAULT_BANK_CODE, DEFAULT_CASH_CODE } from '@/lib/accounting/constants';
 import { detectCategory } from './transactionHelpers';
 
 /**
@@ -48,14 +50,6 @@ export interface ResolvedTransaction {
 }
 
 /**
- * Cek apakah akun adalah kas/setara kas — pakai flag DB, fallback ke kode legacy.
- */
-function isCashEquivalent(acc: Account): boolean {
-  if (acc.is_cash_equivalent === true) return true;
-  return acc.account_code === '1100' || acc.account_code === '1200';
-}
-
-/**
  * Semua rekening kas/setara kas aktif (sub-akun ASSET), urut sort_order.
  * Dipakai Quick Entry untuk pilihan "Dari/Ke rekening".
  */
@@ -64,9 +58,8 @@ export function listCashAccounts(accounts: Account[]): Account[] {
     .filter(
       (acc) =>
         acc.is_active &&
-        acc.account_type === 'ASSET' &&
         acc.parent_account_id != null && // Only sub-accounts, not main "Assets" parent
-        isCashEquivalent(acc)
+        isCashAccount(acc)
     )
     .sort((a, b) => a.sort_order - b.sort_order);
 }
@@ -82,10 +75,10 @@ export function findDefaultCashAccount(accounts: Account[]): Account | null {
   const cashBankAccounts = listCashAccounts(accounts);
 
   // Prefer Bank (1200) over Cash (1100) — preserve historical UX default
-  const bank = cashBankAccounts.find((acc) => acc.account_code === '1200');
+  const bank = cashBankAccounts.find((acc) => acc.account_code === DEFAULT_BANK_CODE);
   if (bank) return bank;
 
-  const cash = cashBankAccounts.find((acc) => acc.account_code === '1100');
+  const cash = cashBankAccounts.find((acc) => acc.account_code === DEFAULT_CASH_CODE);
   if (cash) return cash;
 
   // Fallback to first available cash-equivalent account (custom codes ok)
@@ -133,7 +126,7 @@ function resolveDebitCredit(
   if (
     type === 'EXPENSE' ||
     isDividendDrawingAccount(selectedAccount) ||
-    (type === 'ASSET' && !isCashEquivalent(selectedAccount)) // Non-cash assets
+    (type === 'ASSET' && !isCashAccount(selectedAccount)) // Non-cash assets
   ) {
     return {
       debitAccountId: selectedAccount.id,
@@ -163,7 +156,7 @@ export function getFlowLabel(account: Account): string {
   if (type === 'LIABILITY') return 'Terima Pinjaman';
   if (isDividendDrawingAccount(account)) return 'Penarikan Prive';
   if (type === 'EQUITY') return 'Suntik Modal';
-  if (type === 'ASSET' && !isCashEquivalent(account)) return 'Beli Aset';
+  if (type === 'ASSET' && !isCashAccount(account)) return 'Beli Aset';
   return 'Transaksi';
 }
 
@@ -176,7 +169,7 @@ export function getFlowDirection(account: Account): 'in' | 'out' {
   if (
     type === 'EXPENSE' ||
     isDividendDrawingAccount(account) ||
-    (type === 'ASSET' && !isCashEquivalent(account))
+    (type === 'ASSET' && !isCashAccount(account))
   ) {
     return 'out';
   }
@@ -289,7 +282,7 @@ export function getQuickAddAccounts(accounts: Account[]): Account[] {
     if (defaultCash && acc.id === defaultCash.id) return false;
     // Also exclude every other cash-equivalent ASSET — semuanya berperan sebagai
     // counter-account potensial; user transfer antar-kas pakai Full Double-Entry.
-    if (isCashEquivalent(acc)) return false;
+    if (isCashAccount(acc)) return false;
     // Exclude Hutang Dividen — hanya boleh dipakai lewat tombol "Bayar Dividen"
     // di TransactionDetailModal, bukan di-pilih langsung sebagai kategori.
     if (acc.is_dividend_payable) return false;

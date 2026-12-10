@@ -11,6 +11,27 @@ import {
 import type { Transaction, Account } from '@/types';
 import { formatCurrency } from '@/lib/utils';
 
+/**
+ * Transaksi posted beserta akun LENGKAP dan journal_lines — bentuk data yang
+ * sama dengan laporan di aplikasi. Kalkulasi membaca flag akun (kas, modal,
+ * kategori) dan baris jurnal multi-line, jadi select parsial membuat laporan
+ * salah diam-diam. Sengaja tidak memakai view active_transactions: daftar
+ * kolomnya beku sejak view dibuat (tanpa is_multi_line).
+ */
+function postedTransactionsQuery(admin: ReturnType<typeof createAdminClient>, businessId: string) {
+  return admin
+    .from('transactions')
+    .select(`
+      *,
+      debit_account:accounts!transactions_debit_account_id_fkey(*),
+      credit_account:accounts!transactions_credit_account_id_fkey(*),
+      journal_lines(*, account:accounts(*))
+    `)
+    .eq('business_id', businessId)
+    .is('deleted_at', null)
+    .or('status.is.null,status.eq.posted');
+}
+
 async function fetchTransactionsForPeriod(
   businessId: string,
   startDate: string,
@@ -20,15 +41,7 @@ async function fetchTransactionsForPeriod(
 
   const [bizRes, allTxRes, accountsRes] = await Promise.all([
     admin.from('businesses').select('business_name').eq('id', businessId).single(),
-    admin
-      .from('active_transactions')
-      .select(`
-        *,
-        debit_account:accounts!transactions_debit_account_id_fkey(id, account_code, account_name, account_type, normal_balance),
-        credit_account:accounts!transactions_credit_account_id_fkey(id, account_code, account_name, account_type, normal_balance)
-      `)
-      .eq('business_id', businessId)
-      .order('date', { ascending: true }),
+    postedTransactionsQuery(admin, businessId).order('date', { ascending: true }),
     admin.from('accounts').select('*').eq('business_id', businessId),
   ]);
 
@@ -159,16 +172,7 @@ export async function generateBalanceSheetPDF(
   const admin = createAdminClient();
   const [bizRes, allTxRes, accountsRes] = await Promise.all([
     admin.from('businesses').select('business_name').eq('id', businessId).single(),
-    admin
-      .from('active_transactions')
-      .select(`
-        *,
-        debit_account:accounts!transactions_debit_account_id_fkey(id, account_code, account_name, account_type, normal_balance),
-        credit_account:accounts!transactions_credit_account_id_fkey(id, account_code, account_name, account_type, normal_balance)
-      `)
-      .eq('business_id', businessId)
-      .lte('date', asOfDate)
-      .order('date', { ascending: true }),
+    postedTransactionsQuery(admin, businessId).lte('date', asOfDate).order('date', { ascending: true }),
     admin.from('accounts').select('*').eq('business_id', businessId),
   ]);
 

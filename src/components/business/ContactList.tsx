@@ -10,6 +10,7 @@ import { TransactionDetailModal } from '@/components/transactions/TransactionDet
 import * as contactsApi from '@/lib/api/contacts';
 import { formatCurrency, formatDate, whatsappUrl } from '@/lib/utils';
 import { CATEGORY_BADGE_CLASSES } from '@/lib/categoryColors';
+import { getCashDirection } from '@/lib/accounting/classification';
 import { isImageType, isPendingAttachment, uploadPendingAttachments, deleteAttachment } from '@/lib/storage/attachments';
 import { useDeliverableAttachmentUrl, triggerAttachmentDownload } from '@/lib/storage/signedUrl';
 import type { Contact as ContactType, ContactType as ContactTypeEnum, Transaction, TransactionAttachment } from '@/types';
@@ -466,37 +467,6 @@ export const ContactList = forwardRef<ContactListHandle, ContactListProps>(funct
       setDeleting(false);
     }
   };
-
-  function isCashAccount(acc?: { is_cash_equivalent?: boolean | null; account_code?: string } | null): boolean {
-    if (!acc) return false;
-    if (acc.is_cash_equivalent === true) return true;
-    // Legacy fallback untuk akun lama yang belum di-flag
-    return acc.account_code === '1100' || acc.account_code === '1200';
-  }
-
-  // Arah kas transaksi. Transaksi yang tidak menyentuh kas (mis. penjualan
-  // kredit Dr Piutang / Cr Pendapatan, atau beban akrual) = 'neutral' —
-  // jangan dihitung sebagai uang masuk/keluar ke kontak.
-  function getCashDirection(txn: Transaction): 'in' | 'out' | 'neutral' {
-    if (txn.journal_lines && txn.journal_lines.length > 0) {
-      let net = 0;
-      let touchesCash = false;
-      for (const line of txn.journal_lines) {
-        if (isCashAccount(line.account)) {
-          touchesCash = true;
-          net += line.debit_amount - line.credit_amount;
-        }
-      }
-      if (!touchesCash || net === 0) return 'neutral';
-      return net > 0 ? 'in' : 'out';
-    }
-    if (txn.is_double_entry && (txn.debit_account || txn.credit_account)) {
-      if (isCashAccount(txn.debit_account)) return 'in';
-      if (isCashAccount(txn.credit_account)) return 'out';
-      return 'neutral';
-    }
-    return txn.category === 'EARN' ? 'in' : 'out';
-  }
 
   // Compute transaction summary for selected contact (hanya arus kas riil)
   const txnSummary = contactTransactions.reduce(

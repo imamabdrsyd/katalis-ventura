@@ -11,6 +11,7 @@ import type { Translations } from '@/lib/i18n';
 import type { Transaction, TransactionCategory, Contact } from '@/types';
 import { SalesChannelBadge } from './SalesChannelBadge';
 import { isStockTransaction } from '@/lib/utils/inventoryHelper';
+import { isCashAccount } from '@/lib/accounting/classification';
 import { CATEGORY_BADGE_CLASSES, CATEGORY_DOT_CLASSES } from '@/lib/categoryColors';
 import { formatCurrency, formatDateShort } from '@/lib/utils';
 
@@ -179,7 +180,7 @@ function getMultiLineCashDisplay(
   t: Translations
 ): { accountName: string; isInflow: boolean; tooltip: string } | null {
   const lines = transaction.journal_lines ?? [];
-  const cashLines = lines.filter(l => l.account?.is_cash_equivalent === true);
+  const cashLines = lines.filter(l => isCashAccount(l.account));
 
   // Case 1: single cash account — direction follows actual cash movement
   if (cashLines.length === 1) {

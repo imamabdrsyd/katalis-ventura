@@ -21,6 +21,7 @@ import type {
 } from '@/types';
 import { calculateDepreciationSummary } from '@/lib/accounting/depreciation';
 import {
+  isCashAccount,
   isTradeReceivableAccount,
   isOperatingPayableAccount,
   isAdvanceReceivableAccount,
@@ -1291,11 +1292,6 @@ export function calculateAccountBalances(
   return lines.sort((a, b) => a.accountCode.localeCompare(b.accountCode, undefined, { numeric: true }));
 }
 
-/** Predikat akun kas/setara kas — aturan sama dengan `classifyAsset` di neraca. */
-export function isCashBalanceAccount(account: Account): boolean {
-  return account.account_type === 'ASSET' && (account.is_cash_equivalent === true || isCashAccount(account.account_code));
-}
-
 // Calculate balance sheet using double-entry bookkeeping
 // Capital should come from business settings (capital_investment), not calculated from transactions
 export function calculateBalanceSheet(
@@ -1341,10 +1337,10 @@ export function calculateBalanceSheet(
 
   // Classify an ASSET account into current vs fixed based on default_category
   function classifyAsset(
-    account: { account_code: string; is_cash_equivalent?: boolean; default_category?: TransactionCategory },
+    account: Pick<Account, 'account_type' | 'is_cash_equivalent' | 'default_category'>,
     amount: number
   ) {
-    if (account.is_cash_equivalent || isCashAccount(account.account_code)) {
+    if (isCashAccount(account)) {
       totalCash += amount;
     } else if (account.default_category === 'CAPEX') {
       totalFixedAssets += amount;
@@ -1629,30 +1625,6 @@ export function calculateBalanceSheet(
   };
 }
 
-// Legacy cash codes — fallback only saat tidak punya akses objek Account
-// (mis. data import lama yang cuma simpan kode). Prefer overload Account.
-const LEGACY_CASH_CODES = ['1100', '1200'];
-
-/**
- * Cek apakah akun adalah kas/setara kas.
- *
- * Preferred: pass objek Account — pakai flag `is_cash_equivalent` dari DB,
- * sehingga bisnis dengan kode akun custom (mis. 1101 Kas Kecil) tetap
- * terdeteksi setelah toggle di Chart of Accounts.
- *
- * Fallback: pass string kode — untuk path yang belum punya objek Account
- * di scope. Hanya cocok untuk akun default 1100/1200.
- */
-function isCashAccount(account: Pick<Account, 'account_code' | 'is_cash_equivalent'>): boolean;
-function isCashAccount(code: string | null | undefined): boolean;
-function isCashAccount(
-  arg: Pick<Account, 'account_code' | 'is_cash_equivalent'> | string | null | undefined
-): boolean {
-  if (arg == null) return false;
-  if (typeof arg === 'string') return LEGACY_CASH_CODES.includes(arg);
-  return arg.is_cash_equivalent === true;
-}
-
 /**
  * Classify a cash movement by the counter-account for cash flow statement.
  *
@@ -1728,9 +1700,7 @@ function calculateOpeningBalance(
   for (const t of prePeriodTxns) {
     if (!t.is_multi_line) continue;
     for (const line of (t.journal_lines ?? [])) {
-      const acc = line.account;
-      if (!acc || !isCashAccount(acc)) continue;
-      opening += line.debit_amount - line.credit_amount;
+      if (isCashAccount(line.account)) opening += line.debit_amount - line.credit_amount;
     }
   }
 
@@ -1788,13 +1758,13 @@ function calculateOpeningBalance(
   const hasDoubleEntryEquity = prePeriodTxns.some(t => {
     if (t.is_multi_line) {
       const lines = t.journal_lines ?? [];
-      const hasCashLine = lines.some(l => l.account && isCashAccount(l.account));
+      const hasCashLine = lines.some(l => isCashAccount(l.account));
       const hasEquityLine = lines.some(l => l.account?.account_type === 'EQUITY');
       return hasCashLine && hasEquityLine;
     }
     return t.is_double_entry && (
-      (t.debit_account != null && isCashAccount(t.debit_account) && t.credit_account?.account_type === 'EQUITY') ||
-      (t.credit_account != null && isCashAccount(t.credit_account) && t.debit_account?.account_type === 'EQUITY')
+      (isCashAccount(t.debit_account) && t.credit_account?.account_type === 'EQUITY') ||
+      (isCashAccount(t.credit_account) && t.debit_account?.account_type === 'EQUITY')
     );
   });
   const hasLegacyTxns = prePeriodTxns.some(t => !t.is_double_entry && !t.is_multi_line);
@@ -1882,12 +1852,9 @@ export function calculateCashFlow(
     let cashIn = 0;
     let cashOut = 0;
     for (const line of lines) {
-      const acc = line.account;
-      if (!acc) continue;
-      if (isCashAccount(acc)) {
-        cashIn += line.debit_amount;
-        cashOut += line.credit_amount;
-      }
+      if (!isCashAccount(line.account)) continue;
+      cashIn += line.debit_amount;
+      cashOut += line.credit_amount;
     }
 
     const netCash = cashIn - cashOut;
@@ -1909,7 +1876,7 @@ export function calculateCashFlow(
     }
 
     // Collect cash accounts and counter-accounts for display
-    const cashLines = lines.filter(l => l.account && isCashAccount(l.account));
+    const cashLines = lines.filter(l => isCashAccount(l.account));
     const counterLines = lines.filter(l => l.account && !isCashAccount(l.account));
     const formatAccLabel = (acc: Account) => `${acc.account_code} - ${acc.account_name}`;
     const cashLabel = cashLines.length === 1 && cashLines[0].account
@@ -2009,16 +1976,15 @@ export function calculateCashFlow(
   };
 }
 
-// Calculate ROI
 // Test-only exports (internal helpers exposed for unit tests).
 // Do NOT consume these from app code — they may change without notice.
 export const __test__ = {
   classifyLegacyFin,
   classifyCashFlow,
-  isCashAccount,
   calculateOpeningBalance,
 };
 
+// Calculate ROI
 export function calculateROI(netProfit: number, capital: number): number {
   if (capital === 0) return 0;
   return (netProfit / capital) * 100;

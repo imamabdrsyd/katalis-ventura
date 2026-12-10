@@ -3,8 +3,8 @@ import { createServerClient, getAuthenticatedUser } from '@/lib/supabase-server'
 import { createBusinessSchema } from '@/lib/validations';
 import { serverError, unauthorized, validationError } from '@/lib/api/server/responses';
 import { normalizeRole } from '@/lib/roles';
+import { DEFAULT_CASH_CODE } from '@/lib/accounting/constants';
 
-const VALID_BANK_CODE = '1100'; // Cash account
 const OWNERS_CAPITAL_CODE = '3100';
 const OWNERS_CAPITAL_PARENT = '3000';
 
@@ -108,7 +108,7 @@ export async function POST(request: NextRequest) {
         .from('accounts')
         .select('id')
         .eq('business_id', business.id)
-        .eq('account_code', VALID_BANK_CODE)
+        .eq('account_code', DEFAULT_CASH_CODE)
         .maybeSingle();
 
       if (cashAcc) {

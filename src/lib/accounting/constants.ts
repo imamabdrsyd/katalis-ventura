@@ -7,6 +7,19 @@ import type { AccountType } from '@/types';
 import type { AccountRuleMap, AccountCombination } from './types';
 
 // ============================================
+// Kode rekening Kas & Bank bawaan
+// ============================================
+
+/**
+ * Kode Kas & Bank dari CoA bawaan (`create_default_accounts`). HANYA untuk
+ * urutan preferensi saat memilih rekening default — BUKAN untuk menentukan
+ * apakah sebuah akun adalah kas. Klasifikasi kas selalu lewat flag
+ * `is_cash_equivalent` (`isCashAccount` di classification.ts, Issue #43).
+ */
+export const DEFAULT_CASH_CODE = '1100';
+export const DEFAULT_BANK_CODE = '1200';
+
+// ============================================
 // Normal Balance Rules per Account Type
 // ============================================
 

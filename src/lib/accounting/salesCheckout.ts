@@ -8,19 +8,16 @@
  */
 
 import type { Account, CatalogItem } from '@/types';
+import { isCashAccount } from './classification';
+import { DEFAULT_BANK_CODE, DEFAULT_CASH_CODE } from './constants';
 
 export type PaymentMethod = 'cash' | 'qris';
 
-/** Akun kas/bank counter sesuai metode: Tunai→kode 1100, QRIS→kode 1200. */
+/** Akun kas/bank counter sesuai metode: Tunai→Kas bawaan (1100), QRIS→Bank bawaan (1200). */
 export function resolveCashAccount(accounts: Account[], method: PaymentMethod): Account | null {
-  const preferredCode = method === 'cash' ? '1100' : '1200';
-  const fallbackCode = method === 'cash' ? '1200' : '1100';
-  const isCashEq = (a: Account) =>
-    a.is_active &&
-    a.account_type === 'ASSET' &&
-    (a.is_cash_equivalent === true || a.account_code === '1100' || a.account_code === '1200');
-
-  const pool = accounts.filter(isCashEq);
+  const [preferredCode, fallbackCode] =
+    method === 'cash' ? [DEFAULT_CASH_CODE, DEFAULT_BANK_CODE] : [DEFAULT_BANK_CODE, DEFAULT_CASH_CODE];
+  const pool = accounts.filter((a) => a.is_active && isCashAccount(a));
   return (
     pool.find((a) => a.account_code === preferredCode) ??
     pool.find((a) => a.account_code === fallbackCode) ??

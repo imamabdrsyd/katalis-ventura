@@ -1,9 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import {
-  calculateAccountBalances,
-  calculateBalanceSheet,
-  isCashBalanceAccount,
-} from '@/lib/calculations';
+import { calculateAccountBalances, calculateBalanceSheet } from '@/lib/calculations';
+import { isCashAccount } from '@/lib/accounting/classification';
 import { ACC, doubleEntryTxn, multiLineTxn, resetSeq } from './fixtures';
 
 beforeEach(() => resetSeq());
@@ -35,7 +32,7 @@ function ledger() {
 
 describe('calculateAccountBalances', () => {
   it('rincian kas per rekening (double-entry + multi-line)', () => {
-    const lines = calculateAccountBalances(ledger(), isCashBalanceAccount);
+    const lines = calculateAccountBalances(ledger(), isCashAccount);
     expect(lines.map((l) => [l.accountCode, l.balance])).toEqual([
       ['1100', 5_000_000 - 1_000_000 + 3_000_000],
       ['1200', 100_000_000 - 5_000_000 + 20_000_000 + 2_000_000],
@@ -44,7 +41,7 @@ describe('calculateAccountBalances', () => {
 
   it('jumlah rincian kas = Kas & Bank di neraca', () => {
     const txns = ledger();
-    const total = calculateAccountBalances(txns, isCashBalanceAccount).reduce((s, l) => s + l.balance, 0);
+    const total = calculateAccountBalances(txns, isCashAccount).reduce((s, l) => s + l.balance, 0);
     expect(total).toBe(calculateBalanceSheet(txns).assets.cash);
   });
 
@@ -65,6 +62,6 @@ describe('calculateAccountBalances', () => {
       doubleEntryTxn({ amount: 1_000, category: 'FIN', debit: ACC.kas, credit: ACC.loan }),
       doubleEntryTxn({ amount: 1_000, category: 'FIN', debit: ACC.loan, credit: ACC.kas }),
     ];
-    expect(calculateAccountBalances(txns, isCashBalanceAccount)).toEqual([]);
+    expect(calculateAccountBalances(txns, isCashAccount)).toEqual([]);
   });
 });

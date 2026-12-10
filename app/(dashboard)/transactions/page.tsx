@@ -24,6 +24,7 @@ import { motion } from 'framer-motion';
 import { isReceivableTransaction, isSettled, isSettlementEntry } from '@/lib/accounting/guidance/receivableSettlement';
 import { isPayableTransaction, isPayableSettled, isPayableSettlementEntry } from '@/lib/accounting/guidance/payableSettlement';
 import { isDividendDeclaration, isDividendSettled } from '@/lib/accounting/guidance/dividendSettlement';
+import { isCashAccount } from '@/lib/accounting/classification';
 import { isStockTransaction } from '@/lib/utils/inventoryHelper';
 import { useLanguage } from '@/context/LanguageContext';
 import { AgentProgressToast, type AgentStep } from '@/components/agent/AgentProgressToast';
@@ -580,12 +581,9 @@ function TransactionsPageInner() {
       const ids = new Set<string>();
       transactions.forEach(t => {
         if (!t.is_double_entry) return;
-        const debitCode = t.debit_account?.account_code ?? '';
-        const creditCode = t.credit_account?.account_code ?? '';
-        const isCash = (code: string) => code === '1100' || code === '1200';
-        const isEquity = (type?: string) => type === 'EQUITY';
-        if (isCash(debitCode) && isEquity(t.credit_account?.account_type)) ids.add(t.id);
-        if (isCash(creditCode) && isEquity(t.debit_account?.account_type)) ids.add(t.id);
+        const { debit_account: debit, credit_account: credit } = t;
+        if (isCashAccount(debit) && credit?.account_type === 'EQUITY') ids.add(t.id);
+        if (isCashAccount(credit) && debit?.account_type === 'EQUITY') ids.add(t.id);
       });
       return ids.size > 0 ? ids : undefined;
     }

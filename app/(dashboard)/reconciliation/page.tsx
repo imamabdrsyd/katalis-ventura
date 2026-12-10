@@ -24,16 +24,7 @@ import { PageSkeleton } from '@/components/ui/PageSkeleton';
 import { BankStatementImportModal } from '@/components/reconciliation/BankStatementImportModal';
 import { SideBySideMatcher } from '@/components/reconciliation/SideBySideMatcher';
 import { Tabs } from '@/components/ui/Tabs';
-
-function getCashDirection(t: Transaction): 'in' | 'out' {
-  if (t.is_double_entry) {
-    const dc = t.debit_account?.account_code;
-    if (dc === '1100' || dc === '1200') return 'in';
-    return 'out';
-  }
-  if (t.category === 'EARN' || t.category === 'FIN') return 'in';
-  return 'out';
-}
+import { getCashDirection } from '@/lib/accounting/classification';
 
 function ReconciliationPageInner() {
   const { t } = useLanguage();

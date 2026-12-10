@@ -6,6 +6,8 @@ import { fetchOrderList, fetchOrderDetails } from '@/lib/ecommerce/shopee/orders
 import { mapOrdersToTransactions } from '@/lib/ecommerce/shopee/mapper';
 import { encryptToken, decryptToken, isEncrypted } from '@/lib/utils/tokenCrypto';
 import { withRouteTiming } from '@/lib/api/server/timing';
+import { findDefaultCashAccount } from '@/lib/utils/quickTransactionHelper';
+import type { Account } from '@/types';
 
 /**
  * POST /api/ecommerce/sync
@@ -162,19 +164,20 @@ async function handleSyncPost(request: NextRequest) {
       return NextResponse.json({ success: true, ordersFound: orderDetails.length, transactionsCreated: 0, message: 'Semua order sudah pernah di-sync' });
     }
 
-    // Cari akun Bank (1200) dan Pendapatan (4100) untuk bisnis ini
-    const { data: accounts } = await supabase
+    // Rekening penerima = kas/bank default (sama dengan Quick Entry: hanya akun
+    // bertanda Kas/Setara Kas, utamakan Bank 1200) & Pendapatan 4100.
+    const { data } = await supabase
       .from('accounts')
-      .select('id, account_code')
+      .select('*')
       .eq('business_id', businessId)
-      .in('account_code', ['1200', '1100', '4100'])
       .eq('is_active', true);
+    const accounts = (data ?? []) as Account[];
 
-    const bankAccount = accounts?.find((a) => a.account_code === '1200') ?? accounts?.find((a) => a.account_code === '1100');
-    const revenueAccount = accounts?.find((a) => a.account_code === '4100');
+    const bankAccount = findDefaultCashAccount(accounts);
+    const revenueAccount = accounts.find((a) => a.account_code === '4100');
 
     if (!bankAccount || !revenueAccount) {
-      throw new Error('Akun Bank (1200/1100) atau Pendapatan (4100) tidak ditemukan di Chart of Accounts');
+      throw new Error('Rekening Kas/Bank atau akun Pendapatan (4100) tidak ditemukan di Chart of Accounts');
     }
 
     // Map order → transaksi

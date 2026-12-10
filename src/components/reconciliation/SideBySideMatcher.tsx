@@ -7,6 +7,7 @@ import { useLanguage } from '@/context/LanguageContext';
 import { ListSkeleton } from '@/components/ui/PageSkeleton';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { useBankTransactions, type BankTransaction } from '@/hooks/useBankTransactions';
+import { getCashDirection } from '@/lib/accounting/classification';
 import type { Transaction } from '@/types';
 
 interface Props {
@@ -349,14 +350,4 @@ function LedgerRow({
       </div>
     </div>
   );
-}
-
-function getCashDirection(t: Transaction): 'in' | 'out' {
-  if (t.is_double_entry) {
-    const dc = t.debit_account?.account_code;
-    if (dc === '1100' || dc === '1200') return 'in';
-    return 'out';
-  }
-  if (t.category === 'EARN' || t.category === 'FIN') return 'in';
-  return 'out';
 }

@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { calculateBalanceSheet } from '@/lib/calculations';
-import { ACC, legacyTxn, doubleEntryTxn, multiLineTxn, resetSeq } from './fixtures';
+import { ACC, legacyTxn, doubleEntryTxn, makeAccount, multiLineTxn, resetSeq } from './fixtures';
 
 beforeEach(resetSeq);
 
@@ -221,5 +221,19 @@ describe('calculateBalanceSheet', () => {
       ], 0);
       expectBalanced(bs);
     });
+  });
+
+  // Issue #43: kas ditentukan flag is_cash_equivalent, bukan kode 1100/1200 —
+  // sama dengan Arus Kas, supaya kedua laporan tidak bisa berbeda pendapat.
+  it('cash = flagged accounts only, not codes 1100/1200', () => {
+    const pettyCash = makeAccount({ code: '1101', name: 'Kas Kecil', type: 'ASSET', is_cash_equivalent: true });
+    const currentAssets = makeAccount({ code: '1100', name: 'Current Assets', type: 'ASSET' });
+    const bs = calculateBalanceSheet([
+      doubleEntryTxn({ category: 'FIN', amount: 7_000_000, debit: pettyCash, credit: ACC.equity }),
+      doubleEntryTxn({ category: 'FIN', amount: 3_000_000, debit: currentAssets, credit: ACC.equity }),
+    ], 0);
+    expect(bs.assets.cash).toBe(7_000_000);
+    expect(bs.assets.otherCurrentAssets).toBe(3_000_000);
+    expectBalanced(bs);
   });
 });

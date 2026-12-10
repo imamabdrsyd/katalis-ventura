@@ -1,11 +1,13 @@
 import { describe, it, expect } from 'vitest';
 import {
+  isCashAccount,
+  getCashDirection,
   isTradeReceivableAccount,
   isAdvanceReceivableAccount,
   isAnyReceivableAccount,
   isOperatingPayableAccount,
 } from '@/lib/accounting/classification';
-import { makeAccount } from './fixtures';
+import { ACC, doubleEntryTxn, legacyTxn, makeAccount, multiLineTxn } from './fixtures';
 
 describe('classification helpers', () => {
   // ─────────────────── isTradeReceivableAccount ───────────────────
@@ -308,6 +310,77 @@ describe('classification helpers', () => {
       // is_operating_payable=true in AccountForm.
       const acc = makeAccount({ code: '2290', name: 'Outstanding Bills', type: 'LIABILITY' });
       expect(isOperatingPayableAccount(acc)).toBe(false);
+    });
+  });
+
+  // ─────────────────── isCashAccount ───────────────────
+
+  describe('isCashAccount', () => {
+    it('returns false for null/undefined', () => {
+      expect(isCashAccount(null)).toBe(false);
+      expect(isCashAccount(undefined)).toBe(false);
+    });
+
+    it('flagged ASSET is cash, whatever its code', () => {
+      expect(isCashAccount(ACC.bank)).toBe(true);
+      const pettyCash = makeAccount({ code: '1101', name: 'Kas Kecil', type: 'ASSET', is_cash_equivalent: true });
+      expect(isCashAccount(pettyCash)).toBe(true);
+    });
+
+    // Issue #43: kode 1100/1200 bukan penanda kas. CoA custom memakainya untuk
+    // akun induk, dan fallback kode dulu menutupi akun kas yang kehilangan flag.
+    it('unflagged 1100/1200 is NOT cash (no code fallback)', () => {
+      const currentAssets = makeAccount({ code: '1100', name: 'Current Assets', type: 'ASSET' });
+      const fixedAssets = makeAccount({ code: '1200', name: 'Fixed Assets', type: 'ASSET' });
+      expect(isCashAccount(currentAssets)).toBe(false);
+      expect(isCashAccount(fixedAssets)).toBe(false);
+    });
+
+    it('flag on a non-ASSET account is ignored', () => {
+      const odd = makeAccount({ code: '2100', name: 'Hutang Bank', type: 'LIABILITY', is_cash_equivalent: true });
+      expect(isCashAccount(odd)).toBe(false);
+    });
+  });
+
+  // ─────────────────── getCashDirection ───────────────────
+
+  describe('getCashDirection', () => {
+    it('double-entry: debit cash = in, credit cash = out', () => {
+      expect(getCashDirection(doubleEntryTxn({ amount: 100, category: 'EARN', debit: ACC.bank, credit: ACC.revenue }))).toBe('in');
+      expect(getCashDirection(doubleEntryTxn({ amount: 100, category: 'OPEX', debit: ACC.opexExpense, credit: ACC.kas }))).toBe('out');
+    });
+
+    it('double-entry without cash (credit sale, accrual) = neutral', () => {
+      expect(getCashDirection(doubleEntryTxn({ amount: 100, category: 'EARN', debit: ACC.piutang, credit: ACC.revenue }))).toBe('neutral');
+    });
+
+    it('multi-line: follows net cash lines; transfer between cash accounts = neutral', () => {
+      const sale = multiLineTxn({
+        amount: 100,
+        category: 'EARN',
+        lines: [
+          { account: ACC.kas, debit: 60 },
+          { account: ACC.piutang, debit: 40 },
+          { account: ACC.revenue, credit: 100 },
+        ],
+      });
+      expect(getCashDirection(sale)).toBe('in');
+
+      const transfer = multiLineTxn({
+        amount: 50,
+        category: 'FIN',
+        lines: [
+          { account: ACC.kas, debit: 50 },
+          { account: ACC.bank, credit: 50 },
+        ],
+      });
+      expect(getCashDirection(transfer)).toBe('neutral');
+    });
+
+    it('legacy (no accounts) falls back to category', () => {
+      expect(getCashDirection(legacyTxn({ amount: 100, category: 'EARN' }))).toBe('in');
+      expect(getCashDirection(legacyTxn({ amount: 100, category: 'FIN' }))).toBe('in');
+      expect(getCashDirection(legacyTxn({ amount: 100, category: 'OPEX' }))).toBe('out');
     });
   });
 });
