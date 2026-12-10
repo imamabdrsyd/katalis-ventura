@@ -42,14 +42,6 @@ function groupByAccount(
     .sort((a, b) => b.total - a.total);
 }
 
-// Row type markers for styling
-type RowKind = 'section' | 'item' | 'subtotal' | 'blank' | 'total' | 'margin';
-
-interface PDFRow {
-  cells: [string, string];
-  kind: RowKind;
-}
-
 /** Load an image, resize it using HTML5 Canvas, and return as a compressed JPEG data URL */
 async function loadImageAsBase64(url: string, maxSize = 64): Promise<string | null> {
   try {
@@ -89,6 +81,165 @@ async function loadImageAsBase64(url: string, maxSize = 64): Promise<string | nu
   }
 }
 
+// ─── Kerangka PDF bersama ────────────────────────────────────────────────────
+// Laba Rugi, Arus Kas, dan Neraca memakai header, tabel 2 kolom, dan footer yang
+// sama. Perubahan Ekuitas memakai header & footer; daftar transaksi memakai footer.
+
+/** Judul, nama bisnis (indigo), dan baris periode di tengah atas halaman. */
+function drawReportHeader(doc: jsPDF, title: string, businessName: string, periodLine: string) {
+  const centerX = doc.internal.pageSize.getWidth() / 2;
+
+  doc.setFontSize(16);
+  doc.setFont('helvetica', 'bold');
+  doc.text(title, centerX, 18, { align: 'center' });
+
+  doc.setFontSize(11);
+  doc.setTextColor(99, 102, 241); // indigo
+  doc.text(businessName, centerX, 26, { align: 'center' });
+
+  doc.setFontSize(9);
+  doc.setFont('helvetica', 'normal');
+  doc.setTextColor(100, 100, 100);
+  doc.text(periodLine, centerX, 33, { align: 'center' });
+  doc.setTextColor(0, 0, 0);
+}
+
+/** Jenis baris menentukan gayanya di drawStatementTable. */
+type RowKind = 'section' | 'item' | 'subtotal' | 'blank' | 'total' | 'margin';
+
+interface PDFRow {
+  cells: [string, string];
+  kind: RowKind;
+}
+
+/** Penyusun baris laporan 2 kolom. `negate` menampilkan jumlah dalam kurung (pengurang). */
+function createRowBuilder() {
+  const rows: PDFRow[] = [];
+  const push = (kind: RowKind, label: string, value = '') => {
+    rows.push({ cells: [label, value], kind });
+  };
+  const money = (amount: number, negate: boolean) =>
+    negate ? `(${formatCurrency(amount)})` : formatCurrency(amount);
+
+  return {
+    rows,
+    section: (label: string) => push('section', label),
+    item: (label: string, amount: number, negate = false) => push('item', `    ${label}`, money(amount, negate)),
+    subtotal: (label: string, amount: number, negate = false) => push('subtotal', label, money(amount, negate)),
+    total: (label: string, amount: number) => push('total', label, formatCurrency(amount)),
+    margin: (label: string, pct: number) => push('margin', `    ${label}`, `${pct.toFixed(2)}%`),
+    blank: () => push('blank', ''),
+    /** Baris teks bebas bergaya item, mis. status keseimbangan neraca. */
+    note: (label: string, text: string) => push('item', label, text),
+  };
+}
+
+/**
+ * Tabel laporan 2 kolom (Keterangan | Jumlah), bergaya Xero: garis atas untuk
+ * section & total, garis bawah untuk subtotal & total, latar abu-abu untuk total.
+ */
+function drawStatementTable(doc: jsPDF, rows: PDFRow[]) {
+  autoTable(doc, {
+    startY: 40,
+    head: [['Keterangan', 'Jumlah (Rp)']],
+    body: rows.map((r) => r.cells),
+    theme: 'plain',
+    headStyles: {
+      fillColor: [255, 255, 255],
+      textColor: [60, 60, 60],
+      fontSize: 9,
+      fontStyle: 'bold',
+      cellPadding: { top: 3, bottom: 3, left: 4, right: 4 },
+    },
+    styles: {
+      fontSize: 9,
+      cellPadding: { top: 2.5, bottom: 2.5, left: 4, right: 4 },
+      lineColor: [220, 220, 220],
+      lineWidth: 0,
+      textColor: [40, 40, 40],
+    },
+    columnStyles: {
+      0: { cellWidth: 125 },
+      1: { cellWidth: 55, halign: 'right' },
+    },
+    didParseCell: function (data) {
+      if (data.section !== 'body') return;
+      const row = rows[data.row.index];
+      if (!row) return;
+
+      switch (row.kind) {
+        case 'section':
+          data.cell.styles.fontStyle = 'bold';
+          data.cell.styles.fontSize = 9.5;
+          data.cell.styles.textColor = [30, 30, 30];
+          break;
+        case 'item':
+          data.cell.styles.textColor = [80, 80, 80];
+          break;
+        case 'subtotal':
+          data.cell.styles.fontStyle = 'bold';
+          data.cell.styles.fontSize = 9;
+          break;
+        case 'total':
+          data.cell.styles.fontStyle = 'bold';
+          data.cell.styles.fontSize = 10;
+          data.cell.styles.fillColor = [245, 245, 245];
+          break;
+        case 'margin':
+          data.cell.styles.fontStyle = 'italic';
+          data.cell.styles.textColor = [120, 120, 120];
+          data.cell.styles.fontSize = 8;
+          break;
+        case 'blank':
+          data.cell.styles.minCellHeight = 3;
+          break;
+      }
+    },
+    didDrawCell: function (data) {
+      if (data.section !== 'body') return;
+      const row = rows[data.row.index];
+      if (!row) return;
+
+      // Garis atas untuk section & total
+      if (row.kind === 'section' || row.kind === 'total') {
+        doc.setDrawColor(180, 180, 180);
+        doc.setLineWidth(0.3);
+        doc.line(data.cell.x, data.cell.y, data.cell.x + data.cell.width, data.cell.y);
+      }
+
+      // Garis bawah untuk subtotal & total (total lebih tebal & gelap)
+      if (row.kind === 'subtotal' || row.kind === 'total') {
+        const bottomY = data.cell.y + data.cell.height;
+        const shade = row.kind === 'total' ? 80 : 180;
+        doc.setDrawColor(shade, shade, shade);
+        doc.setLineWidth(row.kind === 'total' ? 0.5 : 0.3);
+        doc.line(data.cell.x, bottomY, data.cell.x + data.cell.width, bottomY);
+      }
+    },
+  });
+}
+
+/** Footer tiap halaman: tanggal cetak (kiri), favicon AXION (tengah), nomor halaman (kanan). */
+async function drawFooter(doc: jsPDF) {
+  const faviconBase64 = await loadImageAsBase64('/images/favicon.png');
+  const pageWidth = doc.internal.pageSize.getWidth();
+  const pageCount = doc.getNumberOfPages();
+  const printedOn = new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
+  const footerY = 284;
+  const logoSize = 5;
+
+  for (let i = 1; i <= pageCount; i++) {
+    doc.setPage(i);
+    doc.setFontSize(7);
+    doc.setTextColor(150, 150, 150);
+    doc.text(`Dicetak oleh AXION pada ${printedOn}`, 14, footerY + 1);
+    doc.text(`Halaman ${i} dari ${pageCount}`, pageWidth - 14, footerY + 1, { align: 'right' });
+    if (faviconBase64) {
+      doc.addImage(faviconBase64, 'JPEG', (pageWidth - logoSize) / 2, footerY - 3, logoSize, logoSize);
+    }
+  }
+  doc.setTextColor(0, 0, 0);
+}
 
 // Export Income Statement to PDF — Xero-inspired layout with per-account breakdown
 export async function exportIncomeStatementToPDF(
@@ -99,45 +250,11 @@ export async function exportIncomeStatementToPDF(
   lineItems?: IncomeStatementLineItems
 ) {
   const doc = new jsPDF();
-  const pageWidth = doc.internal.pageSize.getWidth();
   const metrics = calculateIncomeStatementMetrics(summary);
-
-  // ── Header ──
-  doc.setFontSize(16);
-  doc.setFont('helvetica', 'bold');
-  doc.text('LAPORAN LABA RUGI', pageWidth / 2, 18, { align: 'center' });
-
-  doc.setFontSize(11);
-  doc.setFont('helvetica', 'bold');
-  doc.setTextColor(99, 102, 241); // Indigo color
-  doc.text(businessName, pageWidth / 2, 26, { align: 'center' });
-  doc.setTextColor(0, 0, 0); // Reset color
-  doc.setFont('helvetica', 'normal');
-
-  doc.setFontSize(9);
-  doc.setTextColor(100, 100, 100);
-  doc.text(`Periode: ${period}`, pageWidth / 2, 33, { align: 'center' });
-  doc.setTextColor(0, 0, 0);
+  drawReportHeader(doc, 'LAPORAN LABA RUGI', businessName, `Periode: ${period}`);
 
   // ── Build rows ──
-  const rows: PDFRow[] = [];
-
-  const section = (label: string) => rows.push({ cells: [label, ''], kind: 'section' });
-  const item = (label: string, amount: number, negate = false) =>
-    rows.push({
-      cells: [`    ${label}`, negate ? `(${formatCurrency(amount)})` : formatCurrency(amount)],
-      kind: 'item',
-    });
-  const subtotal = (label: string, amount: number, negate = false) =>
-    rows.push({
-      cells: [label, negate ? `(${formatCurrency(amount)})` : formatCurrency(amount)],
-      kind: 'subtotal',
-    });
-  const total = (label: string, amount: number) =>
-    rows.push({ cells: [label, formatCurrency(amount)], kind: 'total' });
-  const margin = (label: string, pct: number) =>
-    rows.push({ cells: [`    ${label}`, `${pct.toFixed(2)}%`], kind: 'margin' });
-  const blank = () => rows.push({ cells: ['', ''], kind: 'blank' });
+  const { rows, section, item, subtotal, total, margin, blank } = createRowBuilder();
 
   // Helper: render line items from the new lineItems structure, fallback to old groupByAccount
   const renderLineItems = (
@@ -221,114 +338,8 @@ export async function exportIncomeStatementToPDF(
   total('LABA BERSIH', summary.netProfit);
   if (summary.totalEarn > 0) margin('Margin bersih', metrics.netMargin);
 
-  // ── Render table ──
-  const tableBody = rows.map((r) => r.cells);
-
-  autoTable(doc, {
-    startY: 40,
-    head: [['Keterangan', 'Jumlah (Rp)']],
-    body: tableBody,
-    theme: 'plain',
-    headStyles: {
-      fillColor: [255, 255, 255],
-      textColor: [60, 60, 60],
-      fontSize: 9,
-      fontStyle: 'bold',
-      cellPadding: { top: 3, bottom: 3, left: 4, right: 4 },
-    },
-    styles: {
-      fontSize: 9,
-      cellPadding: { top: 2.5, bottom: 2.5, left: 4, right: 4 },
-      lineColor: [220, 220, 220],
-      lineWidth: 0,
-      textColor: [40, 40, 40],
-    },
-    columnStyles: {
-      0: { cellWidth: 125 },
-      1: { cellWidth: 55, halign: 'right' },
-    },
-    didParseCell: function (data) {
-      if (data.section !== 'body') return;
-      const row = rows[data.row.index];
-      if (!row) return;
-
-      switch (row.kind) {
-        case 'section':
-          data.cell.styles.fontStyle = 'bold';
-          data.cell.styles.fontSize = 9.5;
-          data.cell.styles.textColor = [30, 30, 30];
-          break;
-        case 'item':
-          data.cell.styles.textColor = [80, 80, 80];
-          break;
-        case 'subtotal':
-          data.cell.styles.fontStyle = 'bold';
-          data.cell.styles.fontSize = 9;
-          break;
-        case 'total':
-          data.cell.styles.fontStyle = 'bold';
-          data.cell.styles.fontSize = 10;
-          data.cell.styles.fillColor = [245, 245, 245];
-          break;
-        case 'margin':
-          data.cell.styles.fontStyle = 'italic';
-          data.cell.styles.textColor = [120, 120, 120];
-          data.cell.styles.fontSize = 8;
-          break;
-        case 'blank':
-          data.cell.styles.minCellHeight = 3;
-          break;
-      }
-    },
-    didDrawCell: function (data) {
-      if (data.section !== 'body') return;
-      const row = rows[data.row.index];
-      if (!row) return;
-
-      // Draw top border line for section headers & totals
-      if (row.kind === 'section' || row.kind === 'total') {
-        doc.setDrawColor(180, 180, 180);
-        doc.setLineWidth(0.3);
-        doc.line(data.cell.x, data.cell.y, data.cell.x + data.cell.width, data.cell.y);
-      }
-
-      // Draw bottom border for subtotals & totals
-      if (row.kind === 'subtotal' || row.kind === 'total') {
-        const bottomY = data.cell.y + data.cell.height;
-        doc.setDrawColor(row.kind === 'total' ? 80 : 180, row.kind === 'total' ? 80 : 180, row.kind === 'total' ? 80 : 180);
-        doc.setLineWidth(row.kind === 'total' ? 0.5 : 0.3);
-        doc.line(data.cell.x, bottomY, data.cell.x + data.cell.width, bottomY);
-      }
-    },
-  });
-
-  // ── Footer with AXION logo ──
-  const faviconBase64 = await loadImageAsBase64('/images/favicon.png');
-  const pageCount = (doc as any).internal.getNumberOfPages();
-  const footerY = 284;
-  const logoSize = 5;
-
-  for (let i = 1; i <= pageCount; i++) {
-    doc.setPage(i);
-
-    // Left: "Dicetak oleh AXION pada [Date]"
-    doc.setFontSize(7);
-    doc.setTextColor(150, 150, 150);
-    doc.text(
-      `Dicetak oleh AXION pada ${new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}`,
-      14,
-      footerY + 1
-    );
-
-    // Right: page number
-    doc.text(`Halaman ${i} dari ${pageCount}`, pageWidth - 14, footerY + 1, { align: 'right' });
-
-    // Center: favicon logo
-    if (faviconBase64) {
-      doc.addImage(faviconBase64, 'JPEG', (pageWidth - logoSize) / 2, footerY - 3, logoSize, logoSize);
-    }
-  }
-  doc.setTextColor(0, 0, 0);
+  drawStatementTable(doc, rows);
+  await drawFooter(doc);
 
   // Save
   doc.save(`Laporan-Laba-Rugi-${businessName}-${period}.pdf`);
@@ -369,42 +380,10 @@ export async function exportCashFlowToPDF(
   }
 ) {
   const doc = new jsPDF();
-  const pageWidth = doc.internal.pageSize.getWidth();
-
-  // ── Header ──
-  doc.setFontSize(16);
-  doc.setFont('helvetica', 'bold');
-  doc.text('LAPORAN ARUS KAS', pageWidth / 2, 18, { align: 'center' });
-
-  doc.setFontSize(11);
-  doc.setFont('helvetica', 'bold');
-  doc.setTextColor(99, 102, 241); // Indigo color
-  doc.text(businessName, pageWidth / 2, 26, { align: 'center' });
-  doc.setTextColor(0, 0, 0); // Reset color
-  doc.setFont('helvetica', 'normal');
-
-  doc.setFontSize(9);
-  doc.setTextColor(100, 100, 100);
-  doc.text(`Periode: ${period}`, pageWidth / 2, 33, { align: 'center' });
-  doc.setTextColor(0, 0, 0);
+  drawReportHeader(doc, 'LAPORAN ARUS KAS', businessName, `Periode: ${period}`);
 
   // ── Build rows ──
-  const rows: PDFRow[] = [];
-
-  const section = (label: string) => rows.push({ cells: [label, ''], kind: 'section' });
-  const item = (label: string, amount: number) =>
-    rows.push({
-      cells: [`    ${label}`, formatCurrency(amount)],
-      kind: 'item',
-    });
-  const subtotal = (label: string, amount: number) =>
-    rows.push({
-      cells: [label, formatCurrency(amount)],
-      kind: 'subtotal',
-    });
-  const total = (label: string, amount: number) =>
-    rows.push({ cells: [label, formatCurrency(amount)], kind: 'total' });
-  const blank = () => rows.push({ cells: ['', ''], kind: 'blank' });
+  const { rows, section, item, subtotal, total, blank } = createRowBuilder();
 
   // ── OPENING BALANCE ──
   total('SALDO AWAL', data.openingBalance);
@@ -435,109 +414,8 @@ export async function exportCashFlowToPDF(
   // ── CLOSING BALANCE ──
   total('SALDO AKHIR', data.closingBalance);
 
-  // ── Render table ──
-  const tableBody = rows.map((r) => r.cells);
-
-  autoTable(doc, {
-    startY: 40,
-    head: [['Keterangan', 'Jumlah (Rp)']],
-    body: tableBody,
-    theme: 'plain',
-    headStyles: {
-      fillColor: [255, 255, 255],
-      textColor: [60, 60, 60],
-      fontSize: 9,
-      fontStyle: 'bold',
-      cellPadding: { top: 3, bottom: 3, left: 4, right: 4 },
-    },
-    styles: {
-      fontSize: 9,
-      cellPadding: { top: 2.5, bottom: 2.5, left: 4, right: 4 },
-      lineColor: [220, 220, 220],
-      lineWidth: 0,
-      textColor: [40, 40, 40],
-    },
-    columnStyles: {
-      0: { cellWidth: 125 },
-      1: { cellWidth: 55, halign: 'right' },
-    },
-    didParseCell: function (data) {
-      if (data.section !== 'body') return;
-      const row = rows[data.row.index];
-      if (!row) return;
-
-      switch (row.kind) {
-        case 'section':
-          data.cell.styles.fontStyle = 'bold';
-          data.cell.styles.fontSize = 9.5;
-          data.cell.styles.textColor = [30, 30, 30];
-          break;
-        case 'item':
-          data.cell.styles.textColor = [80, 80, 80];
-          break;
-        case 'subtotal':
-          data.cell.styles.fontStyle = 'bold';
-          data.cell.styles.fontSize = 9;
-          break;
-        case 'total':
-          data.cell.styles.fontStyle = 'bold';
-          data.cell.styles.fontSize = 10;
-          data.cell.styles.fillColor = [245, 245, 245];
-          break;
-        case 'blank':
-          data.cell.styles.minCellHeight = 3;
-          break;
-      }
-    },
-    didDrawCell: function (data) {
-      if (data.section !== 'body') return;
-      const row = rows[data.row.index];
-      if (!row) return;
-
-      // Draw top border line for section headers & totals
-      if (row.kind === 'section' || row.kind === 'total') {
-        doc.setDrawColor(180, 180, 180);
-        doc.setLineWidth(0.3);
-        doc.line(data.cell.x, data.cell.y, data.cell.x + data.cell.width, data.cell.y);
-      }
-
-      // Draw bottom border for subtotals & totals
-      if (row.kind === 'subtotal' || row.kind === 'total') {
-        const bottomY = data.cell.y + data.cell.height;
-        doc.setDrawColor(row.kind === 'total' ? 80 : 180, row.kind === 'total' ? 80 : 180, row.kind === 'total' ? 80 : 180);
-        doc.setLineWidth(row.kind === 'total' ? 0.5 : 0.3);
-        doc.line(data.cell.x, bottomY, data.cell.x + data.cell.width, bottomY);
-      }
-    },
-  });
-
-  // ── Footer with AXION logo ──
-  const faviconBase64 = await loadImageAsBase64('/images/favicon.png');
-  const pageCount = (doc as any).internal.getNumberOfPages();
-  const footerY = 284;
-  const logoSize = 5;
-
-  for (let i = 1; i <= pageCount; i++) {
-    doc.setPage(i);
-
-    // Left: "Dicetak oleh AXION pada [Date]"
-    doc.setFontSize(7);
-    doc.setTextColor(150, 150, 150);
-    doc.text(
-      `Dicetak oleh AXION pada ${new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}`,
-      14,
-      footerY + 1
-    );
-
-    // Right: page number
-    doc.text(`Halaman ${i} dari ${pageCount}`, pageWidth - 14, footerY + 1, { align: 'right' });
-
-    // Center: favicon logo
-    if (faviconBase64) {
-      doc.addImage(faviconBase64, 'JPEG', (pageWidth - logoSize) / 2, footerY - 3, logoSize, logoSize);
-    }
-  }
-  doc.setTextColor(0, 0, 0);
+  drawStatementTable(doc, rows);
+  await drawFooter(doc);
 
   // Save
   doc.save(`Laporan-Arus-Kas-${businessName}-${period}.pdf`);
@@ -654,30 +532,7 @@ export async function exportSelectedTransactionsToPDF(
     },
   });
 
-  // ── Footer with AXION logo ──
-  const faviconBase64 = await loadImageAsBase64('/images/favicon.png');
-  const pageCount = (doc as any).internal.getNumberOfPages();
-  const footerY = 284;
-  const logoSize = 5;
-
-  for (let i = 1; i <= pageCount; i++) {
-    doc.setPage(i);
-
-    doc.setFontSize(7);
-    doc.setTextColor(150, 150, 150);
-    doc.text(
-      `Dicetak oleh AXION pada ${new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}`,
-      14,
-      footerY + 1
-    );
-
-    doc.text(`Halaman ${i} dari ${pageCount}`, pageWidth - 14, footerY + 1, { align: 'right' });
-
-    if (faviconBase64) {
-      doc.addImage(faviconBase64, 'JPEG', (pageWidth - logoSize) / 2, footerY - 3, logoSize, logoSize);
-    }
-  }
-  doc.setTextColor(0, 0, 0);
+  await drawFooter(doc);
 
   const safeTitle = title.replace(/[^a-zA-Z0-9-_ ]/g, '').trim().replace(/\s+/g, '-') || 'Transaksi';
   doc.save(`${safeTitle}-${businessName}.pdf`);
@@ -690,24 +545,7 @@ export async function exportBalanceSheetToPDF(
   data: BalanceSheetData
 ) {
   const doc = new jsPDF();
-  const pageWidth = doc.internal.pageSize.getWidth();
-
-  // ── Header ──
-  doc.setFontSize(16);
-  doc.setFont('helvetica', 'bold');
-  doc.text('NERACA', pageWidth / 2, 18, { align: 'center' });
-
-  doc.setFontSize(11);
-  doc.setFont('helvetica', 'bold');
-  doc.setTextColor(99, 102, 241); // Indigo color
-  doc.text(businessName, pageWidth / 2, 26, { align: 'center' });
-  doc.setTextColor(0, 0, 0); // Reset color
-
-  doc.setFontSize(9);
-  doc.setTextColor(100, 100, 100);
-  doc.setFont('helvetica', 'normal');
-  doc.text(`Per: ${asOfDate}`, pageWidth / 2, 33, { align: 'center' });
-  doc.setTextColor(0, 0, 0);
+  drawReportHeader(doc, 'NERACA', businessName, `Per: ${asOfDate}`);
 
   // Check if balanced
   const isBalanced = Math.abs(
@@ -715,22 +553,7 @@ export async function exportBalanceSheetToPDF(
   ) < 0.01;
 
   // ── Build rows ──
-  const rows: PDFRow[] = [];
-
-  const section = (label: string) => rows.push({ cells: [label, ''], kind: 'section' });
-  const item = (label: string, amount: number) =>
-    rows.push({
-      cells: [`    ${label}`, formatCurrency(amount)],
-      kind: 'item',
-    });
-  const subtotal = (label: string, amount: number) =>
-    rows.push({
-      cells: [label, formatCurrency(amount)],
-      kind: 'subtotal',
-    });
-  const total = (label: string, amount: number) =>
-    rows.push({ cells: [label, formatCurrency(amount)], kind: 'total' });
-  const blank = () => rows.push({ cells: ['', ''], kind: 'blank' });
+  const { rows, section, item, subtotal, total, blank, note } = createRowBuilder();
 
   // ── ASSETS ──
   section('ASET');
@@ -783,117 +606,13 @@ export async function exportBalanceSheetToPDF(
   // Balance status. Teks polos saja: font bawaan jsPDF (helvetica) memakai
   // encoding WinAnsi, dan ✓ ⚠ ≠ tidak ada di sana — jsPDF lalu menulis seluruh
   // baris sebagai byte UTF-16, jadi yang tercetak `'` + huruf berspasi NUL.
-  rows.push({
-    cells: [
-      isBalanced ? 'Seimbang' : 'Tidak Seimbang',
-      isBalanced ? 'Aset = Liabilitas + Ekuitas' : 'Aset tidak sama dengan Liabilitas + Ekuitas',
-    ],
-    kind: 'item',
-  });
+  note(
+    isBalanced ? 'Seimbang' : 'Tidak Seimbang',
+    isBalanced ? 'Aset = Liabilitas + Ekuitas' : 'Aset tidak sama dengan Liabilitas + Ekuitas'
+  );
 
-  // ── Render table ──
-  const tableBody = rows.map((r) => r.cells);
-
-  autoTable(doc, {
-    startY: 40,
-    head: [['Keterangan', 'Jumlah (Rp)']],
-    body: tableBody,
-    theme: 'plain',
-    headStyles: {
-      fillColor: [255, 255, 255],
-      textColor: [60, 60, 60],
-      fontSize: 9,
-      fontStyle: 'bold',
-      cellPadding: { top: 3, bottom: 3, left: 4, right: 4 },
-    },
-    styles: {
-      fontSize: 9,
-      cellPadding: { top: 2.5, bottom: 2.5, left: 4, right: 4 },
-      lineColor: [220, 220, 220],
-      lineWidth: 0,
-      textColor: [40, 40, 40],
-    },
-    columnStyles: {
-      0: { cellWidth: 125 },
-      1: { cellWidth: 55, halign: 'right' },
-    },
-    didParseCell: function (data) {
-      if (data.section !== 'body') return;
-      const row = rows[data.row.index];
-      if (!row) return;
-
-      switch (row.kind) {
-        case 'section':
-          data.cell.styles.fontStyle = 'bold';
-          data.cell.styles.fontSize = 9.5;
-          data.cell.styles.textColor = [30, 30, 30];
-          break;
-        case 'item':
-          data.cell.styles.textColor = [80, 80, 80];
-          break;
-        case 'subtotal':
-          data.cell.styles.fontStyle = 'bold';
-          data.cell.styles.fontSize = 9;
-          break;
-        case 'total':
-          data.cell.styles.fontStyle = 'bold';
-          data.cell.styles.fontSize = 10;
-          data.cell.styles.fillColor = [245, 245, 245];
-          break;
-        case 'blank':
-          data.cell.styles.minCellHeight = 3;
-          break;
-      }
-    },
-    didDrawCell: function (data) {
-      if (data.section !== 'body') return;
-      const row = rows[data.row.index];
-      if (!row) return;
-
-      // Draw top border line for section headers & totals
-      if (row.kind === 'section' || row.kind === 'total') {
-        doc.setDrawColor(180, 180, 180);
-        doc.setLineWidth(0.3);
-        doc.line(data.cell.x, data.cell.y, data.cell.x + data.cell.width, data.cell.y);
-      }
-
-      // Draw bottom border for subtotals & totals
-      if (row.kind === 'subtotal' || row.kind === 'total') {
-        const bottomY = data.cell.y + data.cell.height;
-        doc.setDrawColor(row.kind === 'total' ? 80 : 180, row.kind === 'total' ? 80 : 180, row.kind === 'total' ? 80 : 180);
-        doc.setLineWidth(row.kind === 'total' ? 0.5 : 0.3);
-        doc.line(data.cell.x, bottomY, data.cell.x + data.cell.width, bottomY);
-      }
-    },
-  });
-
-  // ── Footer with AXION logo ──
-  const faviconBase64 = await loadImageAsBase64('/images/favicon.png');
-  const pageCount = (doc as any).internal.getNumberOfPages();
-  const footerY = 284;
-  const logoSize = 5;
-
-  for (let i = 1; i <= pageCount; i++) {
-    doc.setPage(i);
-
-    // Left: "Dicetak oleh AXION pada [Date]"
-    doc.setFontSize(7);
-    doc.setTextColor(150, 150, 150);
-    doc.text(
-      `Dicetak oleh AXION pada ${new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}`,
-      14,
-      footerY + 1
-    );
-
-    // Right: page number
-    doc.text(`Halaman ${i} dari ${pageCount}`, pageWidth - 14, footerY + 1, { align: 'right' });
-
-    // Center: favicon logo
-    if (faviconBase64) {
-      doc.addImage(faviconBase64, 'JPEG', (pageWidth - logoSize) / 2, footerY - 3, logoSize, logoSize);
-    }
-  }
-  doc.setTextColor(0, 0, 0);
+  drawStatementTable(doc, rows);
+  await drawFooter(doc);
 
   // Save
   doc.save(`Neraca-${businessName}-${asOfDate}.pdf`);
@@ -927,24 +646,7 @@ export async function exportSCEToPDF(
   data: SCEData
 ) {
   const doc = new jsPDF();
-  const pageWidth = doc.internal.pageSize.getWidth();
-
-  // ── Header ──
-  doc.setFontSize(16);
-  doc.setFont('helvetica', 'bold');
-  doc.text('LAPORAN PERUBAHAN EKUITAS', pageWidth / 2, 18, { align: 'center' });
-
-  doc.setFontSize(11);
-  doc.setFont('helvetica', 'bold');
-  doc.setTextColor(99, 102, 241);
-  doc.text(businessName, pageWidth / 2, 26, { align: 'center' });
-  doc.setTextColor(0, 0, 0);
-
-  doc.setFontSize(9);
-  doc.setTextColor(100, 100, 100);
-  doc.setFont('helvetica', 'normal');
-  doc.text(`Periode: ${period}`, pageWidth / 2, 33, { align: 'center' });
-  doc.setTextColor(0, 0, 0);
+  drawReportHeader(doc, 'LAPORAN PERUBAHAN EKUITAS', businessName, `Periode: ${period}`);
 
   // ── Tabel 1: Perubahan Ekuitas (Saldo Awal → Mutasi → Saldo Akhir) ──
   const sceHead = [['Komponen', 'Saldo Awal', 'Penambahan', 'Pengurangan', 'Saldo Akhir']];
@@ -1040,26 +742,7 @@ export async function exportSCEToPDF(
     },
   });
 
-  // ── Footer with AXION logo ──
-  const faviconBase64 = await loadImageAsBase64('/images/favicon.png');
-  const pageCount = (doc as any).internal.getNumberOfPages();
-  const footerY = 284;
-  const logoSize = 5;
-  for (let i = 1; i <= pageCount; i++) {
-    doc.setPage(i);
-    doc.setFontSize(7);
-    doc.setTextColor(150, 150, 150);
-    doc.text(
-      `Dicetak oleh AXION pada ${new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}`,
-      14,
-      footerY + 1
-    );
-    doc.text(`Halaman ${i} dari ${pageCount}`, pageWidth - 14, footerY + 1, { align: 'right' });
-    if (faviconBase64) {
-      doc.addImage(faviconBase64, 'JPEG', (pageWidth - logoSize) / 2, footerY - 3, logoSize, logoSize);
-    }
-  }
-  doc.setTextColor(0, 0, 0);
+  await drawFooter(doc);
 
   doc.save(`Laporan-Perubahan-Ekuitas-${businessName}-${period}.pdf`);
 }
