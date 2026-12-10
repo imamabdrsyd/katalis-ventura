@@ -132,6 +132,39 @@ export function isClosingEntry(t: Transaction): boolean {
   return t.meta?.entry_type?.id === 'closing_entry';
 }
 
+/** Satu posting jurnal: akun beserta jumlah di sisi debit atau kredit (sisi lain 0). */
+interface Posting {
+  account: Account;
+  debit: number;
+  credit: number;
+}
+
+/**
+ * Posting per akun sebuah transaksi — menyeragamkan dua bentuk jurnal:
+ *   - multi-line   → setiap journal_line yang punya akun
+ *   - double-entry → [Dr debit_account, Cr credit_account] sebesar `amount`
+ * Transaksi legacy (tanpa akun) menghasilkan [] — jalurnya ditangani terpisah.
+ * Filter deleted / status / closing entry tetap tanggung jawab pemanggil.
+ */
+function getPostings(t: Transaction): Posting[] {
+  const postings: Posting[] = [];
+  if (t.is_multi_line) {
+    for (const line of t.journal_lines ?? []) {
+      if (!line.account) continue;
+      postings.push({
+        account: line.account,
+        debit: Number(line.debit_amount) || 0,
+        credit: Number(line.credit_amount) || 0,
+      });
+    }
+    return postings;
+  }
+  const amount = Number(t.amount);
+  if (t.debit_account) postings.push({ account: t.debit_account, debit: amount, credit: 0 });
+  if (t.credit_account) postings.push({ account: t.credit_account, debit: 0, credit: amount });
+  return postings;
+}
+
 // Calculate financial summary from transactions
 export function calculateFinancialSummary(
   rawTransactions: Transaction[]
@@ -344,42 +377,20 @@ export function calculateInvestedCapital(
   for (const t of transactions) {
     if (t.deleted_at) continue;
 
-    if (t.is_multi_line && t.journal_lines && t.journal_lines.length > 0) {
-      let transactionStockCredit = 0;
-      for (const line of t.journal_lines) {
-        const acc = line.account;
-        if (isStockAccount(acc)) {
-          const credit = Number(line.credit_amount || 0);
-          transactionStockCredit += credit;
-          capitalInjections += credit;
-        }
-        if (isOwnerWithdrawalAccount(acc)) {
-          ownerWithdrawals += Number(line.debit_amount || 0);
-        }
+    let transactionStockCredit = 0;
+    for (const { account, debit, credit } of getPostings(t)) {
+      if (isStockAccount(account)) {
+        transactionStockCredit += credit;
+        capitalInjections += credit;
       }
-      if (
-        normalizedFallbackCapital > 0 &&
-        looksLikeInitialCapitalTransaction(t) &&
-        Math.abs(transactionStockCredit - normalizedFallbackCapital) < 0.01
-      ) {
-        hasFallbackCapitalTransaction = true;
-      }
-      continue;
+      if (isOwnerWithdrawalAccount(account)) ownerWithdrawals += debit;
     }
-
-    const amount = Number(t.amount);
-    if (isStockAccount(t.credit_account)) {
-      capitalInjections += amount;
-      if (
-        normalizedFallbackCapital > 0 &&
-        looksLikeInitialCapitalTransaction(t) &&
-        Math.abs(amount - normalizedFallbackCapital) < 0.01
-      ) {
-        hasFallbackCapitalTransaction = true;
-      }
-    }
-    if (isOwnerWithdrawalAccount(t.debit_account)) {
-      ownerWithdrawals += amount;
+    if (
+      normalizedFallbackCapital > 0 &&
+      looksLikeInitialCapitalTransaction(t) &&
+      Math.abs(transactionStockCredit - normalizedFallbackCapital) < 0.01
+    ) {
+      hasFallbackCapitalTransaction = true;
     }
   }
 
@@ -420,30 +431,18 @@ export interface CapTable {
 export function calculateCapTable(transactions: Transaction[]): CapTable {
   const totals = new Map<string, { accountCode: string; accountName: string; net: number }>();
 
-  const accumulate = (acc: Account | null | undefined, credit: number, debit: number) => {
-    if (!isStockAccount(acc) || !acc) return;
-    const existing = totals.get(acc.id) ?? {
-      accountCode: acc.account_code,
-      accountName: acc.account_name,
-      net: 0,
-    };
-    existing.net += credit - debit;
-    totals.set(acc.id, existing);
-  };
-
   for (const t of transactions) {
     if (t.deleted_at) continue;
-
-    if (t.is_multi_line && t.journal_lines && t.journal_lines.length > 0) {
-      for (const line of t.journal_lines) {
-        accumulate(line.account, Number(line.credit_amount || 0), Number(line.debit_amount || 0));
-      }
-      continue;
+    for (const { account: acc, debit, credit } of getPostings(t)) {
+      if (!isStockAccount(acc)) continue;
+      const existing = totals.get(acc.id) ?? {
+        accountCode: acc.account_code,
+        accountName: acc.account_name,
+        net: 0,
+      };
+      existing.net += credit - debit;
+      totals.set(acc.id, existing);
     }
-
-    const amount = Number(t.amount);
-    accumulate(t.credit_account, amount, 0);
-    accumulate(t.debit_account, 0, amount);
   }
 
   const rawEntries = Array.from(totals.entries()).map(([accountId, v]) => ({
@@ -474,25 +473,15 @@ function accumulateStockMovements(
 ): Map<string, { credit: number; debit: number }> {
   const movements = new Map<string, { credit: number; debit: number }>();
 
-  const add = (acc: Account | null | undefined, credit: number, debit: number) => {
-    if (!isStockAccount(acc) || !acc) return;
-    const existing = movements.get(acc.id) ?? { credit: 0, debit: 0 };
-    existing.credit += credit;
-    existing.debit += debit;
-    movements.set(acc.id, existing);
-  };
-
   for (const t of transactions) {
     if (t.deleted_at) continue;
-    if (t.is_multi_line && t.journal_lines && t.journal_lines.length > 0) {
-      for (const line of t.journal_lines) {
-        add(line.account, Number(line.credit_amount || 0), Number(line.debit_amount || 0));
-      }
-      continue;
+    for (const { account: acc, debit, credit } of getPostings(t)) {
+      if (!isStockAccount(acc)) continue;
+      const existing = movements.get(acc.id) ?? { credit: 0, debit: 0 };
+      existing.credit += credit;
+      existing.debit += debit;
+      movements.set(acc.id, existing);
     }
-    const amount = Number(t.amount);
-    add(t.credit_account, amount, 0);
-    add(t.debit_account, 0, amount);
   }
 
   return movements;
@@ -555,36 +544,20 @@ export function accumulateDividendsByOwner(transactions: Transaction[]): Map<str
 
   for (const t of transactions) {
     if (t.deleted_at) continue;
-    if (t.is_multi_line && t.journal_lines && t.journal_lines.length > 0) {
-      const dividendDebitLines = t.journal_lines.filter((line) =>
-        isDividendAccount(line.account) && Number(line.debit_amount || 0) > 0
-      );
-      const totalDividendDebit = dividendDebitLines.reduce(
-        (sum, line) => sum + Number(line.debit_amount || 0),
-        0
-      );
-      const hasDividendPayableCredit = t.journal_lines.some((line) =>
-        isDividendPayableAccount(line.account) && Number(line.credit_amount || 0) > 0
-      );
-      const totalOutstanding = hasDividendPayableCredit
-        ? getDividendDeclarationOutstanding(t, totalDividendDebit, settlementPaidByOriginalId)
-        : 0;
-
-      for (const line of dividendDebitLines) {
-        const debit = Number(line.debit_amount || 0);
-        const declaredOutstanding = totalDividendDebit > 0
-          ? totalOutstanding * (debit / totalDividendDebit)
-          : 0;
-        add(line.account, debit, declaredOutstanding);
-      }
-      continue;
-    }
-
-    const amount = Number(t.amount);
-    const declaredOutstanding = isDividendPayableAccount(t.credit_account)
-      ? getDividendDeclarationOutstanding(t, amount, settlementPaidByOriginalId)
+    const postings = getPostings(t);
+    const dividendDebits = postings.filter((p) => isDividendAccount(p.account) && p.debit > 0);
+    const totalDividendDebit = dividendDebits.reduce((sum, p) => sum + p.debit, 0);
+    const hasDividendPayableCredit = postings.some(
+      (p) => isDividendPayableAccount(p.account) && p.credit > 0
+    );
+    const totalOutstanding = hasDividendPayableCredit
+      ? getDividendDeclarationOutstanding(t, totalDividendDebit, settlementPaidByOriginalId)
       : 0;
-    add(t.debit_account, amount, declaredOutstanding);
+
+    // Porsi outstanding dialokasikan proporsional ke tiap baris dividen.
+    for (const { account, debit } of dividendDebits) {
+      add(account, debit, totalOutstanding * (debit / totalDividendDebit));
+    }
   }
 
   return byOwner;
@@ -970,29 +943,16 @@ export function calculateIncomeStatementMetrics(
 }
 
 /**
- * Build a map of cumulative cost per fixed-asset account from raw transactions.
- * Handles both legacy double-entry transactions and multi-line journal entries,
- * matching the logic used inside calculateBalanceSheet.
+ * Harga perolehan kumulatif per akun aset tetap (ASSET ber-default_category CAPEX)
+ * = saldo debit bersihnya. Dasar penyusutan — dipakai calculateBalanceSheet dan
+ * hook laporan yang menghitung beban penyusutan periode.
  */
 export function buildFixedAssetCostMap(transactions: Transaction[]): Map<string, number> {
   const fixedAssetCosts = new Map<string, number>();
   for (const t of transactions) {
-    // Legacy double-entry path
-    if (t.is_double_entry) {
-      const amount = Number(t.amount);
-      if (t.debit_account?.account_type === 'ASSET' && t.debit_account.default_category === 'CAPEX') {
-        fixedAssetCosts.set(t.debit_account.id, (fixedAssetCosts.get(t.debit_account.id) ?? 0) + amount);
-      }
-      if (t.credit_account?.account_type === 'ASSET' && t.credit_account.default_category === 'CAPEX') {
-        fixedAssetCosts.set(t.credit_account.id, (fixedAssetCosts.get(t.credit_account.id) ?? 0) - amount);
-      }
-    }
-    // Multi-line journal entries
-    for (const line of (t.journal_lines ?? [])) {
-      const acc = line.account;
-      if (!acc || acc.account_type !== 'ASSET' || acc.default_category !== 'CAPEX') continue;
-      const prev = fixedAssetCosts.get(acc.id) ?? 0;
-      fixedAssetCosts.set(acc.id, prev + line.debit_amount - line.credit_amount);
+    for (const { account, debit, credit } of getPostings(t)) {
+      if (account.account_type !== 'ASSET' || account.default_category !== 'CAPEX') continue;
+      fixedAssetCosts.set(account.id, (fixedAssetCosts.get(account.id) ?? 0) + debit - credit);
     }
   }
   return fixedAssetCosts;
@@ -1353,114 +1313,34 @@ export function calculateBalanceSheet(
     }
   }
 
-  // Process multi-line journal entries
-  multiLineTransactions.forEach(transaction => {
-    const lines = transaction.journal_lines ?? [];
-    for (const line of lines) {
-      const acc = line.account;
-      if (!acc) continue;
-
-      if (line.debit_amount > 0) {
-        const amt = line.debit_amount;
-        switch (acc.account_type) {
-          case 'ASSET':
-            totalAssets += amt;
-            classifyAsset(acc, amt);
-            break;
-          case 'LIABILITY':
-            totalLiabilities -= amt;
-            break;
-          case 'EQUITY':
-            if (isStockAccount(acc)) totalStockDebit += amt;
-            else totalNonStockEquityDebit += amt;
-            break;
-          case 'EXPENSE':
-            totalExpenses += amt;
-            break;
-          case 'REVENUE':
-            totalRevenue -= amt;
-            break;
-        }
-      }
-
-      if (line.credit_amount > 0) {
-        const amt = line.credit_amount;
-        switch (acc.account_type) {
-          case 'ASSET':
-            totalAssets -= amt;
-            classifyAsset(acc, -amt);
-            break;
-          case 'LIABILITY':
-            totalLiabilities += amt;
-            break;
-          case 'EQUITY':
-            totalEquityCredit += amt;
-            break;
-          case 'REVENUE':
-            totalRevenue += amt;
-            break;
-          case 'EXPENSE':
-            totalExpenses -= amt;
-            break;
-        }
-      }
+  // Posting multi-line & double-entry (lihat getPostings). `net` = debit − kredit.
+  const post = ({ account: acc, debit, credit }: Posting) => {
+    const net = debit - credit;
+    switch (acc.account_type) {
+      case 'ASSET':
+        totalAssets += net;
+        classifyAsset(acc, net);
+        break;
+      case 'LIABILITY':
+        totalLiabilities -= net;
+        break;
+      case 'EQUITY':
+        // Kredit = suntik modal. Debit = prive/dividen/tarik modal: tarik modal
+        // (akun is_stock) kurangi CAPITAL, prive/dividen kurangi RE.
+        totalEquityCredit += credit;
+        if (isStockAccount(acc)) totalStockDebit += debit;
+        else totalNonStockEquityDebit += debit;
+        break;
+      case 'REVENUE':
+        totalRevenue -= net;
+        break;
+      case 'EXPENSE':
+        totalExpenses += net;
+        break;
     }
-  });
-
-  // Process double-entry transactions
-  doubleEntryTransactions.forEach(transaction => {
-    const amount = Number(transaction.amount);
-    const debitAccount = transaction.debit_account;
-    const creditAccount = transaction.credit_account;
-
-    // Process debit account
-    if (debitAccount) {
-      switch (debitAccount.account_type) {
-        case 'ASSET':
-          totalAssets += amount;
-          classifyAsset(debitAccount, amount);
-          break;
-        case 'LIABILITY':
-          totalLiabilities -= amount;
-          break;
-        case 'EQUITY':
-          // Debit to EQUITY = prive / dividen / owner withdrawal.
-          // Tarik modal (akun is_stock) kurangi CAPITAL; prive/dividen kurangi RE.
-          if (isStockAccount(debitAccount)) totalStockDebit += amount;
-          else totalNonStockEquityDebit += amount;
-          break;
-        case 'EXPENSE':
-          totalExpenses += amount;
-          break;
-        case 'REVENUE':
-          totalRevenue -= amount;
-          break;
-      }
-    }
-
-    // Process credit account
-    if (creditAccount) {
-      switch (creditAccount.account_type) {
-        case 'ASSET':
-          totalAssets -= amount;
-          classifyAsset(creditAccount, -amount);
-          break;
-        case 'LIABILITY':
-          totalLiabilities += amount;
-          break;
-        case 'EQUITY':
-          // Credit to EQUITY = suntik modal / capital injection
-          totalEquityCredit += amount;
-          break;
-        case 'REVENUE':
-          totalRevenue += amount;
-          break;
-        case 'EXPENSE':
-          totalExpenses -= amount;
-          break;
-      }
-    }
-  });
+  };
+  for (const t of multiLineTransactions) getPostings(t).forEach(post);
+  for (const t of doubleEntryTransactions) getPostings(t).forEach(post);
 
   // Process legacy transactions (fallback to old calculation)
   // Bug 4 fix: classify each legacy FIN by keyword heuristic instead of
@@ -1544,28 +1424,7 @@ export function calculateBalanceSheet(
   // Reduces fixed asset value (contra-asset) and retained earnings (via expense).
   let accumulatedDepreciation = 0;
   if (accounts && accounts.length > 0 && reportDate) {
-    // Build a map of fixed asset account costs from the transaction totals.
-    // Cost = net debit balance of each CAPEX asset account.
-    const fixedAssetCosts = new Map<string, number>();
-    doubleEntryTransactions.forEach(t => {
-      const amount = Number(t.amount);
-      if (t.debit_account?.account_type === 'ASSET' && t.debit_account.default_category === 'CAPEX') {
-        fixedAssetCosts.set(t.debit_account.id, (fixedAssetCosts.get(t.debit_account.id) ?? 0) + amount);
-      }
-      if (t.credit_account?.account_type === 'ASSET' && t.credit_account.default_category === 'CAPEX') {
-        fixedAssetCosts.set(t.credit_account.id, (fixedAssetCosts.get(t.credit_account.id) ?? 0) - amount);
-      }
-    });
-    // Also accumulate fixed asset costs from multi-line journal lines
-    multiLineTransactions.forEach(t => {
-      for (const line of (t.journal_lines ?? [])) {
-        const acc = line.account;
-        if (!acc || acc.account_type !== 'ASSET' || acc.default_category !== 'CAPEX') continue;
-        const prev = fixedAssetCosts.get(acc.id) ?? 0;
-        fixedAssetCosts.set(acc.id, prev + line.debit_amount - line.credit_amount);
-      }
-    });
-
+    const fixedAssetCosts = buildFixedAssetCostMap(sourceTransactions);
     const depSummary = calculateDepreciationSummary(
       accounts,
       (accountId) => fixedAssetCosts.get(accountId) ?? 0,
