@@ -1,6 +1,14 @@
-import type { Translations } from './types';
+import type { JournalEntryTypeKey, JournalEntryTypeStrings } from './types';
 
-export const id: Translations = {
+/** Kamus berkunci dinamis (diindeks string bebas) — tetap Record<string, string>. */
+const dict = (entries: Record<string, string>) => entries;
+
+/**
+ * Bahasa sumber. Bentuk objek ini ADALAH tipe `Translations` (lihat types.ts):
+ * kunci baru cukup ditambah di sini & di en.ts, yang dianotasi Translations
+ * sehingga kunci hilang/berlebih di en.ts tetap ditolak tsc.
+ */
+export const id = {
   common: {
     loading: 'Memuat...',
     save: 'Simpan',
@@ -1414,7 +1422,7 @@ export const id: Translations = {
     saveFailed: 'Gagal menyimpan link',
     imageOnly: 'Hanya file gambar yang diperbolehkan',
     maxFileSize: 'Ukuran file maksimal {size}',
-    icons: {
+    icons: dict({
       ShoppingBag: 'Belanja',
       ShoppingCart: 'Keranjang',
       Store: 'Toko',
@@ -1487,7 +1495,7 @@ export const id: Translations = {
       DollarSign: 'Harga',
       PiggyBank: 'Tabungan',
       BarChart2: 'Statistik',
-    },
+    }),
   },
 
   invoiceForm: {
@@ -2198,7 +2206,7 @@ export const id: Translations = {
       importCta: (n: number) => `Impor ${n} transaksi`,
       importDone: (inserted: number, failed: number) =>
         `${inserted} tersimpan${failed > 0 ? `, ${failed} gagal` : ''}`,
-      pageLabels: {
+      pageLabels: dict({
         transactions: 'Halaman Transaksi',
         'income-statement': 'Laporan Laba Rugi',
         'balance-sheet': 'Neraca',
@@ -2208,7 +2216,7 @@ export const id: Translations = {
         accounts: 'Akun (CoA)',
         reports: 'Laporan',
         dashboard: 'Dashboard',
-      },
+      }),
     },
     agentPage: {
       capabilitiesChip: 'Kapabilitas Agent',
@@ -2384,7 +2392,7 @@ export const id: Translations = {
     opUpdated: 'Diupdate',
     opDeleted: 'Dihapus',
     by: 'oleh',
-    auditField: {
+    auditField: dict({
       date: 'Tanggal',
       name: 'Nama',
       description: 'Deskripsi',
@@ -2405,7 +2413,7 @@ export const id: Translations = {
       exchange_rate: 'Kurs',
       tags: 'Tag',
       meta: 'Data Tambahan',
-    },
+    }),
     auditEmpty: '—',
     auditYes: 'Ya',
     auditNo: 'Tidak',
@@ -2503,7 +2511,7 @@ export const id: Translations = {
     leaveConfirmHint: 'Anda tidak akan bisa mengakses data bisnis ini lagi. Untuk bergabung kembali, Anda memerlukan undangan baru dari pemilik bisnis.',
     leaving: 'Keluar...',
     leave: 'Keluar',
-    legalEntityTypes: {
+    legalEntityTypes: dict({
       PT: 'PT (Perseroan Terbatas)',
       'PT Perorangan': 'PT Perorangan',
       CV: 'CV (Persekutuan Komanditer)',
@@ -2512,7 +2520,7 @@ export const id: Translations = {
       Koperasi: 'Koperasi',
       Yayasan: 'Yayasan',
       Perorangan: 'Perorangan / Individu',
-    },
+    }),
   },
   channelIntegration: {
     sectionTitle: 'Integrasi Pesan & Sosial',
@@ -2957,7 +2965,7 @@ export const id: Translations = {
         nameLabel: 'Nama Pembayar',
         namePlaceholder: 'Siapa yang membayar?',
       },
-    },
+    } satisfies Record<JournalEntryTypeKey, JournalEntryTypeStrings>,
     entitlement: {
       title: 'Hak Bagi Hasil {year}',
       subtitle: 'Laba tahun berjalan {netIncome}. Klik pemilik untuk mengisi form dengan sisa haknya.',
