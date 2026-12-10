@@ -4,7 +4,7 @@
 > (struk, faktur, KTP) yang dibangun Juni 2026. Bagian lain merangkum lapisan
 > keamanan yang sudah ada.
 >
-> **Terakhir diupdate:** 17 Juni 2026
+> **Terakhir diupdate:** 11 Desember 2026
 
 ---
 
@@ -64,14 +64,21 @@ Lampiran transaksi (struk, faktur, "Source of Document") dan KTP kontak disimpan
 | **Upload** | `POST /api/transactions/attachments/upload-sign` → client upload ke Cloudinary | **Manager** (`canManageBusiness`) | Server tandatangani param `type=authenticated` → file private sejak detik pertama. |
 | **Preview / lihat** | `GET /api/transactions/attachments/cloudinary-sign` | **Member** (`getBusinessRoleForUser`) | Hook `useDeliverableAttachmentUrl()` minta signed URL otomatis; preview `<img>`/PDF pakai URL itu. |
 | **Download** | `GET /api/transactions/attachments/download` (proxy stream) | **Member** | Same-origin, bebas CORS; server fetch byte lalu stream dgn `Content-Disposition: attachment`. Mendukung file lama (`upload`) & baru (`authenticated`). |
-| **Delete** | `DELETE /api/transactions/attachments` | **Manager** | Signed destroy request server-side. |
+| **Delete** | `DELETE /api/transactions/attachments` | **Manager** | `public_id` wajib di `axion/attachments/<businessId>/`. Destroy server-side lewat `destroyCloudinaryAsset` (SDK) dengan **`type: 'authenticated'`**, yang wajib sama dengan tipe upload-nya (lihat §5). |
 
 ### 3.4 Pemisahan privat vs publik
 
 `uploadAttachment` (lampiran/KTP) memakai **signed upload → authenticated (privat)**.
 Sementara fitur **omni-channel link-in-bio** (`OmniChannelGallery`, `OmniChannelShowcase`,
-folder `axion/gallery`) **sengaja tetap publik** karena halaman `/[slug]` memang untuk
+folder `axion/gallery` & `axion/showcase`) **sengaja tetap publik** karena halaman `/[slug]` memang untuk
 publik — dan **tidak boleh** diubah ke authenticated.
+
+Walau publik, **menulis & menghapus** gambar itu tetap dijaga. Route
+`/api/omni-channel/[businessId]/{gallery,showcase}` (satu factory:
+`src/lib/api/server/omniChannelImages.ts`) hanya untuk manager, dan sejak 11 Des 2026
+menolak `public_id` di luar `axion/<koleksi>/<businessId>/`, baik saat POST maupun DELETE.
+Sebelumnya DELETE meneruskan `path` apa pun ke destroy Cloudinary. Karena `public_id`
+terlihat di URL halaman publik, manager bisnis mana pun bisa menghapus gambar milik bisnis lain.
 
 ### 3.5 File legacy Supabase Storage
 
@@ -126,6 +133,8 @@ multipart (kirim byte file) supaya tidak mengirim URL authenticated mentah ke se
 | Signed URL **tanpa TTL** | 🟡 By design | Signature-gated (butuh secret). Expiry per-waktu butuh fitur `auth_token` Cloudinary (opsional). |
 | Upload **preset unsigned** (`axion_gallery`) bisa disalahgunakan | 🟡 Diterima | Hanya dipakai galeri publik; lampiran privat sudah pindah ke signed upload. |
 | Orphan-on-cancel di `journal-entry` & `MultiLineJournalForm` | 🟡 Minor | Upload sudah private; bisa tinggalkan file yatim bila form dibatalkan (form transaksi utama sudah pakai defer upload). |
+| Hapus lampiran **tidak menghapus file** di Cloudinary | ✅ Diperbaiki (11 Des 2026) | Destroy lama memakai tipe default `upload`, sedangkan semua lampiran (278 per 11 Des: 238 transaksi + 40 KTP) bertipe `authenticated`. Cloudinary membalas "not found" (HTTP 200), jadi kegagalan tidak terlihat. **Sisa:** file yang "dihapus" sebelum perbaikan masih tersimpan; membersihkannya butuh skrip pembanding isi folder `axion/attachments/` dengan referensi di DB (belum dibuat). |
+| Destroy gambar gallery/showcase **lintas bisnis** | ✅ Diperbaiki (11 Des 2026) | Lihat §3.4. `public_id` kini wajib di folder bisnis sendiri (pola yang sama dengan lampiran). Diverifikasi dengan uji diferensial route lama vs baru. |
 | OCR jalur `image_url` legacy di `AIChatPanel` | 🟡 Mitigated | Permukaan SSRF dibatasi allowlist host di `src/lib/ocr/download.ts`; tombol Scan Struk sudah pindah ke multipart (tanpa SSRF). |
 
 ---
@@ -138,6 +147,8 @@ multipart (kirim byte file) supaya tidak mengirim URL authenticated mentah ke se
 | Signed delivery URL | `app/api/transactions/attachments/cloudinary-sign/route.ts`, `src/lib/storage/signedUrl.ts` |
 | Download proxy | `app/api/transactions/attachments/download/route.ts` |
 | Delete lampiran | `app/api/transactions/attachments/route.ts` |
+| Destroy aset Cloudinary (satu helper) | `src/lib/api/server/cloudinary.ts` |
+| Gambar publik gallery/showcase | `src/lib/api/server/omniChannelImages.ts` |
 | Signed URL legacy Supabase | `app/api/transactions/attachments/sign/route.ts` |
 | Migrasi file lama | `scripts/migrate-cloudinary-authenticated.mjs` |
 | OCR download allowlist (anti-SSRF) | `src/lib/ocr/download.ts` |
