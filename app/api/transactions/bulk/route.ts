@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { canManageBusiness, createServerClient, getAuthenticatedUser } from '@/lib/supabase-server';
+import { assertPeriodOpen } from '@/lib/api/server/periodLock';
 import { bulkCreateTransactionsSchema } from '@/lib/validations';
 import { badRequest, forbidden, serverError, unauthorized, validationError } from '@/lib/api/server/responses';
 import { normalizeCurrencyFields } from '@/lib/currency';
@@ -28,23 +29,14 @@ export async function POST(request: NextRequest) {
       return forbidden('Hanya manager bisnis yang dapat mengimpor transaksi');
     }
 
-    // Period lock check — reject if ANY transaction is inside the locked period.
-    const { data: biz } = await supabase
-      .from('businesses')
-      .select('closed_until_date')
-      .eq('id', business_id)
-      .single();
-
-    if (biz?.closed_until_date) {
-      const lockedDate = biz.closed_until_date;
-      const hasLocked = transactions.some((t) => t.date <= lockedDate);
-      if (hasLocked) {
-        return NextResponse.json(
-          { error: `Periode hingga ${lockedDate} sudah dikunci. Beberapa transaksi tidak dapat diimpor.` },
-          { status: 423 }
-        );
-      }
-    }
+    // Tolak seluruh batch bila ADA transaksi di periode terkunci.
+    const locked = await assertPeriodOpen(
+      supabase,
+      business_id,
+      transactions.map((t) => t.date),
+      'Beberapa transaksi tidak dapat diimpor.'
+    );
+    if (locked) return locked;
 
     // Verify all referenced account IDs belong to this business
     const accountIds = new Set<string>();

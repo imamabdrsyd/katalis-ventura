@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { canManageBusiness, createServerClient, getAuthenticatedUser } from '@/lib/supabase-server';
 import { settleTransactionSchema, transactionIdSchema } from '@/lib/validations';
 import { badRequest, forbidden, notFound, serverError, unauthorized, validationError } from '@/lib/api/server/responses';
+import { assertPeriodOpen } from '@/lib/api/server/periodLock';
 
 interface RouteParams {
   params: Promise<{ id: string }>;
@@ -38,19 +39,12 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
       return forbidden('Hanya manager bisnis yang dapat melunasi transaksi');
     }
 
-    // Period lock check (against settlement date)
-    const { data: biz } = await supabase
-      .from('businesses')
-      .select('closed_until_date')
-      .eq('id', original.business_id)
-      .single();
-
-    if (biz?.closed_until_date && parsed.data.settlement_data.date <= biz.closed_until_date) {
-      return NextResponse.json(
-        { error: `Periode hingga ${biz.closed_until_date} sudah dikunci.` },
-        { status: 423 }
-      );
-    }
+    // Period lock dicek terhadap tanggal pelunasan (entri jurnal baru). Transaksi
+    // asal hanya diperbarui meta-nya oleh RPC, jadi boleh di periode terkunci.
+    const locked = await assertPeriodOpen(supabase, original.business_id, [
+      parsed.data.settlement_data.date,
+    ]);
+    if (locked) return locked;
 
     const { data, error } = await supabase.rpc('settle_transaction', {
       p_original_transaction_id: parsedId.data,

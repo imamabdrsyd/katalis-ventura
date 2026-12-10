@@ -5,6 +5,7 @@ import {
   createServerClient,
   getTransactionEditPrivileges,
 } from '@/lib/supabase-server';
+import { assertPeriodOpen } from '@/lib/api/server/periodLock';
 import { updateTransactionSchema, transactionIdSchema } from '@/lib/validations';
 import { normalizeCurrencyFields } from '@/lib/currency';
 
@@ -80,19 +81,17 @@ export async function PUT(request: NextRequest, { params }: RouteParams) {
       );
     }
 
-    // Period lock check: reject if transaction date is within locked period
-    // Superadmin dikecualikan dari period lock.
-    const { data: biz } = await supabase
-      .from('businesses')
-      .select('closed_until_date')
-      .eq('id', existing.business_id)
-      .single();
-
-    if (biz?.closed_until_date && existing.date <= biz.closed_until_date && !isSuperadmin) {
-      return NextResponse.json(
-        { error: `Periode hingga ${biz.closed_until_date} sudah dikunci. Transaksi tidak dapat diedit.` },
-        { status: 423 }
+    // Period lock (superadmin dikecualikan). Tanggal lama DAN baru dicek, supaya
+    // transaksi tidak bisa dipindah ke periode yang sudah tutup buku. Aturannya
+    // sama dengan RPC multi-line & jalur sync.
+    if (!isSuperadmin) {
+      const locked = await assertPeriodOpen(
+        supabase,
+        existing.business_id,
+        [existing.date, parsed.data.date ?? existing.date],
+        'Transaksi tidak dapat diedit.'
       );
+      if (locked) return locked;
     }
 
     // Verify user has write access to this business
@@ -232,19 +231,13 @@ export async function DELETE(_request: NextRequest, { params }: RouteParams) {
       );
     }
 
-    // Period lock check: reject if transaction date is within locked period
-    const { data: biz } = await supabase
-      .from('businesses')
-      .select('closed_until_date')
-      .eq('id', existing.business_id)
-      .single();
-
-    if (biz?.closed_until_date && existing.date <= biz.closed_until_date) {
-      return NextResponse.json(
-        { error: `Periode hingga ${biz.closed_until_date} sudah dikunci. Transaksi tidak dapat dihapus.` },
-        { status: 423 }
-      );
-    }
+    const locked = await assertPeriodOpen(
+      supabase,
+      existing.business_id,
+      [existing.date],
+      'Transaksi tidak dapat dihapus.'
+    );
+    if (locked) return locked;
 
     // Soft delete via stored procedure
     const { error: deleteError } = await supabase.rpc('soft_delete_transaction', {

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { canManageBusiness, createServerClient, getAuthenticatedUser } from '@/lib/supabase-server';
 import { bulkDeleteTransactionsSchema } from '@/lib/validations';
 import { badRequest, forbidden, serverError, unauthorized, validationError } from '@/lib/api/server/responses';
+import { assertPeriodOpen } from '@/lib/api/server/periodLock';
 
 interface BulkDeleteSSEEvent {
   type: 'progress' | 'result' | 'error' | 'done';
@@ -55,22 +56,13 @@ export async function POST(request: NextRequest) {
       return forbidden('Hanya manager bisnis yang dapat menghapus transaksi');
     }
 
-    const { data: business, error: businessError } = await supabase
-      .from('businesses')
-      .select('closed_until_date')
-      .eq('id', businessId)
-      .single();
-
-    if (businessError) return serverError(businessError);
-    if (
-      business?.closed_until_date
-      && transactions.some((transaction) => transaction.date <= business.closed_until_date)
-    ) {
-      return NextResponse.json(
-        { error: `Periode hingga ${business.closed_until_date} sudah dikunci. Beberapa transaksi tidak dapat dihapus.` },
-        { status: 423 }
-      );
-    }
+    const locked = await assertPeriodOpen(
+      supabase,
+      businessId,
+      transactions.map((t) => t.date),
+      'Beberapa transaksi tidak dapat dihapus.'
+    );
+    if (locked) return locked;
 
     const encoder = new TextEncoder();
     const stream = new ReadableStream({

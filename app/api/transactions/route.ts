@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { canManageBusiness, getAuthenticatedUser, createServerClient } from '@/lib/supabase-server';
+import { assertPeriodOpen } from '@/lib/api/server/periodLock';
 import { createTransactionSchema, createMultiLineTransactionSchema, businessIdSchema } from '@/lib/validations';
 import { normalizeCurrencyFields } from '@/lib/currency';
 
@@ -87,19 +88,8 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({ error: 'Only business managers can create transactions' }, { status: 403 });
       }
 
-      // Period lock check
-      const { data: biz } = await supabase
-        .from('businesses')
-        .select('closed_until_date')
-        .eq('id', parsed.data.business_id)
-        .single();
-
-      if (biz?.closed_until_date && parsed.data.date <= biz.closed_until_date) {
-        return NextResponse.json(
-          { error: `Periode hingga ${biz.closed_until_date} sudah dikunci.` },
-          { status: 423 }
-        );
-      }
+      const locked = await assertPeriodOpen(supabase, parsed.data.business_id, [parsed.data.date]);
+      if (locked) return locked;
 
       // Verify all accounts belong to this business
       const accountIds = [...new Set(parsed.data.journal_lines.map((l) => l.account_id))];
@@ -190,19 +180,13 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Period lock check: reject if transaction date is within locked period
-    const { data: biz } = await supabase
-      .from('businesses')
-      .select('closed_until_date')
-      .eq('id', parsed.data.business_id)
-      .single();
-
-    if (biz?.closed_until_date && parsed.data.date <= biz.closed_until_date) {
-      return NextResponse.json(
-        { error: `Periode hingga ${biz.closed_until_date} sudah dikunci. Tidak dapat membuat transaksi di periode ini.` },
-        { status: 423 }
-      );
-    }
+    const locked = await assertPeriodOpen(
+      supabase,
+      parsed.data.business_id,
+      [parsed.data.date],
+      'Tidak dapat membuat transaksi di periode ini.'
+    );
+    if (locked) return locked;
 
     // If double-entry, verify both accounts belong to this business
     if (parsed.data.is_double_entry && parsed.data.debit_account_id && parsed.data.credit_account_id) {

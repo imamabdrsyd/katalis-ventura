@@ -7,6 +7,7 @@ import {
 } from '@/lib/supabase-server';
 import { transactionIdSchema, updateMultiLineTransactionSchema } from '@/lib/validations';
 import { badRequest, forbidden, notFound, serverError, unauthorized, validationError } from '@/lib/api/server/responses';
+import { assertPeriodOpen } from '@/lib/api/server/periodLock';
 import { normalizeCurrencyFields } from '@/lib/currency';
 
 interface RouteParams {
@@ -67,23 +68,15 @@ export async function PATCH(request: NextRequest, { params }: RouteParams) {
       return badRequest('Transaksi yang sudah di-posting tidak dapat diedit');
     }
 
-    // Period lock (superadmin dikecualikan)
-    const { data: biz } = await supabase
-      .from('businesses')
-      .select('closed_until_date')
-      .eq('id', existing.business_id)
-      .single();
-
-    const effectiveDate = parsed.data.date ?? existing.date;
-    if (
-      biz?.closed_until_date &&
-      (existing.date <= biz.closed_until_date || effectiveDate <= biz.closed_until_date) &&
-      !isSuperadmin
-    ) {
-      return NextResponse.json(
-        { error: `Periode hingga ${biz.closed_until_date} sudah dikunci. Transaksi tidak dapat diedit.` },
-        { status: 423 }
+    // Period lock atas tanggal lama & baru (superadmin dikecualikan)
+    if (!isSuperadmin) {
+      const locked = await assertPeriodOpen(
+        supabase,
+        existing.business_id,
+        [existing.date, parsed.data.date ?? existing.date],
+        'Transaksi tidak dapat diedit.'
       );
+      if (locked) return locked;
     }
 
     // Build header update payload

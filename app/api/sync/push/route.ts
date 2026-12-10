@@ -6,6 +6,7 @@ import {
   updateTransactionSchema,
   transactionIdSchema,
 } from '@/lib/validations';
+import { getClosedUntilDate, isDateLocked } from '@/lib/api/server/periodLock';
 
 interface PushPayload {
   businessId: string;
@@ -60,12 +61,7 @@ export async function POST(request: NextRequest) {
 
     // Period-lock: jalur sync harus menghormati tutup buku seperti jalur web
     // (audit 2026-06-11, SEC-M1)
-    const { data: biz } = await supabase
-      .from('businesses')
-      .select('closed_until_date')
-      .eq('id', parsed.data)
-      .single();
-    const closedUntil: string | null = biz?.closed_until_date ?? null;
+    const closedUntil = await getClosedUntilDate(supabase, parsed.data);
 
     // Handle created transactions
     if (changes.transactions.created && changes.transactions.created.length > 0) {
@@ -84,7 +80,7 @@ export async function POST(request: NextRequest) {
           continue;
         }
 
-        if (closedUntil && validation.data.date <= closedUntil) {
+        if (isDateLocked(validation.data.date, closedUntil)) {
           conflicts.push({
             id: tx.id,
             error: `Periode hingga ${closedUntil} sudah dikunci. Tidak dapat membuat transaksi di periode ini.`,
@@ -150,9 +146,8 @@ export async function POST(request: NextRequest) {
         // Period-lock: tolak edit transaksi di periode terkunci, maupun
         // memindahkan transaksi ke periode terkunci
         if (
-          closedUntil &&
-          (existing.date <= closedUntil ||
-            (validation.data.date && validation.data.date <= closedUntil))
+          isDateLocked(existing.date, closedUntil) ||
+          isDateLocked(validation.data.date ?? existing.date, closedUntil)
         ) {
           conflicts.push({
             id,
@@ -197,7 +192,7 @@ export async function POST(request: NextRequest) {
         }
 
         // Period-lock: transaksi di periode terkunci tidak boleh dihapus
-        if (closedUntil && owned.date <= closedUntil) {
+        if (isDateLocked(owned.date, closedUntil)) {
           conflicts.push({
             id: txId,
             error: `Periode hingga ${closedUntil} sudah dikunci. Transaksi tidak dapat dihapus.`,
