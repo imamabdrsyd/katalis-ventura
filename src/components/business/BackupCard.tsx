@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { DatabaseBackup, Download, FileJson, Info, Loader2, Sheet } from 'lucide-react';
+import { DatabaseBackup, FileJson, Info, Loader2, Sheet } from 'lucide-react';
 import { useLanguage } from '@/context/LanguageContext';
 import { runExportToast } from '@/lib/exportToast';
 import {

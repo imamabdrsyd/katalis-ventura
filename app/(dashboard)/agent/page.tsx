@@ -18,7 +18,6 @@ import {
 } from '@/lib/agent/importSession';
 import type { AgentStep } from '@/components/agent/AgentProgressToast';
 import type { BusinessTypeKey } from '@/lib/salesChannels';
-import type { SalesChannel } from '@/types';
 import { isManagerRole } from '@/lib/roles';
 import {
   Bot, AlertCircle, Send, ArrowUp, Sparkles, CheckCircle, XCircle, Loader2, Paperclip, Brain, ChevronRight, Globe,
@@ -245,7 +244,7 @@ export default function AgentPage() {
         const data = await res.json();
         if (data.messages && data.messages.length > 0) {
           // Hanya load pesan text dari user dan answer dari assistant (buang intro lama, ganti dengan riwayat)
-          const loadedMessages: ChatMessage[] = data.messages.map((m: any, i: number) => {
+          const loadedMessages: ChatMessage[] = data.messages.map((m: any) => {
             if (m.role === 'user') {
               return { id: nextId(), role: 'user', kind: 'text', text: m.content };
             } else {

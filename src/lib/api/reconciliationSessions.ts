@@ -25,14 +25,6 @@ export interface ReconciliationSession {
   completed_by: string | null;
 }
 
-export interface ReconciliationSessionMatch {
-  id: string;
-  session_id: string;
-  transaction_id: string;
-  matched_at: string;
-  matched_by: string;
-}
-
 export interface UpsertReconciliationSessionInput {
   business_id: string;
   created_by: string;
@@ -74,28 +66,6 @@ export async function getActiveReconciliationSession(
 
   if (error) throw new Error(error.message);
   return (data as ReconciliationSession | null) ?? null;
-}
-
-/**
- * Ambil semua sesi rekonsiliasi bisnis, urut terbaru di atas.
- */
-export async function getReconciliationSessions(
-  businessId: string,
-  options?: { limit?: number; status?: ReconciliationSessionStatus }
-): Promise<ReconciliationSession[]> {
-  const supabase = createClient();
-  let query = supabase
-    .from('reconciliation_sessions')
-    .select('*')
-    .eq('business_id', businessId)
-    .order('period_end', { ascending: false });
-
-  if (options?.status) query = query.eq('status', options.status);
-  if (options?.limit) query = query.limit(options.limit);
-
-  const { data, error } = await query;
-  if (error) throw new Error(error.message);
-  return (data ?? []) as ReconciliationSession[];
 }
 
 /**
@@ -199,21 +169,6 @@ export async function completeReconciliationSession(
 
   if (error) throw new Error(error.message);
   return data as ReconciliationSession;
-}
-
-/**
- * Buang sesi 'in_progress' (user batal reconcile).
- */
-export async function discardReconciliationSession(
-  sessionId: string
-): Promise<void> {
-  const supabase = createClient();
-  const { error } = await supabase
-    .from('reconciliation_sessions')
-    .update({ status: 'discarded' })
-    .eq('id', sessionId);
-
-  if (error) throw new Error(error.message);
 }
 
 // ============================================

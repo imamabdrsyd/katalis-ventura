@@ -256,8 +256,7 @@ export interface PartialSettlementPrefill extends SettlementPrefill {
 export function buildPartialSettlementPrefill(
   original: Transaction,
   partialAmount: number,
-  accounts: Account[],
-  paymentTxns?: Transaction[]
+  accounts: Account[]
 ): PartialSettlementPrefill {
   const cashAccount = findDefaultCashAccount(accounts);
   const receivableAccountId = getReceivableAccountId(original);

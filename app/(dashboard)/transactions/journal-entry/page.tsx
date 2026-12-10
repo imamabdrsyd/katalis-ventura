@@ -56,7 +56,6 @@ import {
   Landmark,
   CreditCard,
   Wallet,
-  ArrowRightLeft,
   PiggyBank,
   Clock,
   AlertTriangle,

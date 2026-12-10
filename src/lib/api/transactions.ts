@@ -493,32 +493,6 @@ export async function getTransactionsPaginated(
   };
 }
 
-// Get transactions by date range
-export async function getTransactionsByDateRange(
-  businessId: string,
-  startDate: string,
-  endDate: string
-): Promise<Transaction[]> {
-  const supabase = createClient();
-  const { data, error } = await supabase
-    .from('transactions')
-    .select(`
-      *,
-      contact:business_contacts!transactions_contact_id_fkey(*),
-      debit_account:accounts!transactions_debit_account_id_fkey(*),
-      credit_account:accounts!transactions_credit_account_id_fkey(*),
-      journal_lines(*, account:accounts(*))
-    `)
-    .eq('business_id', businessId)
-    .is('deleted_at', null)
-    .gte('date', startDate)
-    .lte('date', endDate)
-    .order('date', { ascending: false });
-
-  if (error) throw new Error(error.message);
-  return resolveCatalogNames(data as Transaction[]);
-}
-
 // Validate double-entry transaction rules
 function validateDoubleEntryTransaction(transaction: TransactionInsert | TransactionUpdate): void {
   // Skip validation for legacy transactions

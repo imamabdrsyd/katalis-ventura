@@ -227,29 +227,6 @@ export interface AiKnowledgeFields {
   images?: AiKnowledgeImage[]; // daftar gambar pendukung (maks 3)
 }
 
-/**
- * Pengetahuan bisnis level-bisnis yang dibaca AI saat membalas lead di semua
- * channel. Berisi FAKTA bisnis (jam buka, lokasi, kebijakan, FAQ) — melengkapi
- * channel_integrations.ai_persona yang per-channel & soal nada bicara. 1:1 dengan businesses.
- */
-export interface BusinessAiKnowledge {
-  id: string;
-  business_id: string;
-  content: string;
-  fields: AiKnowledgeFields;
-  created_by?: string | null;
-  updated_by?: string | null;
-  created_at: string;
-  updated_at: string;
-}
-
-export interface CategoryAccountSuggestion {
-  category: TransactionCategory;
-  defaultDebitCode: string;
-  defaultCreditCode: string;
-  description: string;
-}
-
 export interface Database {
   public: {
     Tables: {
@@ -1268,8 +1245,6 @@ export interface LeadMessage {
 }
 
 // ==================== AR/AP AGING ====================
-
-export type AgingBucket = 'current' | '31-60' | '61-90' | '91-120' | '120+';
 
 export interface AgingRow {
   contactId: string | null;

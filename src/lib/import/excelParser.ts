@@ -288,13 +288,6 @@ export function parseDate(value: any): Date | null {
 }
 
 /**
- * Normalize column headers (case-insensitive, trim whitespace)
- */
-export function normalizeHeaders(headers: string[]): string[] {
-  return headers.map((header) => header.toLowerCase().trim());
-}
-
-/**
  * Validate file before parsing
  */
 export function validateFile(file: File): { valid: boolean; error?: string } {

@@ -96,17 +96,7 @@ function isInterestKeyword(name: string, description: string): boolean {
   return classifyLegacyFin(name, description) === 'interest';
 }
 
-// Constants
-export const CAPITAL = 350_000_000; // Default capital investment (fallback only)
-
-export const CATEGORY_COLORS: Record<TransactionCategory, string> = {
-  EARN: '#059669', // emerald
-  OPEX: '#dc2626', // red
-  VAR: '#db2777', // pink
-  CAPEX: '#2563eb', // blue
-  TAX: '#ca8a04', // yellow
-  FIN: '#4f46e5', // indigo
-};
+ // Default capital investment (fallback only)
 
 /**
  * Resolve apakah sebuah expense account harus diklasifikasikan sebagai
@@ -2034,24 +2024,6 @@ export function calculateROI(netProfit: number, capital: number): number {
   return (netProfit / capital) * 100;
 }
 
-// Average monthly ROI = total ROI divided by number of months elapsed.
-// Note: this is a simple average, NOT a compound annualized rate.
-// For compound annualized ROI use: (1 + roi/100)^(12/months) - 1
-export function calculateAverageMonthlyROI(
-  netProfit: number,
-  capital: number,
-  months: number = 1
-): number {
-  const roi = calculateROI(netProfit, capital);
-  return months > 0 ? roi / months : 0;
-}
-
-// Calculate profit margin
-export function calculateProfitMargin(netProfit: number, revenue: number): number {
-  if (revenue === 0) return 0;
-  return (netProfit / revenue) * 100;
-}
-
 // Filter transactions by date range
 export function filterTransactionsByDateRange(
   transactions: Transaction[],
@@ -2079,30 +2051,6 @@ export function filterTransactionsUpToDate(
     const date = new Date(t.date);
     return date <= end;
   });
-}
-
-// Filter transactions by category
-export function filterTransactionsByCategory(
-  transactions: Transaction[],
-  category: TransactionCategory
-): Transaction[] {
-  return transactions.filter((t) => t.category === category);
-}
-
-// Get unique months from transactions
-export function getUniqueMonths(transactions: Transaction[]): string[] {
-  const months = new Set<string>();
-
-  transactions.forEach((t) => {
-    const date = new Date(t.date);
-    const monthKey = new Intl.DateTimeFormat('id-ID', {
-      year: 'numeric',
-      month: 'long',
-    }).format(date);
-    months.add(monthKey);
-  });
-
-  return Array.from(months).sort();
 }
 
 // ==================== BUDGET & FORECAST CALCULATIONS ====================

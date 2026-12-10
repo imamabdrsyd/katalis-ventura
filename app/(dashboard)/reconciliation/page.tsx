@@ -25,8 +25,6 @@ import { BankStatementImportModal } from '@/components/reconciliation/BankStatem
 import { SideBySideMatcher } from '@/components/reconciliation/SideBySideMatcher';
 import { Tabs } from '@/components/ui/Tabs';
 
-const CATEGORY_COLORS = CATEGORY_BADGE_CLASSES;
-
 function getCashDirection(t: Transaction): 'in' | 'out' {
   if (t.is_double_entry) {
     const dc = t.debit_account?.account_code;
@@ -400,7 +398,7 @@ function ReconciliationRow({
 
   const isSettlement = !!transaction.meta?.settlement_of_transaction_id;
   const categoryLabel = isSettlement ? 'SETTLE' : transaction.category;
-  const categoryColor = isSettlement ? CATEGORY_COLORS['SETTLE'] : (CATEGORY_COLORS[transaction.category] || 'text-gray-500 dark:text-gray-400');
+  const categoryColor = isSettlement ? CATEGORY_BADGE_CLASSES['SETTLE'] : (CATEGORY_BADGE_CLASSES[transaction.category] || 'text-gray-500 dark:text-gray-400');
 
   const dateStr = new Date(transaction.date).toLocaleDateString(
     locale === 'id' ? 'id-ID' : 'en-US',

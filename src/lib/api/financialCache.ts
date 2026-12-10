@@ -32,9 +32,6 @@ export interface FinancialCacheRow<TPayload = unknown> {
   is_stale: boolean;
 }
 
-// Payload shapes (satu per cache_type)
-export type SummaryPayload = FinancialSummary;
-
 export interface IncomeStatementPayload {
   summary: FinancialSummary;
   metrics: IncomeStatementMetrics;
@@ -208,15 +205,3 @@ export async function upsertFinancialCache<T = unknown>(
   return data as FinancialCacheRow<T>;
 }
 
-/**
- * Paksa hapus semua cache bisnis — dipakai misalnya saat user klik "refresh data"
- * di UI, atau setelah rollback import batch.
- */
-export async function invalidateAllFinancialCache(businessId: string): Promise<void> {
-  const supabase = createClient();
-  const { error } = await supabase
-    .from('financial_summary_cache')
-    .delete()
-    .eq('business_id', businessId);
-  if (error) throw new Error(error.message);
-}

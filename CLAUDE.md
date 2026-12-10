@@ -416,6 +416,6 @@ Halaman `/scenario-modeling`, hook `useScenarioModeling`:
 - Trigger `log_audit_trail()` pada `transactions`, `businesses`, `accounts`, `investor_metrics`
 - Menyimpan `old_values` + `new_values` sebagai JSONB
 - View `audit_trail_with_users` untuk tampilan dengan nama user
-- API: `getRecordAuditHistory()`, `getBusinessAuditLogs()`, `getDeletedTransactions()`, `getFieldChanges()`
+- API: `getRecordAuditHistory()`, `getFieldChanges()` (di `src/lib/api/audit.ts`)
 - Soft-delete bisa di-restore via `deleted_transactions` view
 - Audit logs immutable (RLS mencegah manipulasi langsung)

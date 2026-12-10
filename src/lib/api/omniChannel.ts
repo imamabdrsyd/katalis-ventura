@@ -227,21 +227,6 @@ export async function createPricingRule(
   return json.data;
 }
 
-export async function updatePricingRule(
-  businessId: string,
-  ruleId: string,
-  payload: Partial<UpsertPricingRuleData>
-): Promise<PricingRule> {
-  const res = await fetch(`/api/omni-channel/${businessId}/pricing-rules/${ruleId}`, {
-    method: 'PATCH',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(payload),
-  });
-  const json = await res.json();
-  if (!res.ok) throw new Error(json.error || 'Gagal mengupdate aturan harga');
-  return json.data;
-}
-
 export async function deletePricingRule(
   businessId: string,
   ruleId: string

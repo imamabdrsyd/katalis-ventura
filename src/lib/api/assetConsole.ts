@@ -7,7 +7,7 @@
  */
 
 import { createClient } from '@/lib/supabase';
-import type { AssetClass, CatalogItem, Transaction } from '@/types';
+import type { CatalogItem, Transaction } from '@/types';
 import { buildAssetHoldings, summarizeHoldings, type AssetConsoleSummary, type AssetHolding } from '@/lib/assetConsole';
 import { getVentureSnapshots } from '@/lib/api/venture';
 
@@ -108,23 +108,3 @@ export async function updateAssetLastPrice(itemId: string, price: number): Promi
   return data as CatalogItem;
 }
 
-/** Tandai / lepas item katalog sebagai instrumen investasi. */
-export async function setAssetClass(
-  itemId: string,
-  assetClass: AssetClass | null,
-  lotSize: number
-): Promise<CatalogItem> {
-  const supabase = createClient();
-  const { data, error } = await supabase
-    .from('catalog_items')
-    .update({
-      asset_class: assetClass,
-      asset_lot_size: assetClass ? Math.max(lotSize, 0.00000001) : 1,
-    })
-    .eq('id', itemId)
-    .select('*')
-    .single();
-
-  if (error) throw new Error(error.message);
-  return data as CatalogItem;
-}

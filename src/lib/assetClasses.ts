@@ -63,10 +63,6 @@ export function assetClassLabelKey(cls: AssetClass): AssetClassLabelKey {
   return `class${cls.charAt(0).toUpperCase()}${cls.slice(1)}` as AssetClassLabelKey;
 }
 
-export function isAssetClass(value: unknown): value is AssetClass {
-  return typeof value === 'string' && value in ASSET_CLASS_META;
-}
-
 /** Badge netral untuk chip kelas aset (DESIGN_SYSTEM §3.4, varian ghost). */
 export const ASSET_CLASS_BADGE_CLASS =
   'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium ' +

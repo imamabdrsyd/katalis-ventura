@@ -58,7 +58,7 @@ import { findDefaultCashAccount } from '@/lib/utils/quickTransactionHelper';
 import { CurrencyInputWithCalculator } from '@/components/ui/CurrencyInputWithCalculator';
 import { SegmentedToggle } from '@/components/ui/SegmentedToggle';
 import { useLanguage } from '@/context/LanguageContext';
-import { Search, PenLine, ChevronRight } from 'lucide-react';
+import { Search, PenLine } from 'lucide-react';
 
 /**
  * Sisi yang dilunasi. `dividend` = dividen yang sudah di-declare tapi belum
@@ -228,7 +228,7 @@ export function OutstandingSettlementPicker({
         ? isDividend
           ? buildDividendPartialSettlementPrefill(original, partialAmount, accounts)
           : isReceivable
-            ? buildPartialSettlementPrefill(original, partialAmount, accounts, payments)
+            ? buildPartialSettlementPrefill(original, partialAmount, accounts)
             : buildPayablePartialSettlementPrefill(original, partialAmount, accounts, payments)
         : isDividend
           ? buildDividendSettlementPrefill(original, accounts, payments)

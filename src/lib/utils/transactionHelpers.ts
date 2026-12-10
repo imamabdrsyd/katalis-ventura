@@ -166,20 +166,3 @@ export function filterAccountsByMode(
  */
 export type ExpenseFilter = 'ALL';
 
-export function filterExpensesByCategory(
-  accounts: Account[],
-  _category: ExpenseFilter
-): Account[] {
-  return accounts;
-}
-
-/**
- * Account code range constants for reference
- */
-export const ACCOUNT_RANGES = {
-  ASSET: { min: '1000', max: '1999' },
-  LIABILITY: { min: '2000', max: '2999' },
-  EQUITY: { min: '3000', max: '3999' },
-  REVENUE: { min: '4000', max: '4999' },
-  EXPENSE: { min: '5000', max: '5999' },
-} as const;

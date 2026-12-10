@@ -16,7 +16,7 @@ import { BACKUP_SCHEMA_VERSION, type BackupEnvelope } from '@/lib/backup/types';
  * dan chunking bisa diuji tanpa database.
  */
 export async function GET(
-  request: NextRequest,
+  _request: NextRequest,
   { params }: { params: Promise<{ businessId: string }> }
 ) {
   try {

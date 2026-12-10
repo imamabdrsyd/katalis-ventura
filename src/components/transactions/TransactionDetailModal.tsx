@@ -79,8 +79,6 @@ interface TransactionDetailModalProps {
   hasNext?: boolean;
 }
 
-const CATEGORY_COLORS = CATEGORY_BADGE_CLASSES;
-
 /**
  * Tooltip nilai mentah di riwayat perubahan — nilai yang tampil sudah dipendekkan
  * (UUID dipotong, objek diringkas), jadi aslinya disimpan di `title`. Objek wajib
@@ -729,7 +727,7 @@ export function TransactionDetailModal({
               ) : (
                 <div className="relative group inline-flex items-center gap-1.5">
                   <span
-                    className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold ${transaction.meta?.settlement_of_transaction_id ? CATEGORY_COLORS['SETTLE'] : CATEGORY_COLORS[transaction.category]}`}
+                    className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold ${transaction.meta?.settlement_of_transaction_id ? CATEGORY_BADGE_CLASSES['SETTLE'] : CATEGORY_BADGE_CLASSES[transaction.category]}`}
                   >
                     {transaction.meta?.settlement_of_transaction_id ? t.arAp.settlementBadge : t.categories[transaction.category]}
                   </span>

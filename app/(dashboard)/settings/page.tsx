@@ -27,7 +27,7 @@ import { toast } from 'sonner';
 import { useConfirm } from '@/context/ConfirmContext';
 
 export default function SettingsPage() {
-  const { user, userRole, displayRole, isSuperadmin, switchRole, refetch, activeBusinessId } = useBusinessContext();
+  const { user, userRole, displayRole, isSuperadmin, switchRole, refetch } = useBusinessContext();
   const { locale, setLocale, t } = useLanguage();
   const confirm = useConfirm();
   const { showAIFab, setShowAIFab } = useUIPreferences();

@@ -390,8 +390,6 @@ export const createInviteCodeSchema = z.object({
   max_uses: z.number().int().positive().optional().nullable(),
 });
 
-export const inviteCodeIdSchema = z.string().regex(UUID_REGEX, 'Invalid invite code ID format');
-
 // ============================================
 // Leads Hub Schemas
 // ============================================
@@ -475,8 +473,6 @@ export const inboundWebhookSchema = z.object({
   }).optional().nullable(),
 });
 
-export const leadIdSchema = z.string().regex(UUID_REGEX, 'Invalid lead ID format');
-
 // Balasan manual WhatsApp dari inbox — POST /api/leads/reply
 export const sendLeadReplySchema = z.object({
   lead_id: z.string().regex(UUID_REGEX, 'Invalid lead ID format'),
@@ -508,19 +504,4 @@ export const googleSheetsExportSchema = z.object({
 // Type exports
 // ============================================
 
-export type CreateTransactionInput = z.infer<typeof createTransactionSchema>;
-export type UpdateTransactionInput = z.infer<typeof updateTransactionSchema>;
 export type JournalLineInput = z.infer<typeof journalLineSchema>;
-export type CreateMultiLineTransactionInput = z.infer<typeof createMultiLineTransactionSchema>;
-export type CreateAccountInput = z.infer<typeof createAccountSchema>;
-export type UpdateAccountInput = z.infer<typeof updateAccountSchema>;
-export type CreateBusinessInput = z.infer<typeof createBusinessSchema>;
-export type UpdateBusinessInput = z.infer<typeof updateBusinessSchema>;
-export type CreateInviteCodeInput = z.infer<typeof createInviteCodeSchema>;
-export type CreateChannelIntegrationInput = z.infer<typeof createChannelIntegrationSchema>;
-export type UpdateChannelIntegrationInput = z.infer<typeof updateChannelIntegrationSchema>;
-export type CreateLeadInput = z.infer<typeof createLeadSchema>;
-export type UpdateLeadInput = z.infer<typeof updateLeadSchema>;
-export type CreateLeadMessageInput = z.infer<typeof createLeadMessageSchema>;
-export type InboundWebhookInput = z.infer<typeof inboundWebhookSchema>;
-export type GoogleSheetsExportInput = z.infer<typeof googleSheetsExportSchema>;

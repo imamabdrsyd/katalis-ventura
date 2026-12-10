@@ -47,14 +47,6 @@ function channelLabel(ch: BookingChannel, c: Translations['calendar']): string {
   return m[ch];
 }
 
-/** Prefill saat membuat booking baru (dari klik sel tanggal atau konversi lead). */
-export interface BookingPrefill {
-  check_in: string;
-  check_out: string;
-  guest_name?: string;
-  channel?: BookingChannel;
-}
-
 interface BookingModalProps {
   isOpen: boolean;
   onClose: () => void;

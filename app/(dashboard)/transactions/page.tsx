@@ -94,7 +94,6 @@ function TransactionsPageInner() {
     followUpPrefill,
     setFollowUpPrefill,
     handleCreateFollowUp,
-    handleConvertStockToCOGS,
     // Kebab menu & select mode
     selectMode,
     selectedIds,

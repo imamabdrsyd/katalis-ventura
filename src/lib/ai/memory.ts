@@ -1,24 +1,5 @@
 import { createServerClient } from '@/lib/supabase-server';
 
-export interface AgentMemory {
-  id?: string;
-  user_id: string;
-  business_id: string;
-  session_id: string;
-  role: 'user' | 'assistant' | 'system';
-  content: string;
-  metadata?: any;
-  created_at?: string;
-}
-
-export interface SessionMeta {
-  session_id: string;
-  title: string;
-  created_at: string;
-  updated_at: string;
-  message_count: number;
-}
-
 /**
  * Menyimpan pesan-pesan (chat history) ke dalam tabel agent_memories di Supabase.
  */

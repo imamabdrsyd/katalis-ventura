@@ -144,17 +144,6 @@ export async function upsertBudgetLines(
   return data as BudgetLine[];
 }
 
-// Delete budget lines by IDs
-export async function deleteBudgetLines(lineIds: string[]): Promise<void> {
-  const supabase = createClient();
-  const { error } = await supabase
-    .from('budget_lines')
-    .delete()
-    .in('id', lineIds);
-
-  if (error) throw new Error(error.message);
-}
-
 // Copy lines from one budget to a new one
 export async function copyBudgetLines(
   sourceBudgetId: string,

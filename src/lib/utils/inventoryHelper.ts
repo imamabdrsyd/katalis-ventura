@@ -35,13 +35,6 @@ export function getStockTransactions(transactions: Transaction[]): Transaction[]
 }
 
 /**
- * Find inventory accounts in the business's chart of accounts.
- */
-export function getInventoryAccounts(accounts: Account[]): Account[] {
-  return accounts.filter((acc) => acc.is_active && isInventoryAccount(acc));
-}
-
-/**
  * Find the best COGS/expense account for converting stock to COGS.
  * Prefers accounts with HPP/COGS keywords, falls back to first expense sub-account.
  */
@@ -90,18 +83,3 @@ export interface StockToCOGSUpdate {
   // Keep everything else the same - category stays VAR, credit stays Cash/Bank
 }
 
-/**
- * Build the update payload to convert a stock transaction to COGS.
- * Changes only the debit account from Inventory to COGS/Expense.
- * The badge will automatically change from "Inventory" to "VAR" because
- * isInventoryTransaction() checks if debit is an inventory account.
- */
-export function buildStockToCOGSUpdate(
-  stockTransaction: Transaction,
-  cogsAccount: Account
-): StockToCOGSUpdate {
-  return {
-    transactionId: stockTransaction.id,
-    newDebitAccountId: cogsAccount.id,
-  };
-}

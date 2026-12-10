@@ -1,7 +1,5 @@
 import type { UserRole } from '@/types';
 
-export type LegacyUserRole = UserRole | 'both';
-
 export function normalizeRole(role?: string | null): UserRole | null {
   if (role === 'business_manager' || role === 'investor' || role === 'superadmin') {
     return role;
@@ -15,11 +13,6 @@ export function normalizeRole(role?: string | null): UserRole | null {
 export function isManagerRole(role?: string | null): boolean {
   const normalized = normalizeRole(role);
   return normalized === 'business_manager' || normalized === 'superadmin';
-}
-
-export function isInvestorRole(role?: string | null): boolean {
-  const normalized = normalizeRole(role);
-  return normalized === 'investor' || normalized === 'superadmin';
 }
 
 export function isSuperadminRole(role?: string | null): boolean {

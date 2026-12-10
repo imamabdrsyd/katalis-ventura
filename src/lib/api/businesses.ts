@@ -57,22 +57,6 @@ export async function getUserBusinesses(
   return businesses;
 }
 
-export async function getBusinessById(businessId: string): Promise<Business | null> {
-  const supabase = createClient();
-  const { data, error } = await supabase
-    .from('businesses')
-    .select('*')
-    .eq('id', businessId)
-    .single();
-
-  if (error) {
-    if (error.code === 'PGRST116') return null;
-    throw error;
-  }
-
-  return data;
-}
-
 /**
  * Create a new business (routes through POST /api/businesses).
  * Server provisions default accounts and initial capital transaction.
@@ -164,15 +148,3 @@ export async function leaveBusiness(
   await apiFetch(`/api/businesses/${businessId}/membership`, { method: 'DELETE' });
 }
 
-export async function checkUserHasBusiness(userId: string): Promise<boolean> {
-  const supabase = createClient();
-  const { data, error } = await supabase
-    .from('user_business_roles')
-    .select('id')
-    .eq('user_id', userId)
-    .limit(1);
-
-  if (error) throw error;
-
-  return (data?.length || 0) > 0;
-}

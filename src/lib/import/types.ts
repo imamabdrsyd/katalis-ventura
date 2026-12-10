@@ -67,7 +67,3 @@ export interface ImportProgress {
   message: string;
 }
 
-export interface FileValidationResult {
-  valid: boolean;
-  error?: string;
-}

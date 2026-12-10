@@ -1,9 +1,4 @@
-import { type ClassValue, clsx } from 'clsx';
 import { formatMoney } from './currency';
-
-export function cn(...inputs: ClassValue[]) {
-  return clsx(inputs);
-}
 
 // Format currency. IDR remains the default reporting currency.
 export function formatCurrency(amount: number, currencyCode: string = 'IDR'): string {
@@ -56,39 +51,6 @@ export function formatDateTime(date: string | Date): string {
 // Format percentage
 export function formatPercentage(value: number, decimals: number = 2): string {
   return `${value.toFixed(decimals)}%`;
-}
-
-// Calculate percentage
-export function calculatePercentage(numerator: number, denominator: number): number {
-  if (denominator === 0) return 0;
-  return (numerator / denominator) * 100;
-}
-
-// Get month name from date
-export function getMonthName(date: string | Date): string {
-  return new Intl.DateTimeFormat('id-ID', { month: 'long' }).format(new Date(date));
-}
-
-// Get month and year
-export function getMonthYear(date: string | Date): string {
-  return new Intl.DateTimeFormat('id-ID', {
-    year: 'numeric',
-    month: 'long',
-  }).format(new Date(date));
-}
-
-// Generate random color for charts
-export function generateChartColor(index: number): string {
-  const colors = [
-    '#6366f1', // indigo
-    '#8b5cf6', // purple
-    '#ec4899', // pink
-    '#f59e0b', // amber
-    '#10b981', // emerald
-    '#3b82f6', // blue
-    '#ef4444', // red
-  ];
-  return colors[index % colors.length];
 }
 
 // Truncate text

@@ -6,9 +6,6 @@
  * (belum tersedia). Gunakan helper ini, jangan hardcode string di banyak tempat.
  */
 
-/** Sektor yang memakai model booking menginap per-malam. */
-export const ACCOMMODATION_SECTORS = ['accommodation', 'short_term_rental'] as const;
-
 export function isAccommodationSector(sector: string | null | undefined): boolean {
   return sector === 'accommodation' || sector === 'short_term_rental';
 }
@@ -46,8 +43,6 @@ export const BUSINESS_TYPE_PRESETS = [
   { value: 'produk', label: 'Produk' },
   { value: 'dagang', label: 'Dagang' },
 ] as const;
-
-export type BusinessTypePreset = (typeof BUSINESS_TYPE_PRESETS)[number]['value'];
 
 /** Sektor yang memakai Asset Console (portofolio investasi konsolidasi). */
 export const ASSET_CONSOLE_SECTORS = ['finance'] as const;

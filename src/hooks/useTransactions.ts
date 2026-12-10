@@ -723,7 +723,7 @@ export function useTransactions() {
     
     setSaving(true);
     try {
-      const prefill = buildPartialSettlementPrefill(original, partialAmount, accounts, paymentTxns);
+      const prefill = buildPartialSettlementPrefill(original, partialAmount, accounts);
       const { updated_meta } = await transactionsApi.settleTransaction({
         originalTransactionId: original.id,
         settlementData: prefill,
@@ -738,8 +738,6 @@ export function useTransactions() {
 
       invalidateTransactions();
       toast.success('Pelunasan sebagian piutang berhasil dicatat');
-    } catch (err: any) {
-      throw err;
     } finally {
       setSaving(false);
     }
@@ -802,8 +800,6 @@ export function useTransactions() {
 
       invalidateTransactions();
       toast.success('Pelunasan sebagian hutang berhasil dicatat');
-    } catch (err: any) {
-      throw err;
     } finally {
       setSaving(false);
     }
@@ -869,8 +865,6 @@ export function useTransactions() {
 
       invalidateTransactions();
       toast.success('Pelunasan sebagian dividen berhasil dicatat');
-    } catch (err: any) {
-      throw err;
     } finally {
       setSaving(false);
     }
@@ -943,7 +937,6 @@ export function useTransactions() {
     handlePartialSettlePayable,
     handleSettleDividend,
     handlePartialSettleDividend,
-    handleConvertStockToCOGS,
     // Kebab menu & select mode
     showKebabMenu,
     setShowKebabMenu,

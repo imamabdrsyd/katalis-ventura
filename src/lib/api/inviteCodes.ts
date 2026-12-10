@@ -1,4 +1,3 @@
-import { createClient } from '@/lib/supabase';
 import type { InviteCode } from '@/types';
 import { apiFetch } from './_fetchHelper';
 
@@ -36,41 +35,6 @@ export async function getBusinessInviteCodes(
   businessId: string
 ): Promise<InviteCode[]> {
   return apiFetch<InviteCode[]>(`/api/businesses/${businessId}/invite-codes`);
-}
-
-// Validate and get invite code
-export async function validateInviteCode(
-  code: string
-): Promise<{ valid: boolean; inviteCode?: InviteCode; message?: string }> {
-  const supabase = createClient();
-  const { data, error } = await supabase
-    .from('invite_codes')
-    .select('*')
-    .eq('code', code.toUpperCase())
-    .single();
-
-  if (error || !data) {
-    return { valid: false, message: 'Kode undangan tidak valid' };
-  }
-
-  const inviteCode = data as InviteCode;
-
-  // Check if code is active
-  if (!inviteCode.is_active) {
-    return { valid: false, message: 'Kode undangan sudah tidak aktif' };
-  }
-
-  // Check expiration
-  if (inviteCode.expires_at && new Date(inviteCode.expires_at) < new Date()) {
-    return { valid: false, message: 'Kode undangan sudah kadaluarsa' };
-  }
-
-  // Check max uses
-  if (inviteCode.current_uses >= inviteCode.max_uses) {
-    return { valid: false, message: 'Kode undangan sudah mencapai batas penggunaan' };
-  }
-
-  return { valid: true, inviteCode };
 }
 
 // Use invite code to join business (routes through POST /api/invite-codes/use).

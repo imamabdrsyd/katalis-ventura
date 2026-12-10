@@ -379,30 +379,6 @@ export function sanitizeText(value: string): string {
 }
 
 /**
- * Check if rows have required columns
- */
-export function validateColumns(rows: ParsedRow[]): { valid: boolean; missing: string[] } {
-  if (rows.length === 0) {
-    return { valid: false, missing: ['No data found'] };
-  }
-
-  const requiredColumns = ['date', 'category', 'name', 'description', 'amount', 'account'];
-  const firstRow = rows[0];
-  const missing: string[] = [];
-
-  requiredColumns.forEach((col) => {
-    if (!(col in firstRow)) {
-      missing.push(col);
-    }
-  });
-
-  return {
-    valid: missing.length === 0,
-    missing,
-  };
-}
-
-/**
  * Validate account code exists in chart of accounts
  */
 export function validateAccountCode(

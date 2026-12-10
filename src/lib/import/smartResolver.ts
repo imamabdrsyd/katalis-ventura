@@ -233,12 +233,3 @@ function resolveFromCategory(
   };
 }
 
-/**
- * Batch resolve multiple rows
- */
-export function smartResolveRows(
-  rows: Array<{ description: string }>,
-  accounts: Account[]
-): SmartResolveResult[] {
-  return rows.map((row) => smartResolveTransaction(row.description, accounts));
-}

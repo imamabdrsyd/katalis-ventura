@@ -1,7 +1,7 @@
 'use client';
 import { ListSkeleton } from '@/components/ui/PageSkeleton';
 
-import { useEffect, useRef, useState, useCallback, Suspense } from 'react';
+import { useEffect, useRef, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { toast } from 'sonner';
 import { useLeads } from '@/hooks/useLeads';

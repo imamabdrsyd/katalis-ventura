@@ -1,9 +1,9 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextResponse } from 'next/server';
 import { getAuthenticatedUser, createServerClient } from '@/lib/supabase-server';
 import { isSuperadminRole } from '@/lib/roles';
 import { initGcpSchema } from '@/lib/gcpSchema';
 
-export async function POST(req: NextRequest) {
+export async function POST() {
   const user = await getAuthenticatedUser();
   if (!user) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });

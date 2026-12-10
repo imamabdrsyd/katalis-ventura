@@ -32,7 +32,6 @@ import { formatEventSchedule } from '@/lib/events/schedule';
 import {
   DEFAULT_BRAND_COLOR,
   brandGradient,
-  readableTextColor,
   readableTextColorOnGradient,
   resolveTeamTextColor,
   tint,

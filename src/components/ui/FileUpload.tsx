@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useRef, useCallback, useEffect } from 'react';
-import { Paperclip, X, FileText, Upload, Loader2, Plus, ScanText } from 'lucide-react';
+import { X, FileText, Upload, Loader2, Plus, ScanText } from 'lucide-react';
 import type { TransactionAttachment } from '@/types';
 import {
   uploadAttachment,
@@ -276,65 +276,6 @@ function AttachmentRow({
           <X className="w-4 h-4" />
         </button>
       )}
-    </div>
-  );
-}
-
-/**
- * Compact version — toggle button + inline upload (untuk QuickTransactionForm)
- */
-interface FileUploadCompactProps {
-  businessId: string;
-  value: TransactionAttachment[];
-  onChange: (attachments: TransactionAttachment[]) => void;
-  disabled?: boolean;
-  deferUpload?: boolean;
-}
-
-export function FileUploadCompact({ businessId, value, onChange, disabled = false, deferUpload = false }: FileUploadCompactProps) {
-  const [expanded, setExpanded] = useState(value.length > 0);
-
-  if (!expanded && value.length === 0) {
-    return (
-      <button
-        type="button"
-        onClick={() => setExpanded(true)}
-        className="flex items-center gap-2 text-sm text-gray-500 dark:text-gray-400 hover:text-indigo-500 dark:hover:text-indigo-400 transition-colors"
-        disabled={disabled}
-      >
-        <Paperclip className="w-4 h-4" />
-        <span>+ Add attachment</span>
-      </button>
-    );
-  }
-
-  return (
-    <div className="space-y-2">
-      <div className="flex items-center justify-between">
-        <label className="label text-sm text-gray-500 dark:text-gray-400 flex items-center gap-1.5">
-          <Paperclip className="w-3.5 h-3.5" />
-          Attachments (optional)
-        </label>
-        {value.length === 0 && (
-          <button
-            type="button"
-            onClick={() => setExpanded(false)}
-            className="text-xs text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 transition-colors"
-          >
-            Tutup
-          </button>
-        )}
-      </div>
-      <FileUpload
-        businessId={businessId}
-        value={value}
-        onChange={(atts) => {
-          onChange(atts);
-          if (atts.length === 0) setExpanded(false);
-        }}
-        disabled={disabled}
-        deferUpload={deferUpload}
-      />
     </div>
   );
 }

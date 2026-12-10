@@ -31,14 +31,6 @@ export async function getAccounts(businessId: string, includeInactive: boolean =
 }
 
 /**
- * Get accounts organized as a tree structure (parent → children)
- */
-export async function getAccountTree(businessId: string, includeInactive: boolean = false): Promise<AccountTreeNode[]> {
-  const accounts = await getAccounts(businessId, includeInactive);
-  return buildAccountTree(accounts);
-}
-
-/**
  * Build account tree from flat list
  */
 export function buildAccountTree(accounts: Account[]): AccountTreeNode[] {
@@ -74,40 +66,6 @@ export function buildAccountTree(accounts: Account[]): AccountTreeNode[] {
   sortChildren(roots);
 
   return roots;
-}
-
-/**
- * Get only main/parent accounts (parent_account_id IS NULL)
- */
-export async function getMainAccounts(businessId: string): Promise<Account[]> {
-  const supabase = createClient();
-  const { data, error } = await supabase
-    .from('accounts')
-    .select('*')
-    .eq('business_id', businessId)
-    .is('parent_account_id', null)
-    .eq('is_active', true)
-    .order('sort_order', { ascending: true });
-
-  if (error) throw new Error(error.message);
-  return data as Account[];
-}
-
-/**
- * Get sub-accounts of a specific parent
- */
-export async function getSubAccounts(businessId: string, parentId: string): Promise<Account[]> {
-  const supabase = createClient();
-  const { data, error } = await supabase
-    .from('accounts')
-    .select('*')
-    .eq('business_id', businessId)
-    .eq('parent_account_id', parentId)
-    .eq('is_active', true)
-    .order('sort_order', { ascending: true });
-
-  if (error) throw new Error(error.message);
-  return data as Account[];
 }
 
 /**
@@ -171,47 +129,6 @@ export async function getNextAccountCode(
 }
 
 /**
- * Get account by code
- */
-export async function getAccountByCode(
-  businessId: string,
-  code: string
-): Promise<Account | null> {
-  const supabase = createClient();
-  const { data, error } = await supabase
-    .from('accounts')
-    .select('*')
-    .eq('business_id', businessId)
-    .eq('account_code', code)
-    .eq('is_active', true)
-    .single();
-
-  if (error) {
-    if (error.code === 'PGRST116') return null;
-    throw new Error(error.message);
-  }
-  return data as Account;
-}
-
-/**
- * Get account by ID
- */
-export async function getAccountById(id: string): Promise<Account | null> {
-  const supabase = createClient();
-  const { data, error } = await supabase
-    .from('accounts')
-    .select('*')
-    .eq('id', id)
-    .single();
-
-  if (error) {
-    if (error.code === 'PGRST116') return null;
-    throw new Error(error.message);
-  }
-  return data as Account;
-}
-
-/**
  * Create a new custom account (routes through /api/accounts).
  */
 export async function createAccount(
@@ -228,20 +145,6 @@ export async function updateAccount(
   updates: Partial<Omit<Account, 'id' | 'business_id' | 'created_at' | 'updated_at'>>
 ): Promise<Account> {
   return apiFetch<Account>(`/api/accounts/${id}`, { method: 'PATCH', body: updates });
-}
-
-/**
- * Designate an EQUITY account as the Retained Earnings account for this business.
- * Clears the flag on any previous account in the same business, then sets it on accountId.
- */
-export async function setRetainedEarningsAccount(
-  businessId: string,
-  accountId: string
-): Promise<void> {
-  await apiFetch('/api/accounts/designate', {
-    method: 'POST',
-    body: { business_id: businessId, account_id: accountId, flag: 'retained_earnings' },
-  });
 }
 
 /**
@@ -279,58 +182,3 @@ export async function deactivateAccount(id: string): Promise<void> {
   await apiFetch(`/api/accounts/${id}`, { method: 'DELETE' });
 }
 
-/**
- * Reactivate a deactivated account.
- */
-export async function activateAccount(id: string): Promise<Account> {
-  return apiFetch<Account>(`/api/accounts/${id}`, {
-    method: 'PATCH',
-    body: { is_active: true },
-  });
-}
-
-/**
- * Get accounts by type
- */
-export async function getAccountsByType(
-  businessId: string,
-  accountType: Account['account_type']
-): Promise<Account[]> {
-  const supabase = createClient();
-  const { data, error } = await supabase
-    .from('accounts')
-    .select('*')
-    .eq('business_id', businessId)
-    .eq('account_type', accountType)
-    .eq('is_active', true)
-    .order('sort_order', { ascending: true });
-
-  if (error) throw new Error(error.message);
-  return data as Account[];
-}
-
-/**
- * Check if account code is unique for a business
- */
-export async function isAccountCodeUnique(
-  businessId: string,
-  accountCode: string,
-  excludeId?: string
-): Promise<boolean> {
-  const supabase = createClient();
-
-  let query = supabase
-    .from('accounts')
-    .select('id')
-    .eq('business_id', businessId)
-    .eq('account_code', accountCode);
-
-  if (excludeId) {
-    query = query.neq('id', excludeId);
-  }
-
-  const { data, error } = await query;
-
-  if (error) throw new Error(error.message);
-  return data.length === 0;
-}

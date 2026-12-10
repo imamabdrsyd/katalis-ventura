@@ -326,7 +326,6 @@ export function AIChatPanel({ isOpen, onClose, businessId, businessName, onQuick
   const stashedMessagesRef = useRef<Record<ChatMode, Message[]>>({ ask: [], record: [] });
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
-  const [isOCRProcessing, setIsOCRProcessing] = useState(false);
   const [isMemorizing, setIsMemorizing] = useState(false);
   // Mobile web (<640px, breakpoint `sm`) default ke tab Entry (catat transaksi);
   // desktop tetap Ask. SSR-safe: window dicek lewat lazy initializer.

@@ -50,5 +50,3 @@ export async function fetchFxPair(from: string, to = 'IDR'): Promise<FxRate> {
   };
 }
 
-/** @deprecated Gunakan fetchFxPair('USD') */
-export const fetchUsdIdr = () => fetchFxPair('USD', 'IDR');

@@ -26,29 +26,6 @@ export async function getRecordAuditHistory(
 }
 
 /**
- * Get recent audit logs for a business (all tables)
- * @param businessId - UUID of the business
- * @param limit - Maximum number of entries to return (default: 50)
- * @returns Array of recent audit log entries
- */
-export async function getBusinessAuditLogs(
-  businessId: string,
-  limit: number = 50
-): Promise<AuditLog[]> {
-  const supabase = createClient();
-
-  const { data, error } = await supabase
-    .from('audit_trail_with_users')
-    .select('*')
-    .eq('metadata->>business_id', businessId)
-    .order('changed_at', { ascending: false })
-    .limit(limit);
-
-  if (error) throw new Error(error.message);
-  return data as AuditLog[];
-}
-
-/**
  * Get field-level changes from an audit log entry
  * Compares old_values and new_values to extract what changed
  * @param auditLog - Audit log entry
@@ -131,24 +108,6 @@ export function getFieldChanges(auditLog: AuditLog): Array<{
   }
 
   return changes;
-}
-
-/**
- * Get deleted transactions for a business (for restore functionality)
- * @param businessId - UUID of the business
- * @returns Array of soft-deleted transactions
- */
-export async function getDeletedTransactions(businessId: string) {
-  const supabase = createClient();
-
-  const { data, error } = await supabase
-    .from('deleted_transactions')
-    .select('*')
-    .eq('business_id', businessId)
-    .order('deleted_at', { ascending: false });
-
-  if (error) throw new Error(error.message);
-  return data;
 }
 
 /**

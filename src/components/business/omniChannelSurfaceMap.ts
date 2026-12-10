@@ -66,11 +66,6 @@ export type SectionId =
   | 'gallery'
   | 'showcase';
 
-export interface SectionMeta {
-  id: SectionId;
-  surfaces: Surface[];
-}
-
 export const SECTION_SURFACES: Record<SectionId, Surface[]> = {
   'page-config': ['public-page'],
   'featured-product': ['public-page'],

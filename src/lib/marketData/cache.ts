@@ -111,19 +111,3 @@ export async function extendCacheExpiry(
   }
 }
 
-/**
- * Best-effort increment hit_count untuk telemetri. Tidak fail kalau error.
- */
-export async function incrementHitCount(cacheKey: string): Promise<void> {
-  const supabase = createAdminClient();
-  const { data } = await supabase
-    .from('market_data_cache')
-    .select('hit_count')
-    .eq('cache_key', cacheKey)
-    .maybeSingle();
-  if (!data) return;
-  await supabase
-    .from('market_data_cache')
-    .update({ hit_count: (data.hit_count ?? 0) + 1 })
-    .eq('cache_key', cacheKey);
-}

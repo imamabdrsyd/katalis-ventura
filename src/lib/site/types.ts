@@ -443,18 +443,6 @@ export interface SitePageContentMap {
   market_insights: CollectionIndexContent;
 }
 
-/** Baris `site_pages` sebagaimana dipakai halaman admin. */
-export interface SitePageRecord<K extends SitePageKey = SitePageKey> {
-  pageKey: K;
-  draft: SitePageContentMap[K];
-  /** null = halaman belum pernah dipublikasikan; publik melihat default kode. */
-  published: SitePageContentMap[K] | null;
-  publishedAt: string | null;
-  updatedAt: string;
-  /** true bila draft berbeda dari yang sedang tayang. */
-  hasUnpublishedChanges: boolean;
-}
-
 export interface SitePageVersion {
   id: string;
   pageKey: SitePageKey;

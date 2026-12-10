@@ -1,6 +1,6 @@
 import { createAdminClient } from '@/lib/supabase-server';
 import { encryptToken, decryptToken, isEncrypted } from '@/lib/utils/tokenCrypto';
-import { refreshGoogleAccessToken, revokeGoogleToken, REQUIRED_SCOPE } from './oauth';
+import { refreshGoogleAccessToken, revokeGoogleToken } from './oauth';
 
 /**
  * Lapisan penyimpanan + siklus hidup token Google (per-USER).
@@ -244,7 +244,3 @@ export async function disconnectGoogle(userId: string): Promise<{ revoked: boole
   return { revoked };
 }
 
-/** Cek apakah koneksi punya scope drive.file (bisa hilang bila user tidak mencentangnya). */
-export function hasRequiredScope(scopes: string[] | null | undefined): boolean {
-  return Array.isArray(scopes) && scopes.includes(REQUIRED_SCOPE);
-}

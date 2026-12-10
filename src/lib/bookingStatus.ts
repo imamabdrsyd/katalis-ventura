@@ -1,4 +1,4 @@
-import type { Booking, BookingStatus, BookingChannel } from '@/types';
+import type { Booking, BookingChannel } from '@/types';
 
 /**
  * Kelas warna & label untuk booking di kalender. Mengikuti AXION DS: pendapatan
@@ -52,23 +52,6 @@ export const BOOKING_DOT_CLASSES: Record<BookingDisplayState, string> = {
   tentative: 'bg-amber-400',
   cancelled: 'bg-gray-300 dark:bg-gray-600',
   external: 'bg-gray-400',
-};
-
-export const BOOKING_STATE_LABELS: Record<BookingDisplayState, string> = {
-  paid: 'Lunas',
-  confirmed: 'Dikonfirmasi',
-  checked_in: 'Check-in',
-  tentative: 'Tentatif',
-  cancelled: 'Dibatalkan',
-  external: 'Blok OTA',
-};
-
-export const BOOKING_STATUS_LABELS: Record<BookingStatus, string> = {
-  tentative: 'Tentatif',
-  confirmed: 'Dikonfirmasi',
-  checked_in: 'Check-in',
-  completed: 'Selesai',
-  cancelled: 'Dibatalkan',
 };
 
 export const BOOKING_CHANNEL_LABELS: Record<BookingChannel, string> = {
