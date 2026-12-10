@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { badRequest, unauthorized } from '@/lib/api/server/responses';
 import { getAuthenticatedUser, createAdminClient } from '@/lib/supabase-server';
 import { getValidGoogleAccessToken } from '@/lib/google/connection';
 import {
@@ -22,14 +23,14 @@ import { googleSheetsExportSchema } from '@/lib/validations';
 export async function POST(request: NextRequest) {
   const user = await getAuthenticatedUser();
   if (!user) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    return unauthorized();
   }
 
   let body: unknown;
   try {
     body = await request.json();
   } catch {
-    return NextResponse.json({ error: 'Body tidak valid' }, { status: 400 });
+    return badRequest('Body tidak valid');
   }
 
   const parsed = googleSheetsExportSchema.safeParse(body);

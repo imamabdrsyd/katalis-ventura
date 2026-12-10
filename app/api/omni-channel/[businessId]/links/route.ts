@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { forbidden, notFound, unauthorized } from '@/lib/api/server/responses';
 import { canManageBusiness, getAuthenticatedUser, createAdminClient, createServerClient } from '@/lib/supabase-server';
 import { isSafeLinkUrl } from '@/lib/utils/urlSafety';
 import { z } from 'zod';
@@ -32,7 +33,7 @@ export async function POST(
   { params }: { params: Promise<{ businessId: string }> }
 ) {
   const user = await getAuthenticatedUser();
-  if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  if (!user) return unauthorized();
 
   const { businessId } = await params;
   const body = await req.json();
@@ -42,7 +43,7 @@ export async function POST(
   }
 
   if (!(await verifyManager(user.id, businessId))) {
-    return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    return forbidden();
   }
 
   const supabase = createAdminClient();
@@ -53,7 +54,7 @@ export async function POST(
     .single();
 
   if (!channel) {
-    return NextResponse.json({ error: 'Omni-channel tidak ditemukan untuk bisnis ini' }, { status: 404 });
+    return notFound('Omni-channel tidak ditemukan untuk bisnis ini');
   }
 
   const { data, error } = await supabase

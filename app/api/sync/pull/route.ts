@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getAuthenticatedUser, createServerClient } from '@/lib/supabase-server';
+import { getAuthenticatedUser, createServerClient, getBusinessRoleForUser } from '@/lib/supabase-server';
+import { badRequest, forbidden, unauthorized } from '@/lib/api/server/responses';
 import { businessIdSchema } from '@/lib/validations';
 
 /**
@@ -10,47 +11,31 @@ import { businessIdSchema } from '@/lib/validations';
 export async function GET(request: NextRequest) {
   try {
     const user = await getAuthenticatedUser();
-    if (!user) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    }
+    if (!user) return unauthorized();
 
     const businessId = request.nextUrl.searchParams.get('businessId');
     const lastSyncAt = request.nextUrl.searchParams.get('lastSyncAt');
 
     if (!businessId || !lastSyncAt) {
-      return NextResponse.json(
-        { error: 'businessId and lastSyncAt are required' },
-        { status: 400 }
-      );
+      return badRequest('businessId and lastSyncAt are required');
     }
 
     const parsed = businessIdSchema.safeParse(businessId);
     if (!parsed.success) {
-      return NextResponse.json({ error: 'Invalid business ID format' }, { status: 400 });
+      return badRequest('Invalid business ID format');
     }
 
     // Parse lastSyncAt as timestamp (milliseconds)
     const lastSyncTimestamp = parseInt(lastSyncAt, 10);
     if (isNaN(lastSyncTimestamp)) {
-      return NextResponse.json({ error: 'Invalid lastSyncAt timestamp' }, { status: 400 });
+      return badRequest('Invalid lastSyncAt timestamp');
     }
     const lastSyncDate = new Date(lastSyncTimestamp).toISOString();
 
     const supabase = await createServerClient();
 
-    // Verify user has access to this business
-    const { data: role, error: roleError } = await supabase
-      .from('user_business_roles')
-      .select('role')
-      .eq('user_id', user.id)
-      .eq('business_id', parsed.data)
-      .single();
-
-    if (roleError || !role) {
-      return NextResponse.json(
-        { error: 'You do not have access to this business' },
-        { status: 403 }
-      );
+    if (!(await getBusinessRoleForUser(supabase, user.id, parsed.data))) {
+      return forbidden('You do not have access to this business');
     }
 
     // Pull created transactions (created after lastSyncAt and not deleted)

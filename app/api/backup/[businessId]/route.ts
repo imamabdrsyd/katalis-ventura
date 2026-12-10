@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { badRequest, forbidden, notFound, unauthorized } from '@/lib/api/server/responses';
 import { canManageBusiness, getAuthenticatedUser, createServerClient } from '@/lib/supabase-server';
 import { businessIdSchema } from '@/lib/validations';
 import { BACKUP_EXCLUSIONS } from '@/lib/backup/manifest';
@@ -22,20 +23,20 @@ export async function GET(
   try {
     const user = await getAuthenticatedUser();
     if (!user) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+      return unauthorized();
     }
 
     const { businessId } = await params;
     const parsed = businessIdSchema.safeParse(businessId);
     if (!parsed.success) {
-      return NextResponse.json({ error: 'Invalid business ID format' }, { status: 400 });
+      return badRequest('Invalid business ID format');
     }
 
     // RLS tetap menyala sebagai jaring pengaman lapis kedua — bukan admin client.
     const supabase = await createServerClient();
 
     if (!(await canManageBusiness(supabase, user.id, parsed.data))) {
-      return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+      return forbidden();
     }
 
     // Satu-satunya cast di jalur ini: client Supabase memenuhi BackupQueryClient
@@ -48,7 +49,7 @@ export async function GET(
 
     const business = (data.businesses?.[0] ?? null) as { business_name?: string } | null;
     if (!business) {
-      return NextResponse.json({ error: 'Bisnis tidak ditemukan' }, { status: 404 });
+      return notFound('Bisnis tidak ditemukan');
     }
 
     const { data: profile } = await supabase

@@ -12,6 +12,7 @@
  */
 
 import { NextRequest, NextResponse } from 'next/server';
+import { badRequest, forbidden, unauthorized } from '@/lib/api/server/responses';
 import { createServerClient, getAuthenticatedUser, getBusinessRoleForUser } from '@/lib/supabase-server';
 import { parseAirbnbCSV } from '@/lib/agent/airbnbParser';
 import { parseTikTokTokopediaCSV, type TikTokOrder } from '@/lib/agent/tiktokTokopediaParser';
@@ -34,14 +35,14 @@ function encodeSSE(event: SSEEvent): string {
 export async function POST(req: NextRequest) {
   const user = await getAuthenticatedUser();
   if (!user) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    return unauthorized();
   }
 
   let formData: FormData;
   try {
     formData = await req.formData();
   } catch {
-    return NextResponse.json({ error: 'Invalid form data' }, { status: 400 });
+    return badRequest('Invalid form data');
   }
 
   const file = formData.get('file') as File | null;
@@ -51,18 +52,18 @@ export async function POST(req: NextRequest) {
   const instruction = (formData.get('instruction') as string | null) ?? '';
 
   if (!file || !businessId) {
-    return NextResponse.json({ error: 'file dan businessId wajib diisi' }, { status: 400 });
+    return badRequest('file dan businessId wajib diisi');
   }
 
   const supabase = await createServerClient();
   const role = await getBusinessRoleForUser(supabase, user.id, businessId);
   if (!role || role === 'investor') {
-    return NextResponse.json({ error: 'Hanya business manager yang dapat mengimpor transaksi' }, { status: 403 });
+    return forbidden('Hanya business manager yang dapat mengimpor transaksi');
   }
 
   // Parse file menjadi text di server (max 5MB)
   if (file.size > 5 * 1024 * 1024) {
-    return NextResponse.json({ error: 'File terlalu besar (maks 5MB)' }, { status: 400 });
+    return badRequest('File terlalu besar (maks 5MB)');
   }
   const csvText = await file.text();
 

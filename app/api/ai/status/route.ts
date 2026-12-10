@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { unauthorized } from '@/lib/api/server/responses';
 import { getAuthenticatedUser } from '@/lib/supabase-server';
 import { PROVIDER_LABELS, MODEL_LABELS, GEMINI_MODELS, isClaudeAvailable } from '@/lib/ai/provider';
 
@@ -17,7 +18,7 @@ import { PROVIDER_LABELS, MODEL_LABELS, GEMINI_MODELS, isClaudeAvailable } from 
 export async function GET() {
   const user = await getAuthenticatedUser();
   if (!user) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    return unauthorized();
   }
 
   let provider: 'gemini' | 'groq' | null = null;

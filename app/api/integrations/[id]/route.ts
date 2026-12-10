@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { badRequest, forbidden, notFound, unauthorized } from '@/lib/api/server/responses';
 import { canManageBusiness, getAuthenticatedUser, createServerClient } from '@/lib/supabase-server';
 import { updateChannelIntegrationSchema } from '@/lib/validations';
 import { toClientIntegration } from '@/lib/integrations/config';
@@ -11,7 +12,7 @@ interface RouteParams {
 /** Ambil integrasi + verifikasi user manager bisnisnya. */
 async function loadManageableIntegration(id: string) {
   const user = await getAuthenticatedUser();
-  if (!user) return { error: NextResponse.json({ error: 'Unauthorized' }, { status: 401 }) };
+  if (!user) return { error: unauthorized() };
 
   const supabase = await createServerClient();
   const { data: integration, error } = await supabase
@@ -23,10 +24,10 @@ async function loadManageableIntegration(id: string) {
 
   if (error) return { error: NextResponse.json({ error: error.message }, { status: 500 }) };
   if (!integration) {
-    return { error: NextResponse.json({ error: 'Integrasi tidak ditemukan' }, { status: 404 }) };
+    return { error: notFound('Integrasi tidak ditemukan') };
   }
   if (!(await canManageBusiness(supabase, user.id, integration.business_id))) {
-    return { error: NextResponse.json({ error: 'Hanya manager yang bisa mengubah' }, { status: 403 }) };
+    return { error: forbidden('Hanya manager yang bisa mengubah') };
   }
 
   return { supabase, integration: integration as ChannelIntegration };
@@ -46,7 +47,7 @@ export async function PATCH(request: NextRequest, { params }: RouteParams) {
   try {
     body = await request.json();
   } catch {
-    return NextResponse.json({ error: 'Invalid JSON' }, { status: 400 });
+    return badRequest('Invalid JSON');
   }
 
   const parsed = updateChannelIntegrationSchema.safeParse(body);
@@ -69,7 +70,7 @@ export async function PATCH(request: NextRequest, { params }: RouteParams) {
   }
 
   if (Object.keys(patch).length === 0) {
-    return NextResponse.json({ error: 'Tidak ada field untuk diubah' }, { status: 400 });
+    return badRequest('Tidak ada field untuk diubah');
   }
 
   const { data: updated, error } = await supabase

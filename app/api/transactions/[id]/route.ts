@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { badRequest, forbidden, notFound, unauthorized } from '@/lib/api/server/responses';
 import {
   canManageBusiness,
   getAuthenticatedUser,
@@ -21,14 +22,14 @@ export async function PUT(request: NextRequest, { params }: RouteParams) {
   try {
     const user = await getAuthenticatedUser();
     if (!user) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+      return unauthorized();
     }
 
     const { id } = await params;
 
     const idParsed = transactionIdSchema.safeParse(id);
     if (!idParsed.success) {
-      return NextResponse.json({ error: 'Invalid transaction ID format' }, { status: 400 });
+      return badRequest('Invalid transaction ID format');
     }
 
     const body = await request.json();
@@ -59,7 +60,7 @@ export async function PUT(request: NextRequest, { params }: RouteParams) {
       .single();
 
     if (fetchError || !existing) {
-      return NextResponse.json({ error: 'Transaction not found' }, { status: 404 });
+      return notFound('Transaction not found');
     }
 
     // Privilege khusus: superadmin bisa edit walau posted & periode terkunci;
@@ -75,10 +76,7 @@ export async function PUT(request: NextRequest, { params }: RouteParams) {
     // Superadmin & creator bisnis dikecualikan dari aturan ini.
     const isOnlyStatusChange = Object.keys(parsed.data).length === 1 && parsed.data.status === 'posted';
     if (existing.status === 'posted' && !isOnlyStatusChange && !canEditPosted) {
-      return NextResponse.json(
-        { error: 'Transaksi yang sudah di-posting tidak dapat diedit. Hapus dan buat ulang jika perlu.' },
-        { status: 400 }
-      );
+      return badRequest('Transaksi yang sudah di-posting tidak dapat diedit. Hapus dan buat ulang jika perlu.');
     }
 
     // Period lock (superadmin dikecualikan). Tanggal lama DAN baru dicek, supaya
@@ -96,10 +94,7 @@ export async function PUT(request: NextRequest, { params }: RouteParams) {
 
     // Verify user has write access to this business
     if (!(await canManageBusiness(supabase, user.id, existing.business_id))) {
-      return NextResponse.json(
-        { error: 'Only business managers can update transactions' },
-        { status: 403 }
-      );
+      return forbidden('Only business managers can update transactions');
     }
 
     // Validate account ownership if debit/credit accounts are being updated
@@ -114,17 +109,11 @@ export async function PUT(request: NextRequest, { params }: RouteParams) {
         .in('id', accountIdsToCheck);
 
       if (acctErr || !accts || accts.length !== accountIdsToCheck.length) {
-        return NextResponse.json(
-          { error: 'Satu atau kedua akun tidak ditemukan' },
-          { status: 400 }
-        );
+        return badRequest('Satu atau kedua akun tidak ditemukan');
       }
 
       if (!accts.every((a) => a.business_id === existing.business_id)) {
-        return NextResponse.json(
-          { error: 'Akun harus milik bisnis yang sama' },
-          { status: 400 }
-        );
+        return badRequest('Akun harus milik bisnis yang sama');
       }
     }
 
@@ -137,10 +126,7 @@ export async function PUT(request: NextRequest, { params }: RouteParams) {
         .maybeSingle();
 
       if (!contact || contact.business_id !== existing.business_id) {
-        return NextResponse.json(
-          { error: 'Contact not found in this business' },
-          { status: 400 }
-        );
+        return badRequest('Contact not found in this business');
       }
     }
 
@@ -199,14 +185,14 @@ export async function DELETE(_request: NextRequest, { params }: RouteParams) {
   try {
     const user = await getAuthenticatedUser();
     if (!user) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+      return unauthorized();
     }
 
     const { id } = await params;
 
     const idParsed = transactionIdSchema.safeParse(id);
     if (!idParsed.success) {
-      return NextResponse.json({ error: 'Invalid transaction ID format' }, { status: 400 });
+      return badRequest('Invalid transaction ID format');
     }
 
     const supabase = await createServerClient();
@@ -220,15 +206,12 @@ export async function DELETE(_request: NextRequest, { params }: RouteParams) {
       .single();
 
     if (fetchError || !existing) {
-      return NextResponse.json({ error: 'Transaction not found' }, { status: 404 });
+      return notFound('Transaction not found');
     }
 
     // Verify user has write access to this business
     if (!(await canManageBusiness(supabase, user.id, existing.business_id))) {
-      return NextResponse.json(
-        { error: 'Only business managers can delete transactions' },
-        { status: 403 }
-      );
+      return forbidden('Only business managers can delete transactions');
     }
 
     const locked = await assertPeriodOpen(

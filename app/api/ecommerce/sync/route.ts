@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { badRequest, forbidden, notFound, unauthorized } from '@/lib/api/server/responses';
 import { canManageBusiness, getAuthenticatedUser, createServerClient } from '@/lib/supabase-server';
 import { businessIdSchema } from '@/lib/validations';
 import { getValidToken } from '@/lib/ecommerce/shopee/orders';
@@ -19,26 +20,26 @@ import type { Account } from '@/types';
 async function handleSyncPost(request: NextRequest) {
   const user = await getAuthenticatedUser();
   if (!user) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    return unauthorized();
   }
 
   const body = await request.json();
   const { businessId, platform = 'shopee' } = body;
 
   if (!businessId) {
-    return NextResponse.json({ error: 'businessId is required' }, { status: 400 });
+    return badRequest('businessId is required');
   }
 
   const parsed = businessIdSchema.safeParse(businessId);
   if (!parsed.success) {
-    return NextResponse.json({ error: 'Invalid business ID' }, { status: 400 });
+    return badRequest('Invalid business ID');
   }
 
   const supabase = await createServerClient();
 
   // Verifikasi role
   if (!(await canManageBusiness(supabase, user.id, businessId))) {
-    return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    return forbidden();
   }
 
   // Ambil koneksi aktif
@@ -51,7 +52,7 @@ async function handleSyncPost(request: NextRequest) {
     .single();
 
   if (connError || !connection) {
-    return NextResponse.json({ error: 'Koneksi Shopee tidak ditemukan' }, { status: 404 });
+    return notFound('Koneksi Shopee tidak ditemukan');
   }
 
   // Buat sync log
@@ -253,12 +254,12 @@ async function handleSyncPost(request: NextRequest) {
 async function handleSyncGet(request: NextRequest) {
   const user = await getAuthenticatedUser();
   if (!user) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    return unauthorized();
   }
 
   const businessId = request.nextUrl.searchParams.get('businessId');
   if (!businessId) {
-    return NextResponse.json({ error: 'businessId is required' }, { status: 400 });
+    return badRequest('businessId is required');
   }
 
   const supabase = await createServerClient();

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { badRequest, forbidden, unauthorized } from '@/lib/api/server/responses';
 import { canManageBusiness, getAuthenticatedUser, createServerClient } from '@/lib/supabase-server';
 import { connectWhatsAppSchema } from '@/lib/validations';
 import { verifyWhatsAppCredentials } from '@/lib/whatsapp';
@@ -17,14 +18,14 @@ export async function POST(request: NextRequest) {
   try {
     const user = await getAuthenticatedUser();
     if (!user) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+      return unauthorized();
     }
 
     let body: unknown;
     try {
       body = await request.json();
     } catch {
-      return NextResponse.json({ error: 'Invalid JSON' }, { status: 400 });
+      return badRequest('Invalid JSON');
     }
 
     const parsed = connectWhatsAppSchema.safeParse(body);
@@ -38,10 +39,7 @@ export async function POST(request: NextRequest) {
 
     const supabase = await createServerClient();
     if (!(await canManageBusiness(supabase, user.id, business_id))) {
-      return NextResponse.json(
-        { error: 'Hanya manager yang bisa menghubungkan WhatsApp' },
-        { status: 403 }
-      );
+      return forbidden('Hanya manager yang bisa menghubungkan WhatsApp');
     }
 
     // Verifikasi kredensial live ke Graph API — tolak token/nomor salah di awal

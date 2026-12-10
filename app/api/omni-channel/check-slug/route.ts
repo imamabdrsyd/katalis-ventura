@@ -1,10 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { unauthorized } from '@/lib/api/server/responses';
 import { getAuthenticatedUser, createAdminClient } from '@/lib/supabase-server';
 import { isReservedSlug, isValidSlugFormat } from '@/lib/utils/slugUtils';
 
 export async function GET(request: NextRequest) {
   const user = await getAuthenticatedUser();
-  if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  if (!user) return unauthorized();
 
   const slug = request.nextUrl.searchParams.get('slug');
   const businessId = request.nextUrl.searchParams.get('businessId');
@@ -33,7 +34,7 @@ export async function GET(request: NextRequest) {
 // POST — bulk check multiple slugs at once
 export async function POST(request: NextRequest) {
   const user = await getAuthenticatedUser();
-  if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  if (!user) return unauthorized();
 
   const body = await request.json();
   const slugs: string[] = Array.isArray(body.slugs) ? body.slugs.slice(0, 10) : [];

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { badRequest, forbidden } from '@/lib/api/server/responses';
 import { handleTelegramUpdate } from '@/lib/telegram';
 import { TelegramUpdate } from '@/lib/telegram/types';
 import { withRouteTiming } from '@/lib/api/server/timing';
@@ -11,7 +12,7 @@ const BOT_API = () => `https://api.telegram.org/bot${process.env.TELEGRAM_BOT_TO
 async function handleWebhookGet(request: NextRequest) {
   const secret = request.headers.get('x-admin-secret');
   if (!secret || secret !== process.env.TELEGRAM_WEBHOOK_SECRET) {
-    return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    return forbidden();
   }
 
   const action = request.nextUrl.searchParams.get('action') ?? 'status';
@@ -43,14 +44,14 @@ async function handleWebhookPost(request: NextRequest) {
   // Verifikasi secret token dari Telegram
   const secret = request.headers.get('x-telegram-bot-api-secret-token');
   if (!secret || secret !== process.env.TELEGRAM_WEBHOOK_SECRET) {
-    return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    return forbidden();
   }
 
   let update: TelegramUpdate;
   try {
     update = await request.json();
   } catch {
-    return NextResponse.json({ error: 'Invalid JSON' }, { status: 400 });
+    return badRequest('Invalid JSON');
   }
 
   // Selalu return 200 agar Telegram tidak retry

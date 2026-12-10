@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { badRequest, forbidden, unauthorized } from '@/lib/api/server/responses';
 import { z } from 'zod';
 import { canManageBusiness, getAuthenticatedUser, createAdminClient, createServerClient } from '@/lib/supabase-server';
 
@@ -32,7 +33,7 @@ export async function GET(
   { params }: { params: Promise<{ businessId: string }> }
 ) {
   const user = await getAuthenticatedUser();
-  if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  if (!user) return unauthorized();
 
   const { businessId } = await params;
   const omniChannelId = await getOmniChannelId(businessId);
@@ -54,16 +55,16 @@ export async function POST(
   { params }: { params: Promise<{ businessId: string }> }
 ) {
   const user = await getAuthenticatedUser();
-  if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  if (!user) return unauthorized();
 
   const { businessId } = await params;
   if (!(await verifyManager(user.id, businessId))) {
-    return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    return forbidden();
   }
 
   const omniChannelId = await getOmniChannelId(businessId);
   if (!omniChannelId) {
-    return NextResponse.json({ error: 'Halaman publik belum dibuat' }, { status: 400 });
+    return badRequest('Halaman publik belum dibuat');
   }
 
   const body = await req.json();

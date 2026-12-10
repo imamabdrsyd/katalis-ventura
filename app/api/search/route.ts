@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { badRequest, unauthorized } from '@/lib/api/server/responses';
 import { createServerClient } from '@/lib/supabase-server';
 import { businessIdSchema } from '@/lib/validations';
 import { withRouteTiming } from '@/lib/api/server/timing';
@@ -214,7 +215,7 @@ export async function GET(request: NextRequest) {
     } = await supabase.auth.getUser();
 
     if (userError || !user) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+      return unauthorized();
     }
 
     const rawQuery = request.nextUrl.searchParams.get('q')?.trim() ?? '';
@@ -226,7 +227,7 @@ export async function GET(request: NextRequest) {
     if (businessId) {
       const parsedBusinessId = businessIdSchema.safeParse(businessId);
       if (!parsedBusinessId.success) {
-        return NextResponse.json({ error: 'Invalid business ID format' }, { status: 400 });
+        return badRequest('Invalid business ID format');
       }
     }
 

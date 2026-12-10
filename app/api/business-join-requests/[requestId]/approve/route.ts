@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { badRequest, forbidden, notFound, unauthorized } from '@/lib/api/server/responses';
 import { z } from 'zod';
 import { canManageBusiness, createServerClient, createAdminClient, getAuthenticatedUser } from '@/lib/supabase-server';
 
@@ -23,7 +24,7 @@ export async function POST(
 
     const user = await getAuthenticatedUser();
     if (!user) {
-      return NextResponse.json({ error: 'Tidak terautentikasi' }, { status: 401 });
+      return unauthorized('Tidak terautentikasi');
     }
 
     // Body opsional — UI lama yang POST tanpa body tetap kompatibel
@@ -33,10 +34,7 @@ export async function POST(
       const raw = await request.json();
       const parsed = approveBodySchema.safeParse(raw ?? {});
       if (!parsed.success) {
-        return NextResponse.json(
-          { error: 'Role tidak valid (gunakan investor atau business_manager)' },
-          { status: 400 }
-        );
+        return badRequest('Role tidak valid (gunakan investor atau business_manager)');
       }
       parsedBody = parsed.data;
     } catch {
@@ -55,11 +53,11 @@ export async function POST(
       .single();
 
     if (fetchErr || !req) {
-      return NextResponse.json({ error: 'Permintaan tidak ditemukan' }, { status: 404 });
+      return notFound('Permintaan tidak ditemukan');
     }
 
     if (!(await canManageBusiness(supabase, user.id, req.business_id))) {
-      return NextResponse.json({ error: 'Anda tidak memiliki akses untuk mengelola bisnis ini' }, { status: 403 });
+      return forbidden('Anda tidak memiliki akses untuk mengelola bisnis ini');
     }
 
     if (req.status !== 'pending') {

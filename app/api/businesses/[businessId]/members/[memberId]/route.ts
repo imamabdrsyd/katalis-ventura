@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { badRequest, forbidden, notFound, unauthorized } from '@/lib/api/server/responses';
 import { canManageBusiness, createAdminClient, createServerClient, getAuthenticatedUser } from '@/lib/supabase-server';
 
 export async function DELETE(
@@ -10,7 +11,7 @@ export async function DELETE(
 
     const user = await getAuthenticatedUser();
     if (!user) {
-      return NextResponse.json({ error: 'Tidak terautentikasi' }, { status: 401 });
+      return unauthorized('Tidak terautentikasi');
     }
 
     const admin = createAdminClient();
@@ -23,11 +24,11 @@ export async function DELETE(
       .single();
 
     if (businessError || !business) {
-      return NextResponse.json({ error: 'Bisnis tidak ditemukan' }, { status: 404 });
+      return notFound('Bisnis tidak ditemukan');
     }
 
     if (!(await canManageBusiness(supabase, user.id, businessId))) {
-      return NextResponse.json({ error: 'Anda tidak memiliki akses untuk mengelola bisnis ini' }, { status: 403 });
+      return forbidden('Anda tidak memiliki akses untuk mengelola bisnis ini');
     }
 
     // memberId dari URL = id row di user_business_roles (PK)
@@ -39,12 +40,12 @@ export async function DELETE(
       .single();
 
     if (memberError || !member) {
-      return NextResponse.json({ error: 'Anggota tidak ditemukan' }, { status: 404 });
+      return notFound('Anggota tidak ditemukan');
     }
 
     // Cegah creator mengeluarkan dirinya sendiri
     if (member.user_id === business.created_by) {
-      return NextResponse.json({ error: 'Pemilik bisnis tidak bisa dikeluarkan' }, { status: 400 });
+      return badRequest('Pemilik bisnis tidak bisa dikeluarkan');
     }
 
     const { error: deleteError } = await admin

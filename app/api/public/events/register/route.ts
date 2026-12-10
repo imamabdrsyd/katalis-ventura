@@ -12,6 +12,7 @@
  */
 
 import { NextRequest, NextResponse } from 'next/server';
+import { badRequest, notFound } from '@/lib/api/server/responses';
 import { revalidateTag } from 'next/cache';
 import { createAdminClient } from '@/lib/supabase-server';
 import { normalizeEventContact } from '@/lib/events/contact';
@@ -45,16 +46,16 @@ export async function POST(req: NextRequest) {
   const contactRaw = body?.contact ?? '';
 
   if (!sessionDateId || !Number.isInteger(teamNumber) || !Number.isInteger(playerNumber)) {
-    return NextResponse.json({ error: 'Data tidak lengkap' }, { status: 400 });
+    return badRequest('Data tidak lengkap');
   }
   if (name.length < 2 || name.length > 80) {
-    return NextResponse.json({ error: 'Nama harus 2–80 karakter' }, { status: 400 });
+    return badRequest('Nama harus 2–80 karakter');
   }
   // Dobel validasi dgn CHECK constraint di DB (migr 140) — bukan cuma jaring
   // pengaman terakhir, tapi juga pesan error yang jelas sebelum sempat ke RPC.
   const avatarKeyRaw = body?.avatarKey?.trim();
   if (avatarKeyRaw && !isValidEventAvatarKey(avatarKeyRaw)) {
-    return NextResponse.json({ error: 'Avatar tidak valid' }, { status: 400 });
+    return badRequest('Avatar tidak valid');
   }
   const avatarKey = avatarKeyRaw || null;
 
@@ -69,7 +70,7 @@ export async function POST(req: NextRequest) {
 
   const session = (dateRow as { session?: { contact_method: string; status: string } } | null)?.session;
   if (!dateRow || !session) {
-    return NextResponse.json({ error: 'Event tidak ditemukan' }, { status: 404 });
+    return notFound('Event tidak ditemukan');
   }
   if (session.status !== 'open') {
     return NextResponse.json({ error: 'Pendaftaran untuk event ini sudah ditutup' }, { status: 409 });

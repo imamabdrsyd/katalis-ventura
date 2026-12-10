@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { badRequest, forbidden, notFound, unauthorized } from '@/lib/api/server/responses';
 import { z } from 'zod';
 import {
   createServerClient,
@@ -27,13 +28,13 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     const { id: bankTxId } = await params;
 
     const user = await getAuthenticatedUser();
-    if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    if (!user) return unauthorized();
 
     let body: unknown;
     try {
       body = await req.json();
     } catch {
-      return NextResponse.json({ error: 'Body harus JSON' }, { status: 400 });
+      return badRequest('Body harus JSON');
     }
 
     const parsed = bodySchema.safeParse(body);
@@ -51,12 +52,12 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       .eq('id', bankTxId)
       .single();
     if (bankErr || !bankRow) {
-      return NextResponse.json({ error: 'Bank transaction tidak ditemukan' }, { status: 404 });
+      return notFound('Bank transaction tidak ditemukan');
     }
 
     const role = await getBusinessRoleForUser(supabase, user.id, bankRow.business_id);
     if (!role || !['business_manager', 'both', 'superadmin'].includes(role)) {
-      return NextResponse.json({ error: 'Forbidden — butuh role manager' }, { status: 403 });
+      return forbidden('Forbidden — butuh role manager');
     }
 
     // Validate transaction_id juga milik bisnis yang sama
@@ -67,7 +68,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       .eq('business_id', bankRow.business_id)
       .single();
     if (txErr || !tx) {
-      return NextResponse.json({ error: 'Transaksi tidak ditemukan di bisnis ini' }, { status: 404 });
+      return notFound('Transaksi tidak ditemukan di bisnis ini');
     }
 
     // Update bank line

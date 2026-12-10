@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { badRequest, unauthorized } from '@/lib/api/server/responses';
 import { z } from 'zod';
 import { getAuthenticatedUser } from '@/lib/supabase-server';
 import {
@@ -58,14 +59,14 @@ tidak yakin apakah informasimu masih berlaku per tanggal hari ini.`;
 export async function POST(req: NextRequest) {
   const user = await getAuthenticatedUser();
   if (!user) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    return unauthorized();
   }
 
   let body: unknown;
   try {
     body = await req.json();
   } catch {
-    return NextResponse.json({ error: 'Invalid JSON' }, { status: 400 });
+    return badRequest('Invalid JSON');
   }
 
   const parsed = bodySchema.safeParse(body);

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { forbidden, unauthorized } from '@/lib/api/server/responses';
 import { revalidateTag } from 'next/cache';
 import { canManageBusiness, createAdminClient, createServerClient, getAuthenticatedUser } from '@/lib/supabase-server';
 import { publicSlugCacheTag } from '@/lib/publicPageCache';
@@ -28,13 +29,13 @@ export async function POST(
   { params }: { params: Promise<{ businessId: string }> }
 ) {
   const user = await getAuthenticatedUser();
-  if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  if (!user) return unauthorized();
 
   const { businessId } = await params;
 
   const server = await createServerClient();
   if (!(await canManageBusiness(server, user.id, businessId))) {
-    return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    return forbidden();
   }
 
   const supabase = createAdminClient();

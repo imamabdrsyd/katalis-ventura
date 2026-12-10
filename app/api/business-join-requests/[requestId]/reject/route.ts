@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { forbidden, notFound, unauthorized } from '@/lib/api/server/responses';
 import { canManageBusiness, createServerClient, createAdminClient, getAuthenticatedUser } from '@/lib/supabase-server';
 
 export async function POST(
@@ -10,7 +11,7 @@ export async function POST(
 
     const user = await getAuthenticatedUser();
     if (!user) {
-      return NextResponse.json({ error: 'Tidak terautentikasi' }, { status: 401 });
+      return unauthorized('Tidak terautentikasi');
     }
 
     const supabase = await createServerClient();
@@ -24,12 +25,12 @@ export async function POST(
       .single();
 
     if (fetchErr || !req) {
-      return NextResponse.json({ error: 'Permintaan tidak ditemukan' }, { status: 404 });
+      return notFound('Permintaan tidak ditemukan');
     }
 
     const business = Array.isArray(req.businesses) ? req.businesses[0] : req.businesses;
     if (!business || !(await canManageBusiness(supabase, user.id, req.business_id))) {
-      return NextResponse.json({ error: 'Anda tidak memiliki akses untuk mengelola bisnis ini' }, { status: 403 });
+      return forbidden('Anda tidak memiliki akses untuk mengelola bisnis ini');
     }
 
     if (req.status !== 'pending') {

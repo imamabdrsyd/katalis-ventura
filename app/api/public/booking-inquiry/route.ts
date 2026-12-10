@@ -13,6 +13,7 @@
  */
 
 import { NextRequest, NextResponse } from 'next/server';
+import { badRequest, notFound } from '@/lib/api/server/responses';
 import { createAdminClient } from '@/lib/supabase-server';
 import { isAccommodationSector } from '@/lib/businessSectors';
 import { buildUnitBaseRates, quoteStayV2, type RateOverride } from '@/lib/rates';
@@ -35,16 +36,16 @@ export async function POST(req: NextRequest) {
   const checkIn = body?.check_in?.trim();
   const checkOut = body?.check_out?.trim();
   if (!slug || !checkIn || !checkOut) {
-    return NextResponse.json({ error: 'Data tidak lengkap' }, { status: 400 });
+    return badRequest('Data tidak lengkap');
   }
   // Validasi tanggal dasar (YYYY-MM-DD, checkout > checkin, rentang wajar).
   const dateRe = /^\d{4}-\d{2}-\d{2}$/;
   if (!dateRe.test(checkIn) || !dateRe.test(checkOut) || checkOut <= checkIn) {
-    return NextResponse.json({ error: 'Tanggal tidak valid' }, { status: 400 });
+    return badRequest('Tanggal tidak valid');
   }
   const nights = Math.round((Date.parse(checkOut) - Date.parse(checkIn)) / 86_400_000);
   if (nights < 1 || nights > MAX_NIGHTS) {
-    return NextResponse.json({ error: 'Rentang tanggal tidak valid' }, { status: 400 });
+    return badRequest('Rentang tanggal tidak valid');
   }
 
   const admin = createAdminClient();
@@ -56,7 +57,7 @@ export async function POST(req: NextRequest) {
     .eq('slug', slug)
     .eq('is_published', true)
     .maybeSingle();
-  if (!oc) return NextResponse.json({ error: 'Bisnis tidak ditemukan' }, { status: 404 });
+  if (!oc) return notFound('Bisnis tidak ditemukan');
 
   const businessId = oc.business_id as string;
 

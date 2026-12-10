@@ -1,30 +1,24 @@
 export const dynamic = 'force-dynamic';
 import { NextResponse } from 'next/server';
-import { createServerClient } from '@/lib/supabase-server';
-import { getAuthenticatedUser } from '@/lib/supabase-server';
+import { createServerClient, getAuthenticatedUser, getBusinessRoleForUser } from '@/lib/supabase-server';
+import { badRequest, forbidden, unauthorized } from '@/lib/api/server/responses';
 
 import { getSessions, deleteSession } from '@/lib/ai/memory';
 
 export async function GET(req: Request) {
   try {
     const user = await getAuthenticatedUser();
-    if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    if (!user) return unauthorized();
 
     const { searchParams } = new URL(req.url);
     const businessId = searchParams.get('businessId');
 
     if (!businessId) {
-      return NextResponse.json({ error: 'Missing businessId' }, { status: 400 });
+      return badRequest('Missing businessId');
     }
 
     const supabase = await createServerClient();
-    const { data: roleData } = await supabase
-      .from('user_business_roles')
-      .select('role')
-      .eq('user_id', user.id)
-      .eq('business_id', businessId)
-      .single();
-    if (!roleData) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    if (!(await getBusinessRoleForUser(supabase, user.id, businessId))) return forbidden();
 
     const sessions = await getSessions(businessId, user.id);
     return NextResponse.json({ sessions });
@@ -37,27 +31,21 @@ export async function GET(req: Request) {
 export async function DELETE(req: Request) {
   try {
     const user = await getAuthenticatedUser();
-    if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    if (!user) return unauthorized();
 
     const { searchParams } = new URL(req.url);
     const businessId = searchParams.get('businessId');
     const sessionId = searchParams.get('sessionId');
 
     if (!businessId || !sessionId) {
-      return NextResponse.json({ error: 'Missing businessId or sessionId' }, { status: 400 });
+      return badRequest('Missing businessId or sessionId');
     }
 
     const supabase = await createServerClient();
-    const { data: roleData } = await supabase
-      .from('user_business_roles')
-      .select('role')
-      .eq('user_id', user.id)
-      .eq('business_id', businessId)
-      .single();
-    if (!roleData) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    if (!(await getBusinessRoleForUser(supabase, user.id, businessId))) return forbidden();
 
     const ok = await deleteSession(businessId, user.id, sessionId);
-    if (!ok) return NextResponse.json({ error: 'Failed to delete session' }, { status: 400 });
+    if (!ok) return badRequest('Failed to delete session');
 
     return NextResponse.json({ success: true });
   } catch (err) {

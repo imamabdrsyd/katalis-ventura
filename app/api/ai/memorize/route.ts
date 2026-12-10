@@ -1,29 +1,23 @@
 import { NextResponse } from 'next/server';
-import { createServerClient } from '@/lib/supabase-server';
-import { getAuthenticatedUser } from '@/lib/supabase-server';
+import { createServerClient, getAuthenticatedUser, getBusinessRoleForUser } from '@/lib/supabase-server';
+import { badRequest, forbidden, unauthorized } from '@/lib/api/server/responses';
 
 import { saveManualMemory } from '@/lib/ai/memory';
 
 export async function POST(req: Request) {
   try {
     const user = await getAuthenticatedUser();
-    if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    if (!user) return unauthorized();
 
     const body = await req.json();
     const { businessId, messages } = body;
 
     if (!businessId || !Array.isArray(messages) || messages.length === 0) {
-      return NextResponse.json({ error: 'Invalid payload' }, { status: 400 });
+      return badRequest('Invalid payload');
     }
 
     const supabase = await createServerClient();
-    const { data: roleData } = await supabase
-      .from('user_business_roles')
-      .select('role')
-      .eq('user_id', user.id)
-      .eq('business_id', businessId)
-      .single();
-    if (!roleData) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    if (!(await getBusinessRoleForUser(supabase, user.id, businessId))) return forbidden();
 
     // Rangkum pesan menjadi sebuah string teks untuk disimpan
     // Pada fase 1, kita format menjadi teks transcript. Di fase 2 bisa di-summarize oleh LLM.
@@ -33,7 +27,7 @@ export async function POST(req: Request) {
       .join('\n\n');
 
     if (!transcript) {
-      return NextResponse.json({ error: 'No valid text messages to memorize' }, { status: 400 });
+      return badRequest('No valid text messages to memorize');
     }
 
     await saveManualMemory(businessId, user.id, transcript, {

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { badRequest, forbidden, unauthorized } from '@/lib/api/server/responses';
 import { canManageBusiness, getAuthenticatedUser, createAdminClient, createServerClient } from '@/lib/supabase-server';
 
 const MAX_SIZE = 5 * 1024 * 1024; // 5MB
@@ -11,25 +12,25 @@ export async function POST(
   { params }: { params: Promise<{ businessId: string }> }
 ) {
   const user = await getAuthenticatedUser();
-  if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  if (!user) return unauthorized();
 
   const { businessId } = await params;
   const supabase = createAdminClient();
   const server = await createServerClient();
 
   if (!(await canManageBusiness(server, user.id, businessId))) {
-    return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    return forbidden();
   }
 
   const formData = await req.formData();
   const file = (formData as any).get('file') as File | null;
-  if (!file) return NextResponse.json({ error: 'File tidak ditemukan' }, { status: 400 });
+  if (!file) return badRequest('File tidak ditemukan');
 
   if (!ALLOWED_TYPES.includes(file.type)) {
-    return NextResponse.json({ error: 'Format file tidak didukung. Gunakan JPG, PNG, atau WebP.' }, { status: 400 });
+    return badRequest('Format file tidak didukung. Gunakan JPG, PNG, atau WebP.');
   }
   if (file.size > MAX_SIZE) {
-    return NextResponse.json({ error: 'Ukuran file maksimal 5MB' }, { status: 400 });
+    return badRequest('Ukuran file maksimal 5MB');
   }
 
   const ext = file.name.split('.').pop() ?? 'jpg';

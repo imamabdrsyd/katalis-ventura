@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { badRequest, forbidden, unauthorized } from '@/lib/api/server/responses';
 import { canManageBusiness, getAuthenticatedUser, createServerClient } from '@/lib/supabase-server';
 import { getShopeeAuthUrl } from '@/lib/ecommerce/shopee/auth';
 import { businessIdSchema } from '@/lib/validations';
@@ -11,23 +12,23 @@ import { businessIdSchema } from '@/lib/validations';
 export async function GET(request: NextRequest) {
   const user = await getAuthenticatedUser();
   if (!user) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    return unauthorized();
   }
 
   const businessId = request.nextUrl.searchParams.get('businessId');
   if (!businessId) {
-    return NextResponse.json({ error: 'businessId is required' }, { status: 400 });
+    return badRequest('businessId is required');
   }
 
   const parsed = businessIdSchema.safeParse(businessId);
   if (!parsed.success) {
-    return NextResponse.json({ error: 'Invalid business ID' }, { status: 400 });
+    return badRequest('Invalid business ID');
   }
 
   // Verifikasi user adalah manager bisnis ini
   const supabase = await createServerClient();
   if (!(await canManageBusiness(supabase, user.id, businessId))) {
-    return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    return forbidden();
   }
 
   // Callback URL — sertakan businessId sebagai query param

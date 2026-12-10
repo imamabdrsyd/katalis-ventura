@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { unauthorized } from '@/lib/api/server/responses';
 import { getAuthenticatedUser } from '@/lib/supabase-server';
 import {
   buildGoogleAuthUrl,
@@ -24,7 +25,7 @@ import {
 export async function GET(request: NextRequest) {
   const user = await getAuthenticatedUser();
   if (!user) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    return unauthorized();
   }
 
   if (!process.env.GOOGLE_OAUTH_CLIENT_ID || !process.env.GOOGLE_OAUTH_STATE_SECRET) {

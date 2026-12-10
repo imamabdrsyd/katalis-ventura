@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { badRequest, forbidden, notFound, unauthorized } from '@/lib/api/server/responses';
 import { canManageBusiness, getAuthenticatedUser, createServerClient } from '@/lib/supabase-server';
 import { sendLeadReplySchema } from '@/lib/validations';
 import { sendWhatsAppMessage, getWhatsAppCredentials } from '@/lib/whatsapp';
@@ -16,14 +17,14 @@ async function handleReplyPost(request: NextRequest) {
   try {
     const user = await getAuthenticatedUser();
     if (!user) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+      return unauthorized();
     }
 
     let body: unknown;
     try {
       body = await request.json();
     } catch {
-      return NextResponse.json({ error: 'Invalid JSON' }, { status: 400 });
+      return badRequest('Invalid JSON');
     }
 
     const parsed = sendLeadReplySchema.safeParse(body);
@@ -48,11 +49,11 @@ async function handleReplyPost(request: NextRequest) {
       return NextResponse.json({ error: leadError.message }, { status: 500 });
     }
     if (!lead) {
-      return NextResponse.json({ error: 'Lead tidak ditemukan' }, { status: 404 });
+      return notFound('Lead tidak ditemukan');
     }
 
     if (!(await canManageBusiness(supabase, user.id, lead.business_id))) {
-      return NextResponse.json({ error: 'Hanya manager yang bisa membalas' }, { status: 403 });
+      return forbidden('Hanya manager yang bisa membalas');
     }
 
     if (lead.channel !== 'whatsapp') {

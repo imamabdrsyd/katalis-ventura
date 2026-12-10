@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { forbidden, unauthorized } from '@/lib/api/server/responses';
 import { z } from 'zod';
 import {
   createServerClient,
@@ -25,7 +26,7 @@ const querySchema = z.object({
 export async function GET(req: NextRequest) {
   return withRouteTiming(req, '/api/bank-transactions', async () => {
     const user = await getAuthenticatedUser();
-    if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    if (!user) return unauthorized();
 
     const { searchParams } = new URL(req.url);
     const parsed = querySchema.safeParse({
@@ -44,7 +45,7 @@ export async function GET(req: NextRequest) {
 
     const supabase = await createServerClient();
     const role = await getBusinessRoleForUser(supabase, user.id, business_id);
-    if (!role) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    if (!role) return forbidden();
 
     let query = supabase
       .from('bank_transactions')

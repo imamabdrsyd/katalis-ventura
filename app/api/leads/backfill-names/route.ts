@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { badRequest, forbidden, unauthorized } from '@/lib/api/server/responses';
 import { canManageBusiness, getAuthenticatedUser, createServerClient } from '@/lib/supabase-server';
 import { findActiveIntegration } from '@/lib/leads';
 import { getInstagramSenderName } from '@/lib/instagram/api';
@@ -20,23 +21,23 @@ const MAX_PER_RUN = 100;
 
 export async function POST(request: NextRequest) {
   const user = await getAuthenticatedUser();
-  if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  if (!user) return unauthorized();
 
   let body: { businessId?: string };
   try {
     body = await request.json();
   } catch {
-    return NextResponse.json({ error: 'Invalid JSON' }, { status: 400 });
+    return badRequest('Invalid JSON');
   }
 
   const businessId = body.businessId;
   if (!businessId) {
-    return NextResponse.json({ error: 'businessId wajib diisi' }, { status: 400 });
+    return badRequest('businessId wajib diisi');
   }
 
   const supabase = await createServerClient();
   if (!(await canManageBusiness(supabase, user.id, businessId))) {
-    return NextResponse.json({ error: 'Hanya manager yang bisa menjalankan ini' }, { status: 403 });
+    return forbidden('Hanya manager yang bisa menjalankan ini');
   }
 
   const integration = await findActiveIntegration(supabase, {
@@ -44,12 +45,12 @@ export async function POST(request: NextRequest) {
     channel: 'instagram',
   });
   if (!integration) {
-    return NextResponse.json({ error: 'Instagram belum terhubung' }, { status: 400 });
+    return badRequest('Instagram belum terhubung');
   }
 
   const token = await getFreshToken(supabase, integration);
   if (!token) {
-    return NextResponse.json({ error: 'Token Instagram tidak tersedia' }, { status: 400 });
+    return badRequest('Token Instagram tidak tersedia');
   }
 
   // Nama fallback numerik: "@123..." atau "123...". PostgREST tidak punya regex,

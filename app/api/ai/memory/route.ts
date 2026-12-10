@@ -1,31 +1,25 @@
 export const dynamic = 'force-dynamic';
 import { NextResponse } from 'next/server';
-import { createServerClient } from '@/lib/supabase-server';
-import { getAuthenticatedUser } from '@/lib/supabase-server';
+import { createServerClient, getAuthenticatedUser, getBusinessRoleForUser } from '@/lib/supabase-server';
+import { badRequest, forbidden, unauthorized } from '@/lib/api/server/responses';
 
 import { loadSession, saveMessages } from '@/lib/ai/memory';
 
 export async function GET(req: Request) {
   try {
     const user = await getAuthenticatedUser();
-    if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    if (!user) return unauthorized();
 
     const { searchParams } = new URL(req.url);
     const businessId = searchParams.get('businessId');
     const sessionId = searchParams.get('sessionId');
 
     if (!businessId || !sessionId) {
-      return NextResponse.json({ error: 'Missing businessId or sessionId' }, { status: 400 });
+      return badRequest('Missing businessId or sessionId');
     }
 
     const supabase = await createServerClient();
-    const { data: roleData } = await supabase
-      .from('user_business_roles')
-      .select('role')
-      .eq('user_id', user.id)
-      .eq('business_id', businessId)
-      .single();
-    if (!roleData) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    if (!(await getBusinessRoleForUser(supabase, user.id, businessId))) return forbidden();
 
     const messages = await loadSession(businessId, user.id, sessionId);
     return NextResponse.json({ messages });
@@ -38,23 +32,17 @@ export async function GET(req: Request) {
 export async function POST(req: Request) {
   try {
     const user = await getAuthenticatedUser();
-    if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    if (!user) return unauthorized();
 
     const body = await req.json();
     const { businessId, sessionId, messages } = body;
 
     if (!businessId || !sessionId || !Array.isArray(messages)) {
-      return NextResponse.json({ error: 'Invalid payload' }, { status: 400 });
+      return badRequest('Invalid payload');
     }
 
     const supabase = await createServerClient();
-    const { data: roleData } = await supabase
-      .from('user_business_roles')
-      .select('role')
-      .eq('user_id', user.id)
-      .eq('business_id', businessId)
-      .single();
-    if (!roleData) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    if (!(await getBusinessRoleForUser(supabase, user.id, businessId))) return forbidden();
 
     // Validate messages shape
     const validMessages = messages.filter(m => m.role && m.content).map(m => ({

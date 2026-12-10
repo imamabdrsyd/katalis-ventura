@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { forbidden, unauthorized } from '@/lib/api/server/responses';
 import { canManageBusiness, getAuthenticatedUser, createAdminClient, createServerClient } from '@/lib/supabase-server';
 import { isSafeLinkUrl } from '@/lib/utils/urlSafety';
 import { z } from 'zod';
@@ -51,7 +52,7 @@ export async function PATCH(
   { params }: { params: Promise<{ linkId: string }> }
 ) {
   const user = await getAuthenticatedUser();
-  if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  if (!user) return unauthorized();
 
   const { linkId } = await params;
   const body = await req.json();
@@ -61,7 +62,7 @@ export async function PATCH(
   }
 
   if (!(await verifyManagerOwnsLink(user.id, linkId))) {
-    return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    return forbidden();
   }
 
   const supabase = createAdminClient();
@@ -83,12 +84,12 @@ export async function DELETE(
   { params }: { params: Promise<{ linkId: string }> }
 ) {
   const user = await getAuthenticatedUser();
-  if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  if (!user) return unauthorized();
 
   const { linkId } = await params;
 
   if (!(await verifyManagerOwnsLink(user.id, linkId))) {
-    return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    return forbidden();
   }
 
   const supabase = createAdminClient();

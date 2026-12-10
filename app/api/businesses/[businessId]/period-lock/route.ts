@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { badRequest, forbidden, unauthorized } from '@/lib/api/server/responses';
 import { canManageBusiness, getAuthenticatedUser, createServerClient } from '@/lib/supabase-server';
 import { z } from 'zod';
 
@@ -18,7 +19,7 @@ export async function PUT(request: NextRequest, { params }: RouteParams) {
   try {
     const user = await getAuthenticatedUser();
     if (!user) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+      return unauthorized();
     }
 
     const { businessId } = await params;
@@ -26,20 +27,14 @@ export async function PUT(request: NextRequest, { params }: RouteParams) {
     const body = await request.json();
     const parsed = periodLockSchema.safeParse(body);
     if (!parsed.success) {
-      return NextResponse.json(
-        { error: 'Format tanggal tidak valid. Gunakan YYYY-MM-DD.' },
-        { status: 400 }
-      );
+      return badRequest('Format tanggal tidak valid. Gunakan YYYY-MM-DD.');
     }
 
     const supabase = await createServerClient();
 
     // Only business managers/superadmin members can set period lock
     if (!(await canManageBusiness(supabase, user.id, businessId))) {
-      return NextResponse.json(
-        { error: 'Hanya business manager yang dapat mengatur period lock' },
-        { status: 403 }
-      );
+      return forbidden('Hanya business manager yang dapat mengatur period lock');
     }
 
     const { data, error } = await supabase

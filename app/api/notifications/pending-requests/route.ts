@@ -1,11 +1,12 @@
 import { NextResponse } from 'next/server';
+import { unauthorized } from '@/lib/api/server/responses';
 import { createAdminClient, getAuthenticatedUser } from '@/lib/supabase-server';
 
 export async function GET() {
   try {
     const user = await getAuthenticatedUser();
     if (!user) {
-      return NextResponse.json({ error: 'Tidak terautentikasi' }, { status: 401 });
+      return unauthorized('Tidak terautentikasi');
     }
 
     const supabase = createAdminClient();

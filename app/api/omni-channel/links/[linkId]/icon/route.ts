@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { badRequest, forbidden, unauthorized } from '@/lib/api/server/responses';
 import { canManageBusiness, getAuthenticatedUser, createAdminClient, createServerClient } from '@/lib/supabase-server';
 
 const MAX_SIZE = 2 * 1024 * 1024; // 2MB
@@ -27,22 +28,22 @@ export async function POST(
   { params }: { params: Promise<{ linkId: string }> }
 ) {
   const user = await getAuthenticatedUser();
-  if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  if (!user) return unauthorized();
 
   const { linkId } = await params;
   if (!(await verifyManagerOwnsLink(user.id, linkId))) {
-    return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    return forbidden();
   }
 
   const formData = await req.formData();
   const file = (formData as any).get('file') as File | null;
-  if (!file) return NextResponse.json({ error: 'File tidak ditemukan' }, { status: 400 });
+  if (!file) return badRequest('File tidak ditemukan');
 
   if (!ALLOWED_TYPES.includes(file.type)) {
-    return NextResponse.json({ error: 'Format file tidak didukung. Gunakan JPG, PNG, WebP, atau GIF.' }, { status: 400 });
+    return badRequest('Format file tidak didukung. Gunakan JPG, PNG, WebP, atau GIF.');
   }
   if (file.size > MAX_SIZE) {
-    return NextResponse.json({ error: 'Ukuran file maksimal 2MB' }, { status: 400 });
+    return badRequest('Ukuran file maksimal 2MB');
   }
 
   const supabase = createAdminClient();

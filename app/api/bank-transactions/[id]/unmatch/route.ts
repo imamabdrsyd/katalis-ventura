@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { forbidden, notFound, unauthorized } from '@/lib/api/server/responses';
 import {
   createServerClient,
   getAuthenticatedUser,
@@ -17,7 +18,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     const { id: bankTxId } = await params;
 
     const user = await getAuthenticatedUser();
-    if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    if (!user) return unauthorized();
 
     const supabase = await createServerClient();
 
@@ -27,12 +28,12 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       .eq('id', bankTxId)
       .single();
     if (bankErr || !bankRow) {
-      return NextResponse.json({ error: 'Bank transaction tidak ditemukan' }, { status: 404 });
+      return notFound('Bank transaction tidak ditemukan');
     }
 
     const role = await getBusinessRoleForUser(supabase, user.id, bankRow.business_id);
     if (!role || !['business_manager', 'both', 'superadmin'].includes(role)) {
-      return NextResponse.json({ error: 'Forbidden — butuh role manager' }, { status: 403 });
+      return forbidden('Forbidden — butuh role manager');
     }
 
     const prevMatchedTxId = bankRow.matched_transaction_id;

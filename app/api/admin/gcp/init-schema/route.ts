@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { forbidden, unauthorized } from '@/lib/api/server/responses';
 import { getAuthenticatedUser, createServerClient } from '@/lib/supabase-server';
 import { isSuperadminRole } from '@/lib/roles';
 import { initGcpSchema } from '@/lib/gcpSchema';
@@ -6,7 +7,7 @@ import { initGcpSchema } from '@/lib/gcpSchema';
 export async function POST() {
   const user = await getAuthenticatedUser();
   if (!user) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    return unauthorized();
   }
 
   // DDL platform-level (CREATE EXTENSION/TABLE pada GCP analytics DB bersama) —
@@ -19,7 +20,7 @@ export async function POST() {
     .single();
 
   if (!isSuperadminRole(profile?.default_role)) {
-    return NextResponse.json({ error: 'Forbidden: hanya superadmin yang boleh inisialisasi skema GCP.' }, { status: 403 });
+    return forbidden('Forbidden: hanya superadmin yang boleh inisialisasi skema GCP.');
   }
 
   try {

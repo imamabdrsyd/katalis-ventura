@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { unauthorized } from '@/lib/api/server/responses';
 import { getAuthenticatedUser } from '@/lib/supabase-server';
 import { getGoogleConnectionStatus, disconnectGoogle } from '@/lib/google/connection';
 
@@ -11,7 +12,7 @@ import { getGoogleConnectionStatus, disconnectGoogle } from '@/lib/google/connec
 export async function GET() {
   const user = await getAuthenticatedUser();
   if (!user) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    return unauthorized();
   }
 
   try {
@@ -33,7 +34,7 @@ export async function GET() {
 export async function DELETE() {
   const user = await getAuthenticatedUser();
   if (!user) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    return unauthorized();
   }
 
   try {

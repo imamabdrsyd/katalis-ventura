@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { badRequest, unauthorized } from '@/lib/api/server/responses';
 import { createServerClient } from '@/lib/supabase-server';
 import { getVertexTokenAndProject } from '@/lib/ai/vertexAuth';
 import { insertKnowledgeChunk } from '@/lib/ai/knowledge';
@@ -139,7 +140,7 @@ export async function POST(req: NextRequest) {
     const { data: { user }, error: userError } = await supabase.auth.getUser();
 
     if (userError || !user) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+      return unauthorized();
     }
 
     const formData = await req.formData();
@@ -147,7 +148,7 @@ export async function POST(req: NextRequest) {
     const businessId = formData.get('businessId') as string;
 
     if (!file || !businessId) {
-      return NextResponse.json({ error: 'File atau businessId hilang' }, { status: 400 });
+      return badRequest('File atau businessId hilang');
     }
 
     const auth = await getVertexTokenAndProject();
@@ -167,7 +168,7 @@ export async function POST(req: NextRequest) {
     }
 
     if (!extractedText.trim()) {
-      return NextResponse.json({ error: 'Dokumen kosong atau tidak terbaca' }, { status: 400 });
+      return badRequest('Dokumen kosong atau tidak terbaca');
     }
 
     // Chunking text

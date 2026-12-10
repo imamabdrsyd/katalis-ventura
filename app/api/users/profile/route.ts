@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { badRequest, forbidden, unauthorized } from '@/lib/api/server/responses';
 import { getAuthenticatedUser, createServerClient } from '@/lib/supabase-server';
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -17,12 +18,12 @@ const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12
 export async function GET(request: NextRequest) {
   const user = await getAuthenticatedUser();
   if (!user) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    return unauthorized();
   }
 
   const userId = request.nextUrl.searchParams.get('userId');
   if (!userId || !UUID_REGEX.test(userId)) {
-    return NextResponse.json({ error: 'Invalid user ID' }, { status: 400 });
+    return badRequest('Invalid user ID');
   }
 
   const supabase = await createServerClient();
@@ -36,7 +37,7 @@ export async function GET(request: NextRequest) {
 
     const businessIds = (myBusinesses ?? []).map((r) => r.business_id);
     if (businessIds.length === 0) {
-      return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+      return forbidden();
     }
 
     const [sharedRoleRes, createdBusinessRes] = await Promise.all([
@@ -59,7 +60,7 @@ export async function GET(request: NextRequest) {
       (createdBusinessRes.data?.length ?? 0) > 0;
 
     if (!shared) {
-      return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+      return forbidden();
     }
   }
 

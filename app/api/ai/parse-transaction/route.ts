@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { badRequest, forbidden, unauthorized } from '@/lib/api/server/responses';
 import { z } from 'zod';
 import { createServerClient, getAuthenticatedUser, getBusinessRoleForUser } from '@/lib/supabase-server';
 import { isManagerRole } from '@/lib/roles';
@@ -35,14 +36,14 @@ type ParsedDraft = {
 export async function POST(req: NextRequest) {
   const user = await getAuthenticatedUser();
   if (!user) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    return unauthorized();
   }
 
   let body: unknown;
   try {
     body = await req.json();
   } catch {
-    return NextResponse.json({ error: 'Invalid JSON' }, { status: 400 });
+    return badRequest('Invalid JSON');
   }
 
   const parsed = bodySchema.safeParse(body);
@@ -56,11 +57,11 @@ export async function POST(req: NextRequest) {
   const supabase = await createServerClient();
   const role = await getBusinessRoleForUser(supabase, user.id, business_id);
   if (!role) {
-    return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    return forbidden();
   }
   // Hanya manager yang boleh input transaksi (investor read-only)
   if (!isManagerRole(role)) {
-    return NextResponse.json({ error: 'Hanya manager yang bisa input transaksi' }, { status: 403 });
+    return forbidden('Hanya manager yang bisa input transaksi');
   }
 
   const { data: accountsData } = await supabase

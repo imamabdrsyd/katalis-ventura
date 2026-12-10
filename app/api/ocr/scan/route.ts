@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { badRequest, forbidden, unauthorized } from '@/lib/api/server/responses';
 import { z } from 'zod';
 import {
   createServerClient,
@@ -55,7 +56,7 @@ export async function POST(req: NextRequest) {
   return withRouteTiming(req, '/api/ocr/scan', async () => {
     const user = await getAuthenticatedUser();
     if (!user) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+      return unauthorized();
     }
 
     const contentType = req.headers.get('content-type') ?? '';
@@ -71,18 +72,18 @@ export async function POST(req: NextRequest) {
       try {
         form = await req.formData();
       } catch {
-        return NextResponse.json({ error: 'Form data tidak valid' }, { status: 400 });
+        return badRequest('Form data tidak valid');
       }
 
       const businessIdRaw = form.get('business_id');
       businessId = typeof businessIdRaw === 'string' ? businessIdRaw : '';
       if (!z.string().uuid().safeParse(businessId).success) {
-        return NextResponse.json({ error: 'business_id harus UUID valid' }, { status: 400 });
+        return badRequest('business_id harus UUID valid');
       }
 
       const file = form.get('file');
       if (!(file instanceof Blob)) {
-        return NextResponse.json({ error: 'file wajib disertakan' }, { status: 400 });
+        return badRequest('file wajib disertakan');
       }
       if (file.size > OCR_DOWNLOAD_MAX_BYTES) {
         return NextResponse.json({ error: 'Ukuran gambar melebihi 10MB' }, { status: 413 });
@@ -96,7 +97,7 @@ export async function POST(req: NextRequest) {
       const supabase = await createServerClient();
       const role = await getBusinessRoleForUser(supabase, user.id, businessId);
       if (!role) {
-        return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+        return forbidden();
       }
 
       imageBuffer = Buffer.from(await file.arrayBuffer());
@@ -107,7 +108,7 @@ export async function POST(req: NextRequest) {
       try {
         body = await req.json();
       } catch {
-        return NextResponse.json({ error: 'Body harus JSON valid' }, { status: 400 });
+        return badRequest('Body harus JSON valid');
       }
 
       const parsed = bodySchema.safeParse(body);
@@ -125,7 +126,7 @@ export async function POST(req: NextRequest) {
       const supabase = await createServerClient();
       const role = await getBusinessRoleForUser(supabase, user.id, business_id);
       if (!role) {
-        return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+        return forbidden();
       }
 
       try {
@@ -137,10 +138,7 @@ export async function POST(req: NextRequest) {
           return NextResponse.json({ error: err.message }, { status: err.status });
         }
         console.error('[ocr/scan] download error:', err);
-        return NextResponse.json(
-          { error: 'Gagal mengunduh gambar' },
-          { status: 400 }
-        );
+        return badRequest('Gagal mengunduh gambar');
       }
     }
 

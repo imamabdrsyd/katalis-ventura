@@ -1,5 +1,6 @@
 import { timingSafeEqual } from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
+import { badRequest, unauthorized } from '@/lib/api/server/responses';
 import { createAdminClient } from '@/lib/supabase-server';
 import { inboundWebhookSchema } from '@/lib/validations';
 import {
@@ -37,14 +38,14 @@ function verifySecret(received: string | null): boolean {
 
 async function handleInboundPost(request: NextRequest) {
   if (!verifySecret(request.headers.get('x-webhook-secret'))) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    return unauthorized();
   }
 
   let body: unknown;
   try {
     body = await request.json();
   } catch {
-    return NextResponse.json({ error: 'Invalid JSON' }, { status: 400 });
+    return badRequest('Invalid JSON');
   }
 
   const parsed = inboundWebhookSchema.safeParse(body);

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { badRequest, forbidden, unauthorized } from '@/lib/api/server/responses';
 import { z } from 'zod';
 import {
   createServerClient,
@@ -38,25 +39,22 @@ export async function POST(req: NextRequest) {
   return withRouteTiming(req, '/api/bank-statements/parse', async () => {
     const user = await getAuthenticatedUser();
     if (!user) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+      return unauthorized();
     }
 
     let form: FormData;
     try {
       form = await req.formData();
     } catch {
-      return NextResponse.json({ error: 'Body harus multipart/form-data' }, { status: 400 });
+      return badRequest('Body harus multipart/form-data');
     }
 
     const file = form.get('file');
     if (!(file instanceof Blob)) {
-      return NextResponse.json({ error: 'File tidak ditemukan di form' }, { status: 400 });
+      return badRequest('File tidak ditemukan di form');
     }
     if (file.size > MAX_FILE_SIZE) {
-      return NextResponse.json(
-        { error: `File terlalu besar (max ${MAX_FILE_SIZE / 1024 / 1024} MB)` },
-        { status: 400 }
-      );
+      return badRequest(`File terlalu besar (max ${MAX_FILE_SIZE / 1024 / 1024} MB)`);
     }
 
     const meta = metadataSchema.safeParse({
@@ -75,7 +73,7 @@ export async function POST(req: NextRequest) {
     const supabase = await createServerClient();
     const role = await getBusinessRoleForUser(supabase, user.id, business_id);
     if (!role || !['business_manager', 'both', 'superadmin'].includes(role)) {
-      return NextResponse.json({ error: 'Forbidden — butuh role manager' }, { status: 403 });
+      return forbidden('Forbidden — butuh role manager');
     }
 
     const buffer = Buffer.from(await file.arrayBuffer());

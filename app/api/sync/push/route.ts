@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { badRequest, forbidden, unauthorized } from '@/lib/api/server/responses';
 import { canManageBusiness, getAuthenticatedUser, createServerClient } from '@/lib/supabase-server';
 import {
   businessIdSchema,
@@ -29,32 +30,26 @@ export async function POST(request: NextRequest) {
   try {
     const user = await getAuthenticatedUser();
     if (!user) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+      return unauthorized();
     }
 
     const body: PushPayload = await request.json();
     const { businessId, changes } = body;
 
     if (!businessId || !changes) {
-      return NextResponse.json(
-        { error: 'businessId and changes are required' },
-        { status: 400 }
-      );
+      return badRequest('businessId and changes are required');
     }
 
     const parsed = businessIdSchema.safeParse(businessId);
     if (!parsed.success) {
-      return NextResponse.json({ error: 'Invalid business ID format' }, { status: 400 });
+      return badRequest('Invalid business ID format');
     }
 
     const supabase = await createServerClient();
 
     // Verify user has manager access to this business.
     if (!(await canManageBusiness(supabase, user.id, parsed.data))) {
-      return NextResponse.json(
-        { error: 'Only business managers can push transactions' },
-        { status: 403 }
-      );
+      return forbidden('Only business managers can push transactions');
     }
 
     const conflicts = [];

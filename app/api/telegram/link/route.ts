@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { badRequest, forbidden, unauthorized } from '@/lib/api/server/responses';
 import { getAuthenticatedUser, createServerClient } from '@/lib/supabase-server';
 
 async function canUseTelegramBot(supabase: Awaited<ReturnType<typeof createServerClient>>, userId: string) {
@@ -20,11 +21,11 @@ async function canUseTelegramBot(supabase: Awaited<ReturnType<typeof createServe
 // GET — cek status koneksi Telegram user saat ini
 export async function GET() {
   const user = await getAuthenticatedUser();
-  if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  if (!user) return unauthorized();
 
   const supabase = await createServerClient();
   if (!(await canUseTelegramBot(supabase, user.id))) {
-    return NextResponse.json({ error: 'Telegram Bot hanya tersedia untuk Business Manager dan Super Admin' }, { status: 403 });
+    return forbidden('Telegram Bot hanya tersedia untuk Business Manager dan Super Admin');
   }
 
   const { data } = await supabase
@@ -39,17 +40,17 @@ export async function GET() {
 // PATCH — update preferensi (default_transaction_status)
 export async function PATCH(request: NextRequest) {
   const user = await getAuthenticatedUser();
-  if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  if (!user) return unauthorized();
 
   const body = await request.json().catch(() => ({}));
   const status = body?.default_transaction_status;
   if (status !== 'draft' && status !== 'posted') {
-    return NextResponse.json({ error: 'Status tidak valid' }, { status: 400 });
+    return badRequest('Status tidak valid');
   }
 
   const supabase = await createServerClient();
   if (!(await canUseTelegramBot(supabase, user.id))) {
-    return NextResponse.json({ error: 'Telegram Bot hanya tersedia untuk Business Manager dan Super Admin' }, { status: 403 });
+    return forbidden('Telegram Bot hanya tersedia untuk Business Manager dan Super Admin');
   }
 
   const { error } = await supabase
@@ -68,11 +69,11 @@ export async function PATCH(request: NextRequest) {
 // POST — generate link token baru
 export async function POST() {
   const user = await getAuthenticatedUser();
-  if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  if (!user) return unauthorized();
 
   const supabase = await createServerClient();
   if (!(await canUseTelegramBot(supabase, user.id))) {
-    return NextResponse.json({ error: 'Telegram Bot hanya tersedia untuk Business Manager dan Super Admin' }, { status: 403 });
+    return forbidden('Telegram Bot hanya tersedia untuk Business Manager dan Super Admin');
   }
 
   // Hapus token lama yang sudah kadaluarsa milik user ini
@@ -104,7 +105,7 @@ export async function POST() {
 // DELETE — putuskan koneksi Telegram
 export async function DELETE(_request: NextRequest) {
   const user = await getAuthenticatedUser();
-  if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  if (!user) return unauthorized();
 
   const supabase = await createServerClient();
   const { error } = await supabase

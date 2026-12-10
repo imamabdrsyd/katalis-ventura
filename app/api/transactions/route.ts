@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { badRequest, forbidden, unauthorized } from '@/lib/api/server/responses';
 import { canManageBusiness, getAuthenticatedUser, createServerClient } from '@/lib/supabase-server';
 import { assertPeriodOpen } from '@/lib/api/server/periodLock';
 import { createTransactionSchema, createMultiLineTransactionSchema, businessIdSchema } from '@/lib/validations';
@@ -12,17 +13,17 @@ export async function GET(request: NextRequest) {
   try {
     const user = await getAuthenticatedUser();
     if (!user) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+      return unauthorized();
     }
 
     const businessId = request.nextUrl.searchParams.get('businessId');
     if (!businessId) {
-      return NextResponse.json({ error: 'businessId is required' }, { status: 400 });
+      return badRequest('businessId is required');
     }
 
     const parsed = businessIdSchema.safeParse(businessId);
     if (!parsed.success) {
-      return NextResponse.json({ error: 'Invalid business ID format' }, { status: 400 });
+      return badRequest('Invalid business ID format');
     }
 
     const supabase = await createServerClient();
@@ -61,7 +62,7 @@ export async function POST(request: NextRequest) {
   try {
     const user = await getAuthenticatedUser();
     if (!user) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+      return unauthorized();
     }
 
     const body = await request.json();
@@ -85,7 +86,7 @@ export async function POST(request: NextRequest) {
       const supabase = await createServerClient();
 
       if (!(await canManageBusiness(supabase, user.id, parsed.data.business_id))) {
-        return NextResponse.json({ error: 'Only business managers can create transactions' }, { status: 403 });
+        return forbidden('Only business managers can create transactions');
       }
 
       const locked = await assertPeriodOpen(supabase, parsed.data.business_id, [parsed.data.date]);
@@ -97,10 +98,10 @@ export async function POST(request: NextRequest) {
         .from('accounts').select('id, business_id').in('id', accountIds);
 
       if (accsErr || !accs || accs.length !== accountIds.length) {
-        return NextResponse.json({ error: 'One or more accounts not found' }, { status: 400 });
+        return badRequest('One or more accounts not found');
       }
       if (!accs.every((a) => a.business_id === parsed.data.business_id)) {
-        return NextResponse.json({ error: 'All accounts must belong to the same business' }, { status: 400 });
+        return badRequest('All accounts must belong to the same business');
       }
 
       const totalDebit = parsed.data.journal_lines.reduce((s, l) => s + l.debit_amount, 0);
@@ -174,10 +175,7 @@ export async function POST(request: NextRequest) {
 
     // Verify user has write access to this business.
     if (!(await canManageBusiness(supabase, user.id, parsed.data.business_id))) {
-      return NextResponse.json(
-        { error: 'Only business managers can create transactions' },
-        { status: 403 }
-      );
+      return forbidden('Only business managers can create transactions');
     }
 
     const locked = await assertPeriodOpen(
@@ -196,20 +194,14 @@ export async function POST(request: NextRequest) {
         .in('id', [parsed.data.debit_account_id, parsed.data.credit_account_id]);
 
       if (accountsError || !accounts || accounts.length !== 2) {
-        return NextResponse.json(
-          { error: 'One or both accounts not found' },
-          { status: 400 }
-        );
+        return badRequest('One or both accounts not found');
       }
 
       const allBelongToBusiness = accounts.every(
         (acc) => acc.business_id === parsed.data.business_id
       );
       if (!allBelongToBusiness) {
-        return NextResponse.json(
-          { error: 'Accounts must belong to the same business' },
-          { status: 400 }
-        );
+        return badRequest('Accounts must belong to the same business');
       }
     }
 
@@ -222,10 +214,7 @@ export async function POST(request: NextRequest) {
         .maybeSingle();
 
       if (!contact || contact.business_id !== parsed.data.business_id) {
-        return NextResponse.json(
-          { error: 'Contact not found in this business' },
-          { status: 400 }
-        );
+        return badRequest('Contact not found in this business');
       }
     }
 

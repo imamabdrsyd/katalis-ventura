@@ -11,6 +11,7 @@
  */
 
 import { NextResponse } from 'next/server';
+import { notFound } from '@/lib/api/server/responses';
 import { loadPublicSession } from '@/lib/events/publicSession';
 
 export const dynamic = 'force-dynamic';
@@ -23,7 +24,7 @@ export async function GET(
   const result = await loadPublicSession(sessionId);
 
   if (!result) {
-    return NextResponse.json({ error: 'Event tidak ditemukan' }, { status: 404 });
+    return notFound('Event tidak ditemukan');
   }
 
   return NextResponse.json(

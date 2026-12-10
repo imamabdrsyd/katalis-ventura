@@ -8,6 +8,7 @@
  */
 
 import { NextRequest, NextResponse } from 'next/server';
+import { unauthorized } from '@/lib/api/server/responses';
 import { createAdminClient } from '@/lib/supabase-server';
 import { syncBusinessIcalFeeds } from '@/lib/api/icalSync';
 
@@ -20,7 +21,7 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: 'Cron belum dikonfigurasi.' }, { status: 503 });
   }
   if (req.headers.get('authorization') !== `Bearer ${cronSecret}`) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    return unauthorized();
   }
 
   const startedAt = Date.now();

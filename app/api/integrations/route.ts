@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { badRequest, forbidden, unauthorized } from '@/lib/api/server/responses';
 import { canManageBusiness, getAuthenticatedUser, createServerClient } from '@/lib/supabase-server';
 import { businessIdSchema, createChannelIntegrationSchema } from '@/lib/validations';
 import { toClientIntegration } from '@/lib/integrations/config';
@@ -13,13 +14,13 @@ import type { ChannelIntegration } from '@/types';
 export async function GET(request: NextRequest) {
   const user = await getAuthenticatedUser();
   if (!user) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    return unauthorized();
   }
 
   const businessId = request.nextUrl.searchParams.get('businessId');
   const parsed = businessIdSchema.safeParse(businessId);
   if (!parsed.success) {
-    return NextResponse.json({ error: 'Invalid business ID' }, { status: 400 });
+    return badRequest('Invalid business ID');
   }
 
   const supabase = await createServerClient();
@@ -47,14 +48,14 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   const user = await getAuthenticatedUser();
   if (!user) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    return unauthorized();
   }
 
   let body: unknown;
   try {
     body = await request.json();
   } catch {
-    return NextResponse.json({ error: 'Invalid JSON' }, { status: 400 });
+    return badRequest('Invalid JSON');
   }
 
   const parsed = createChannelIntegrationSchema.safeParse(body);
@@ -75,10 +76,7 @@ export async function POST(request: NextRequest) {
 
   const supabase = await createServerClient();
   if (!(await canManageBusiness(supabase, user.id, input.business_id))) {
-    return NextResponse.json(
-      { error: 'Hanya manager yang bisa mengaktifkan integrasi' },
-      { status: 403 }
-    );
+    return forbidden('Hanya manager yang bisa mengaktifkan integrasi');
   }
 
   // Manual upsert by (business_id, channel) — partial unique index tidak

@@ -1,5 +1,6 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
+import { badRequest, forbidden } from '@/lib/api/server/responses';
 import { handleInstagramEntry } from '@/lib/instagram';
 import type { InstagramWebhookPayload } from '@/lib/instagram';
 import { withRouteTiming } from '@/lib/api/server/timing';
@@ -15,7 +16,7 @@ function handleWebhookGet(request: NextRequest) {
 
   const expectedToken = process.env.INSTAGRAM_VERIFY_TOKEN;
   if (!expectedToken || mode !== 'subscribe' || verifyToken !== expectedToken || !challenge) {
-    return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    return forbidden();
   }
 
   return new NextResponse(challenge, {
@@ -46,14 +47,14 @@ async function handleWebhookPost(request: NextRequest) {
   const rawBody = await request.text();
 
   if (!verifySignature(rawBody, request.headers.get('x-hub-signature-256'))) {
-    return NextResponse.json({ error: 'Invalid signature' }, { status: 403 });
+    return forbidden('Invalid signature');
   }
 
   let payload: InstagramWebhookPayload;
   try {
     payload = JSON.parse(rawBody);
   } catch {
-    return NextResponse.json({ error: 'Invalid JSON' }, { status: 400 });
+    return badRequest('Invalid JSON');
   }
 
   // Selalu return 200 setelah signature valid — error dihandle internal (log),
