@@ -1,6 +1,8 @@
 /**
- * Shared Vertex AI authentication helper.
- * Extracted supaya bisa dipakai dari provider.ts dan agent-query route.
+ * Satu-satunya helper auth Vertex AI (Claude & Gemini di provider.ts, agent,
+ * OCR, pencarian, knowledge upload). Service account JSON ada di env
+ * GOOGLE_APPLICATION_CREDENTIALS_JSON; access token di-cache sampai mendekati
+ * kedaluwarsa supaya tidak exchange JWT di setiap request.
  */
 
 let _vertexToken: { token: string; expiresAt: number } | null = null;
@@ -21,6 +23,11 @@ function getVertexCredentials(): VertexCredentials | null {
   } catch {
     return null;
   }
+}
+
+/** Kredensial service account terbaca & lengkap (tanpa memanggil jaringan). */
+export function hasVertexCredentials(): boolean {
+  return getVertexCredentials() !== null;
 }
 
 export async function getVertexTokenAndProject(): Promise<{ token: string; projectId: string } | null> {
@@ -64,7 +71,10 @@ export async function getVertexTokenAndProject(): Promise<{ token: string; proje
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
       body: `grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Ajwt-bearer&assertion=${jwt}`,
     });
-    if (!tokenRes.ok) return null;
+    if (!tokenRes.ok) {
+      console.warn('[ai/vertexAuth] Vertex token exchange failed:', tokenRes.status);
+      return null;
+    }
 
     const tokenJson = await tokenRes.json() as { access_token: string; expires_in: number };
     _vertexToken = {
@@ -72,7 +82,8 @@ export async function getVertexTokenAndProject(): Promise<{ token: string; proje
       expiresAt: Date.now() + tokenJson.expires_in * 1000,
     };
     return { token: _vertexToken.token, projectId: creds.project_id };
-  } catch {
+  } catch (err) {
+    console.warn('[ai/vertexAuth] Vertex token error:', err);
     return null;
   }
 }

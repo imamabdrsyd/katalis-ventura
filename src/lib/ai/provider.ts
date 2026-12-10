@@ -15,6 +15,8 @@
  * - GROQ_PARSE_MODEL = llama-3.3-70b-versatile — parse transaksi, cepat
  */
 
+import { getVertexTokenAndProject, hasVertexCredentials } from './vertexAuth';
+
 export type AIProvider = 'gemini' | 'groq' | 'claude' | 'gemini-vertex';
 
 export interface AIMessage {
@@ -282,21 +284,12 @@ async function groqStream(
 
 // ─── Claude via Vertex AI ────────────────────────────────────────────────────
 //
-// Auth: service account JSON disimpan di env GOOGLE_APPLICATION_CREDENTIALS_JSON.
-// Token di-cache sampai expiry supaya tidak exchange setiap request.
+// Auth & cache token: ./vertexAuth (dipakai bersama Gemini Vertex, agent, OCR).
 
 const CLAUDE_CHAT_MODEL = 'claude-sonnet-4-6';
 const CLAUDE_PARSE_MODEL = CLAUDE_CHAT_MODEL;
 const VERTEX_REGION = 'global';
 const VERTEX_API_ENDPOINT = 'aiplatform.googleapis.com';
-
-let _vertexToken: { token: string; expiresAt: number } | null = null;
-
-interface VertexCredentials {
-  project_id: string;
-  client_email: string;
-  private_key: string;
-}
 
 export class AIProviderRequestError extends Error {
   constructor(
@@ -308,85 +301,6 @@ export class AIProviderRequestError extends Error {
     super(message);
     this.name = 'AIProviderRequestError';
   }
-}
-
-function getVertexCredentials(): VertexCredentials | null {
-  const credJson = process.env.GOOGLE_APPLICATION_CREDENTIALS_JSON;
-  if (!credJson) return null;
-
-  try {
-    const credentials = JSON.parse(credJson) as Partial<VertexCredentials>;
-    if (!credentials.project_id || !credentials.client_email || !credentials.private_key) {
-      return null;
-    }
-    return credentials as VertexCredentials;
-  } catch {
-    return null;
-  }
-}
-
-async function getVertexToken(): Promise<string | null> {
-  // Return cached token kalau masih valid (buffer 60 detik)
-  if (_vertexToken && Date.now() < _vertexToken.expiresAt - 60_000) {
-    return _vertexToken.token;
-  }
-
-  const creds = getVertexCredentials();
-  if (!creds) return null;
-
-  try {
-    // JWT untuk Google OAuth2 token exchange
-    const now = Math.floor(Date.now() / 1000);
-    const header = btoa(JSON.stringify({ alg: 'RS256', typ: 'JWT' }));
-    const payload = btoa(JSON.stringify({
-      iss: creds.client_email,
-      scope: 'https://www.googleapis.com/auth/cloud-platform',
-      aud: 'https://oauth2.googleapis.com/token',
-      iat: now,
-      exp: now + 3600,
-    }));
-
-    // Sign JWT dengan private key RSA (Web Crypto API)
-    const pemBody = creds.private_key
-      .replace(/-----BEGIN PRIVATE KEY-----/, '')
-      .replace(/-----END PRIVATE KEY-----/, '')
-      .replace(/\s/g, '');
-    const keyBytes = Uint8Array.from(atob(pemBody), c => c.charCodeAt(0));
-    const cryptoKey = await crypto.subtle.importKey(
-      'pkcs8', keyBytes,
-      { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' },
-      false, ['sign']
-    );
-    const sigInput = new TextEncoder().encode(`${header}.${payload}`);
-    const sigBytes = await crypto.subtle.sign('RSASSA-PKCS1-v1_5', cryptoKey, sigInput);
-    const sig = btoa(String.fromCharCode(...new Uint8Array(sigBytes)))
-      .replace(/\+/g, '-').replace(/\//g, '_').replace(/=/g, '');
-    const jwt = `${header}.${payload}.${sig}`;
-
-    // Exchange JWT → access token
-    const tokenRes = await fetch('https://oauth2.googleapis.com/token', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: `grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Ajwt-bearer&assertion=${jwt}`,
-    });
-    if (!tokenRes.ok) {
-      console.warn('[ai/provider] Vertex token exchange failed:', tokenRes.status);
-      return null;
-    }
-    const tokenJson = await tokenRes.json() as { access_token: string; expires_in: number };
-    _vertexToken = {
-      token: tokenJson.access_token,
-      expiresAt: Date.now() + tokenJson.expires_in * 1000,
-    };
-    return _vertexToken.token;
-  } catch (err) {
-    console.warn('[ai/provider] Vertex token error:', err);
-    return null;
-  }
-}
-
-function getVertexProjectId(): string | null {
-  return getVertexCredentials()?.project_id ?? null;
 }
 
 function claudeResponseError(status: number, detail: string): AIProviderRequestError {
@@ -435,15 +349,15 @@ async function claudeGenerate(
   messages: AIMessage[],
   opts: { temperature?: number; maxTokens?: number } = {}
 ): Promise<string | null> {
-  const token = await getVertexToken();
-  const projectId = getVertexProjectId();
-  if (!token || !projectId) {
+  const auth = await getVertexTokenAndProject();
+  if (!auth) {
     throw new AIProviderRequestError(
       'claude',
       'claude_invalid_credentials',
       'Kredensial Vertex AI untuk Claude belum valid. GOOGLE_APPLICATION_CREDENTIALS_JSON harus berupa JSON satu baris yang lengkap.'
     );
   }
+  const { token, projectId } = auth;
 
   const endpoint = `https://${VERTEX_API_ENDPOINT}/v1/projects/${projectId}/locations/${VERTEX_REGION}/publishers/anthropic/models/${model}:rawPredict`;
 
@@ -487,15 +401,15 @@ async function claudeStream(
   messages: AIMessage[],
   opts: { temperature?: number; maxTokens?: number } = {}
 ): Promise<Response | null> {
-  const token = await getVertexToken();
-  const projectId = getVertexProjectId();
-  if (!token || !projectId) {
+  const auth = await getVertexTokenAndProject();
+  if (!auth) {
     throw new AIProviderRequestError(
       'claude',
       'claude_invalid_credentials',
       'Kredensial Vertex AI untuk Claude belum valid. GOOGLE_APPLICATION_CREDENTIALS_JSON harus berupa JSON satu baris yang lengkap.'
     );
   }
+  const { token, projectId } = auth;
 
   const endpoint = `https://${VERTEX_API_ENDPOINT}/v1/projects/${projectId}/locations/${VERTEX_REGION}/publishers/anthropic/models/${model}:streamRawPredict`;
   const maxTokens = opts.maxTokens ?? 2048;
@@ -610,7 +524,7 @@ export async function streamTextClaude(
 }
 
 export function isClaudeAvailable(): boolean {
-  return getVertexCredentials() !== null;
+  return hasVertexCredentials();
 }
 
 // ─── Gemini via Vertex AI ─────────────────────────────────────────────────────
@@ -630,9 +544,9 @@ async function geminiVertexStream(
   messages: AIMessage[],
   opts: { temperature?: number; maxTokens?: number; grounding?: boolean; model?: string } = {}
 ): Promise<Response | null> {
-  const token = await getVertexToken();
-  const projectId = getVertexProjectId();
-  if (!token || !projectId) return null;
+  const auth = await getVertexTokenAndProject();
+  if (!auth) return null;
+  const { token, projectId } = auth;
 
   const model = opts.model ?? GEMINI_VERTEX_MODEL;
   const contents = messages.map(m => ({
@@ -737,9 +651,9 @@ export async function generateTextGeminiVertex(
   messages: AIMessage[],
   opts: { temperature?: number; maxTokens?: number; model?: string; plainText?: boolean } = {}
 ): Promise<GenerateResult | null> {
-  const token = await getVertexToken();
-  const projectId = getVertexProjectId();
-  if (!token || !projectId) return null;
+  const auth = await getVertexTokenAndProject();
+  if (!auth) return null;
+  const { token, projectId } = auth;
 
   const model = opts.model ?? GEMINI_VERTEX_MODEL;
   const contents = messages.map(m => ({
