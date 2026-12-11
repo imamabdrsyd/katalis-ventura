@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { calculateCashFlow } from '@/lib/calculations';
-import { ACC, legacyTxn, doubleEntryTxn, multiLineTxn, resetSeq } from './fixtures';
+import { ACC, journallessTxn, doubleEntryTxn, multiLineTxn, resetSeq } from './fixtures';
 
 beforeEach(resetSeq);
 
@@ -131,17 +131,18 @@ describe('calculateCashFlow', () => {
     });
   });
 
-  describe('legacy classification', () => {
-    it('EARN → operating in, OPEX → operating out, CAPEX → investing, FIN → financing', () => {
-      const cf = calculateCashFlow([
-        legacyTxn({ category: 'EARN', amount: 5_000_000 }),
-        legacyTxn({ category: 'OPEX', amount: 1_000_000 }),
-        legacyTxn({ category: 'CAPEX', amount: 3_000_000 }),
-        legacyTxn({ category: 'FIN', amount: 10_000_000, name: 'Setoran modal' }),
-      ]);
-      expect(cf.operating).toBe(4_000_000);
-      expect(cf.investing).toBe(-3_000_000);
-      expect(cf.financing).toBe(10_000_000);
+  describe('transaksi tanpa jurnal (draft belum lengkap)', () => {
+    it('diabaikan di arus kas periode maupun saldo awal', () => {
+      const drafts = [
+        journallessTxn({ date: '2026-01-10', category: 'FIN', amount: 10_000_000, name: 'Setoran modal' }),
+        journallessTxn({ date: '2026-02-10', category: 'EARN', amount: 5_000_000 }),
+      ];
+      const cf = calculateCashFlow([drafts[1]], 7_000_000, drafts, '2026-02-01');
+      expect(cf.netCashFlow).toBe(0);
+      expect(cf.operatingTransactions).toEqual([]);
+      expect(cf.financingTransactions).toEqual([]);
+      // Tak ada transaksi berjurnal sebelum periode → saldo awal = modal pengaturan bisnis
+      expect(cf.openingBalance).toBe(7_000_000);
     });
   });
 

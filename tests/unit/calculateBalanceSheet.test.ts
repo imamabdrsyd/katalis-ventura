@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { calculateBalanceSheet } from '@/lib/calculations';
-import { ACC, legacyTxn, doubleEntryTxn, makeAccount, multiLineTxn, resetSeq } from './fixtures';
+import { ACC, journallessTxn, doubleEntryTxn, makeAccount, multiLineTxn, resetSeq } from './fixtures';
 
 beforeEach(resetSeq);
 
@@ -169,40 +169,32 @@ describe('calculateBalanceSheet', () => {
     });
   });
 
-  describe('legacy transactions', () => {
-    it('legacy revenue + expense flows through retained earnings', () => {
+  describe('transaksi tanpa jurnal (draft belum lengkap)', () => {
+    it('diabaikan — kata kunci "modal"/"pinjaman" tidak lagi dibaca', () => {
+      const booked = [
+        doubleEntryTxn({ category: 'FIN', amount: 50_000_000, debit: ACC.kas, credit: ACC.equity }),
+      ];
+      const withDrafts = [
+        ...booked,
+        journallessTxn({ category: 'EARN', amount: 10_000_000 }),
+        journallessTxn({ category: 'FIN', amount: 25_000_000, name: 'Setoran modal' }),
+        journallessTxn({ category: 'FIN', amount: 10_000_000, name: 'Terima pinjaman bank' }),
+      ];
+      expect(calculateBalanceSheet(withDrafts, 0)).toEqual(calculateBalanceSheet(booked, 0));
+    });
+
+    it('tidak menghalangi fallback modal dari pengaturan bisnis', () => {
       const bs = calculateBalanceSheet([
-        legacyTxn({ category: 'EARN', amount: 10_000_000 }),
-        legacyTxn({ category: 'OPEX', amount: 3_000_000 }),
+        journallessTxn({ category: 'OPEX', amount: 3_000_000 }),
       ], 50_000_000);
-      // capital + (earn - opex) = 50 + 7 = 57 cash; capital eq 50 + retained 7
       expect(bs.equity.capital).toBe(50_000_000);
-      expect(bs.equity.retainedEarnings).toBe(7_000_000);
-      expectBalanced(bs);
-    });
-
-    it('legacy FIN with modal keyword adds to equity, not liabilities', () => {
-      const bs = calculateBalanceSheet([
-        legacyTxn({ category: 'FIN', amount: 25_000_000, name: 'Setoran modal' }),
-      ], 0);
-      // legacy fallback adds capital(0) + equityIn(25M) to equityCredit;
-      // operating cash = 0, capex = 0, netFinCash = +25M → closingCash = 25M
-      expect(bs.liabilities.loans).toBe(0);
-      expect(bs.equity.capital).toBe(25_000_000);
-      expectBalanced(bs);
-    });
-
-    it('legacy FIN with pinjaman keyword adds to liabilities', () => {
-      const bs = calculateBalanceSheet([
-        legacyTxn({ category: 'FIN', amount: 10_000_000, name: 'Terima pinjaman bank' }),
-      ], 0);
-      expect(bs.liabilities.loans).toBe(10_000_000);
+      expect(bs.assets.cash).toBe(50_000_000);
       expectBalanced(bs);
     });
   });
 
   describe('balance sheet equation invariant', () => {
-    it('remains balanced across mixed multi-line + double-entry + legacy', () => {
+    it('remains balanced across mixed multi-line + double-entry', () => {
       const bs = calculateBalanceSheet([
         multiLineTxn({
           category: 'FIN', amount: 100_000_000,

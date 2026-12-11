@@ -186,14 +186,20 @@ export async function POST(request: NextRequest) {
     );
     if (locked) return locked;
 
-    // If double-entry, verify both accounts belong to this business
-    if (parsed.data.is_double_entry && parsed.data.debit_account_id && parsed.data.credit_account_id) {
+    // Setiap akun yang dikirim wajib milik bisnis ini — termasuk draft yang
+    // belum double-entry, supaya akun bisnis lain tidak ikut ter-posting nanti.
+    const accountIds = [...new Set(
+      [parsed.data.debit_account_id, parsed.data.credit_account_id].filter(
+        (id): id is string => !!id
+      )
+    )];
+    if (accountIds.length > 0) {
       const { data: accounts, error: accountsError } = await supabase
         .from('accounts')
         .select('id, business_id')
-        .in('id', [parsed.data.debit_account_id, parsed.data.credit_account_id]);
+        .in('id', accountIds);
 
-      if (accountsError || !accounts || accounts.length !== 2) {
+      if (accountsError || !accounts || accounts.length !== accountIds.length) {
         return badRequest('One or both accounts not found');
       }
 

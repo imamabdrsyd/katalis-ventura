@@ -7,7 +7,7 @@ import {
   isAnyReceivableAccount,
   isOperatingPayableAccount,
 } from '@/lib/accounting/classification';
-import { ACC, doubleEntryTxn, legacyTxn, makeAccount, multiLineTxn } from './fixtures';
+import { ACC, doubleEntryTxn, journallessTxn, makeAccount, multiLineTxn } from './fixtures';
 
 describe('classification helpers', () => {
   // ─────────────────── isTradeReceivableAccount ───────────────────
@@ -377,10 +377,10 @@ describe('classification helpers', () => {
       expect(getCashDirection(transfer)).toBe('neutral');
     });
 
-    it('legacy (no accounts) falls back to category', () => {
-      expect(getCashDirection(legacyTxn({ amount: 100, category: 'EARN' }))).toBe('in');
-      expect(getCashDirection(legacyTxn({ amount: 100, category: 'FIN' }))).toBe('in');
-      expect(getCashDirection(legacyTxn({ amount: 100, category: 'OPEX' }))).toBe('out');
+    it('draft tanpa akun falls back to category', () => {
+      expect(getCashDirection(journallessTxn({ amount: 100, category: 'EARN' }))).toBe('in');
+      expect(getCashDirection(journallessTxn({ amount: 100, category: 'FIN' }))).toBe('in');
+      expect(getCashDirection(journallessTxn({ amount: 100, category: 'OPEX' }))).toBe('out');
     });
   });
 });

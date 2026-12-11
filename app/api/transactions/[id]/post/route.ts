@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { canManageBusiness, createServerClient, getAuthenticatedUser } from '@/lib/supabase-server';
 import { transactionIdSchema } from '@/lib/validations';
 import { badRequest, forbidden, notFound, serverError, unauthorized } from '@/lib/api/server/responses';
-import { isPostableDraft } from '@/lib/api/server/postableDraft';
+import { INCOMPLETE_DRAFT_MESSAGE, isPostableDraft } from '@/lib/api/server/postableDraft';
 
 interface RouteParams {
   params: Promise<{ id: string }>;
@@ -25,7 +25,7 @@ export async function POST(_request: NextRequest, { params }: RouteParams) {
 
     const { data: existing, error: fetchErr } = await supabase
       .from('transactions')
-      .select('id, business_id, status, amount, is_multi_line, debit_account_id, credit_account_id')
+      .select('id, business_id, status, amount, is_multi_line, is_double_entry, debit_account_id, credit_account_id')
       .eq('id', parsedId.data)
       .is('deleted_at', null)
       .maybeSingle();
@@ -38,9 +38,7 @@ export async function POST(_request: NextRequest, { params }: RouteParams) {
       return badRequest('Hanya transaksi draft yang bisa di-posting');
     }
     if (!isPostableDraft(existing)) {
-      return badRequest(
-        'Draft belum lengkap. Lengkapi akun debit & kredit dan jumlah sebelum mem-posting.'
-      );
+      return badRequest(INCOMPLETE_DRAFT_MESSAGE);
     }
 
     const { data, error } = await supabase

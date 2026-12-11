@@ -1,5 +1,10 @@
 import { z } from 'zod';
 import { SUPPORTED_CURRENCIES } from '@/lib/currency';
+import {
+  INCOMPLETE_DRAFT_MESSAGE,
+  satisfiesPostedJournal,
+  type PostableDraftFields,
+} from '@/lib/api/server/postableDraft';
 
 // ============================================
 // Shared validation constants
@@ -64,6 +69,20 @@ const optionalCurrencyFields = {
 // Transaction Schemas
 // ============================================
 
+// Aturan jurnal transaksi single-line (create & bulk), cermin constraint DB:
+//   - double-entry ⇒ akun debit & kredit ada dan berbeda (transactions_account_rules)
+//   - posted ⇒ jurnal lengkap; draft boleh belum lengkap (fitur "Simpan Draft")
+const hasDistinctAccountPair = (
+  d: Pick<PostableDraftFields, 'is_double_entry' | 'debit_account_id' | 'credit_account_id'>
+) =>
+  !d.is_double_entry ||
+  (!!d.debit_account_id && !!d.credit_account_id && d.debit_account_id !== d.credit_account_id);
+
+const DISTINCT_ACCOUNT_PAIR = {
+  message: 'Double-entry transactions require different debit and credit accounts',
+};
+const POSTED_NEEDS_JOURNAL = { message: INCOMPLETE_DRAFT_MESSAGE, path: ['status'] };
+
 export const createTransactionSchema = z.object({
   business_id: z.string().regex(UUID_REGEX, 'Invalid business ID format'),
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Date must be YYYY-MM-DD format'),
@@ -88,19 +107,9 @@ export const createTransactionSchema = z.object({
   status: z.enum(VALID_STATUSES).optional().default('draft'),
   meta: z.record(z.string(), z.unknown()).optional().nullable(),
   sales_channel: z.enum(VALID_SALES_CHANNELS).optional().nullable(),
-}).refine(
-  (data) => {
-    // If double-entry, both accounts must be present and different
-    if (data.is_double_entry) {
-      if (!data.debit_account_id || !data.credit_account_id) return false;
-      if (data.debit_account_id === data.credit_account_id) return false;
-    }
-    return true;
-  },
-  {
-    message: 'Double-entry transactions require different debit and credit accounts',
-  }
-);
+})
+  .refine(hasDistinctAccountPair, DISTINCT_ACCOUNT_PAIR)
+  .refine(satisfiesPostedJournal, POSTED_NEEDS_JOURNAL);
 
 export const updateTransactionSchema = z.object({
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Date must be YYYY-MM-DD format').optional(),
@@ -218,6 +227,8 @@ export const bulkCreateTransactionsSchema = z.object({
         import_batch_id: z.string().regex(UUID_REGEX).optional().nullable(),
         meta: z.record(z.string(), z.unknown()).optional().nullable(),
       })
+        .refine(hasDistinctAccountPair, DISTINCT_ACCOUNT_PAIR)
+        .refine(satisfiesPostedJournal, POSTED_NEEDS_JOURNAL)
     )
     .min(1)
     .max(2000),

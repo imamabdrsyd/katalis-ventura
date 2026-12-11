@@ -30,76 +30,6 @@ import {
 // Helpers
 
 /**
- * Heuristic: classify legacy FIN transactions by keyword analysis.
- * Legacy transactions don't have debit/credit accounts, so we rely on keywords
- * to determine whether FIN is: equity, liability, expense (interest), or cash-out.
- */
-type LegacyFinType = 'equity' | 'liability_in' | 'liability_out' | 'interest' | 'unknown';
-
-function classifyLegacyFin(name: string, description: string): LegacyFinType {
-  const text = `${name} ${description}`.toLowerCase();
-
-  // Interest / beban bunga → expense (income statement)
-  if (
-    text.includes('bunga') ||
-    text.includes('interest') ||
-    text.includes('beban bunga')
-  ) {
-    return 'interest';
-  }
-
-  // Capital injection / equity
-  if (
-    text.includes('modal') ||
-    text.includes('setoran') ||
-    text.includes('investasi pemilik') ||
-    text.includes('injeksi')
-  ) {
-    return 'equity';
-  }
-
-  // Owner withdrawal / prive → equity out (cash out)
-  if (
-    text.includes('prive') ||
-    text.includes('dividen') ||
-    text.includes('penarikan pemilik') ||
-    text.includes('pribadi')
-  ) {
-    return 'liability_out'; // treated as cash-out for opening balance
-  }
-
-  // Loan repayment / cicilan → liability reduction (cash out)
-  if (
-    text.includes('cicilan') ||
-    text.includes('pelunasan') ||
-    text.includes('bayar hutang') ||
-    text.includes('angsuran') ||
-    text.includes('bayar pinjaman')
-  ) {
-    return 'liability_out';
-  }
-
-  // Loan received / pinjaman masuk → liability increase (cash in)
-  if (
-    text.includes('pinjaman') ||
-    text.includes('kredit') ||
-    text.includes('kpr') ||
-    text.includes('terima pinjaman')
-  ) {
-    return 'liability_in';
-  }
-
-  return 'unknown';
-}
-
-/** Backward-compat wrapper — checks if legacy FIN is interest */
-function isInterestKeyword(name: string, description: string): boolean {
-  return classifyLegacyFin(name, description) === 'interest';
-}
-
- // Default capital investment (fallback only)
-
-/**
  * Resolve apakah sebuah expense account harus diklasifikasikan sebagai
  * Cost of Revenue (VAR) atau Operating Expense (OPEX) di Income Statement.
  *
@@ -132,6 +62,16 @@ export function isClosingEntry(t: Transaction): boolean {
   return t.meta?.entry_type?.id === 'closing_entry';
 }
 
+/**
+ * Transaksi punya jurnal = multi-line atau double-entry. Yang tidak — draft
+ * "Simpan Draft" yang akunnya belum dilengkapi — tidak berdampak ke laporan
+ * mana pun. Transaksi posted selalu punya jurnal: semua jalur tulis menolak
+ * posting tanpa jurnal lengkap (satisfiesPostedJournal di postableDraft.ts).
+ */
+function hasJournal(t: Transaction): boolean {
+  return t.is_multi_line === true || t.is_double_entry === true;
+}
+
 /** Satu posting jurnal: akun beserta jumlah di sisi debit atau kredit (sisi lain 0). */
 interface Posting {
   account: Account;
@@ -143,7 +83,7 @@ interface Posting {
  * Posting per akun sebuah transaksi — menyeragamkan dua bentuk jurnal:
  *   - multi-line   → setiap journal_line yang punya akun
  *   - double-entry → [Dr debit_account, Cr credit_account] sebesar `amount`
- * Transaksi legacy (tanpa akun) menghasilkan [] — jalurnya ditangani terpisah.
+ * Transaksi tanpa jurnal (lihat hasJournal) menghasilkan [].
  * Filter deleted / status / closing entry tetap tanggung jawab pemanggil.
  */
 function getPostings(t: Transaction): Posting[] {
@@ -185,6 +125,7 @@ export function calculateFinancialSummary(
   };
 
   transactions.forEach((t) => {
+    if (!hasJournal(t)) return;
     const amount = Number(t.amount);
 
     // --- Multi-line journal entry path ---
@@ -228,7 +169,7 @@ export function calculateFinancialSummary(
       return; // skip the switch below
     }
 
-    // --- Simple double-entry and legacy path ---
+    // --- Simple double-entry path ---
     switch (t.category) {
       case 'EARN':
         // For double-entry: only count if credit account is REVENUE type.
@@ -309,12 +250,6 @@ export function calculateFinancialSummary(
         if (t.is_double_entry && t.debit_account?.account_type === 'EXPENSE') {
           summary.totalInterest += amount;
         }
-        // For legacy transactions, only count as interest if name/description
-        // contains interest-related keywords. Not all FIN is interest — it can be
-        // capital injection, loan received, loan repayment, etc.
-        if (!t.is_double_entry && isInterestKeyword(t.name, t.description)) {
-          summary.totalInterest += amount;
-        }
         break;
     }
   });
@@ -362,7 +297,7 @@ function looksLikeInitialCapitalTransaction(t: Transaction): boolean {
  * Remaining invested capital = gross stock injections minus owner withdrawals
  * from stock/dividend equity accounts.
  *
- * Legacy/setup fallback: add businesses.capital_investment unless the same
+ * Setup fallback: add businesses.capital_investment unless the same
  * initial capital already exists as a posted stock transaction.
  */
 export function calculateInvestedCapital(
@@ -791,6 +726,7 @@ export function extractIncomeStatementLineItems(
   }
 
   for (const t of transactions) {
+    if (!hasJournal(t)) continue;
     const amount = Number(t.amount);
 
     // --- Multi-line journal entry ---
@@ -894,19 +830,6 @@ export function extractIncomeStatementLineItems(
       case 'FIN': {
         if (t.is_double_entry && t.debit_account?.account_type === 'EXPENSE') {
           addToMap(interestMap, t.debit_account, amount, t);
-        } else if (!t.is_double_entry && isInterestKeyword(t.name, t.description)) {
-          // Legacy FIN — create a synthetic account entry
-          addToMap(interestMap, {
-            id: '__legacy_interest',
-            account_code: '',
-            account_name: t.description || t.name || 'Beban Bunga',
-            account_type: 'EXPENSE',
-            normal_balance: 'DEBIT',
-            business_id: '',
-            is_active: true,
-            is_system: false,
-            sort_order: 0,
-          } as Account, amount, t);
         }
         break;
       }
@@ -999,6 +922,7 @@ export function groupTransactionsByMonth(
   const monthMap = new Map<string, MonthlyData>();
 
   transactions.forEach((t) => {
+    if (!hasJournal(t)) return;
     const date = new Date(t.date);
     const monthKey = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
     const monthName = new Intl.DateTimeFormat('id-ID', {
@@ -1052,7 +976,7 @@ export function groupTransactionsByMonth(
         }
       }
     } else {
-      // Simple double-entry and legacy path
+      // Simple double-entry path
       switch (t.category) {
         case 'EARN':
           // Mirror calculateFinancialSummary: settlement piutang (Dr Kas / Cr Piutang)
@@ -1108,10 +1032,6 @@ export function groupTransactionsByMonth(
           monthData.fin += amount;
           // Only count FIN as interest if it debits an EXPENSE account
           if (t.is_double_entry && t.debit_account?.account_type === 'EXPENSE') {
-            monthData.interest += amount;
-          }
-          // For legacy transactions, only count as interest with keyword heuristic
-          if (!t.is_double_entry && isInterestKeyword(t.name, t.description)) {
             monthData.interest += amount;
           }
           break;
@@ -1206,8 +1126,8 @@ export interface AccountBalanceLine {
  * & multi-line (jurnal penutup diabaikan, sama dengan `calculateBalanceSheet`).
  * Dipakai untuk RINCIAN di bawah angka agregat neraca — mis. "Kas & Bank" dipecah
  * per rekening, liabilitas per akun — supaya pemilik usaha bisa menjawab "uang
- * saya di rekening mana?". Transaksi legacy (non double-entry) tidak punya akun
- * sehingga tidak ikut; DB sudah zero-legacy per Mei 2026.
+ * saya di rekening mana?". Transaksi tanpa jurnal (lihat hasJournal) tidak punya
+ * akun sehingga tidak ikut.
  *
  * Akun bersaldo nol dibuang; hasil diurutkan per kode akun.
  */
@@ -1268,14 +1188,13 @@ export function calculateBalanceSheet(
     (t) => !isClosingEntry(t)
   );
 
-  // Single-pass partition: O(n) bukan 2x O(n)
+  // Single-pass partition: O(n) bukan 2x O(n). Transaksi tanpa jurnal
+  // (lihat hasJournal) tidak masuk neraca.
   const multiLineTransactions: Transaction[] = [];
   const doubleEntryTransactions: Transaction[] = [];
-  const legacyTransactions: Transaction[] = [];
   for (const t of sourceTransactions) {
     if (t.is_multi_line) multiLineTransactions.push(t);
     else if (t.is_double_entry) doubleEntryTransactions.push(t);
-    else legacyTransactions.push(t);
   }
 
   // Initialize totals
@@ -1342,78 +1261,10 @@ export function calculateBalanceSheet(
   for (const t of multiLineTransactions) getPostings(t).forEach(post);
   for (const t of doubleEntryTransactions) getPostings(t).forEach(post);
 
-  // Process legacy transactions (fallback to old calculation)
-  // Bug 4 fix: classify each legacy FIN by keyword heuristic instead of
-  // lumping all FIN into liabilities.
-  if (legacyTransactions.length > 0) {
-    const summary = calculateFinancialSummary(legacyTransactions);
-
-    // Classify legacy FIN transactions individually
-    let legacyFinLiability = 0;   // net pinjaman masuk
-    let legacyFinEquityIn = 0;    // modal masuk
-    let legacyFinEquityOut = 0;   // prive / penarikan
-    let legacyFinCashOut = 0;     // cicilan, pelunasan
-
-    for (const t of legacyTransactions) {
-      if (t.category !== 'FIN') continue;
-      const amount = Number(t.amount);
-      const finType = classifyLegacyFin(t.name, t.description);
-      switch (finType) {
-        case 'equity':
-          legacyFinEquityIn += amount;
-          break;
-        case 'liability_in':
-          legacyFinLiability += amount;
-          break;
-        case 'liability_out':
-          legacyFinCashOut += amount;
-          legacyFinEquityOut += amount;
-          break;
-        case 'interest':
-          // Already handled by totalInterest in calculateFinancialSummary
-          legacyFinCashOut += amount;
-          break;
-        default:
-          // Unknown FIN → assume liability (conservative)
-          legacyFinLiability += amount;
-          break;
-      }
-    }
-
-    // Capital dari business settings (capital_investment) hanya boleh disuntik
-    // SEKALI. Kalau modal sudah dibukukan sebagai jurnal (mis. transaksi
-    // "Modal Investasi Awal" Dr Kas / Cr Ekuitas yang dibuat otomatis saat
-    // bisnis dibuat), jangan tambahkan lagi di sini — kalau tidak, aset &
-    // ekuitas akan overstated sebesar modal awal (double-count). Aturan ini
-    // konsisten dengan fallback di bawah yang juga menahan injeksi capital
-    // ketika ekuitas sudah terekam dari double-entry/multi-line.
-    const capitalAlreadyBooked =
-      totalEquityCredit > 0 || totalStockDebit > 0 || totalNonStockEquityDebit > 0;
-    const legacyCapital = capitalAlreadyBooked ? 0 : capital;
-
-    const netFinCash = legacyFinEquityIn + legacyFinLiability - legacyFinCashOut;
-    const operatingCash = summary.totalEarn - summary.totalOpex - summary.totalVar - summary.totalTax;
-    const closingCash = legacyCapital + operatingCash - summary.totalCapex + netFinCash;
-
-    totalCash += closingCash;
-    totalFixedAssets += summary.totalCapex;
-    totalAssets += closingCash + summary.totalCapex;
-    totalLiabilities += legacyFinLiability;
-    totalRevenue += summary.totalEarn;
-    totalExpenses += summary.totalOpex + summary.totalVar + summary.totalTax;
-
-    // Legacy equity: capital (bila belum dibukukan) + injeksi terdeteksi - penarikan.
-    // Legacy FIN keyword-detected → tak pernah akun is_stock, jadi masuk bucket non-stock
-    // (tetap mengurangi RE seperti sebelumnya).
-    totalEquityCredit += legacyCapital + legacyFinEquityIn;
-    totalNonStockEquityDebit += legacyFinEquityOut;
-  }
-
   // If no equity was recorded from double-entry or multi-line transactions,
   // fall back to capital parameter (from businesses.capital_investment)
   if (totalEquityCredit === 0 && totalStockDebit === 0 && totalNonStockEquityDebit === 0 &&
-      capital > 0 &&
-      legacyTransactions.length === 0 && multiLineTransactions.length === 0) {
+      capital > 0 && multiLineTransactions.length === 0) {
     totalEquityCredit = capital;
     totalCash += capital;
     totalAssets += capital;
@@ -1539,7 +1390,7 @@ function classifyCashFlow(
  * before the reporting period, giving the correct cash position at period start.
  *
  * For double-entry: Dr Cash = +amount, Cr Cash = -amount.
- * For legacy: category-based (EARN +, OPEX/VAR/TAX/CAPEX -, FIN +).
+ * Transaksi tanpa jurnal (lihat hasJournal) diabaikan.
  *
  * Falls back to capital_investment only when no transactions exist before the period.
  */
@@ -1548,7 +1399,7 @@ function calculateOpeningBalance(
   startDate: string,
   fallbackCapital: number
 ): number {
-  const prePeriodTxns = allTransactions.filter(t => t.date < startDate);
+  const prePeriodTxns = allTransactions.filter(t => t.date < startDate && hasJournal(t));
 
   // No transactions before period → fall back to capital from business settings
   if (prePeriodTxns.length === 0) return fallbackCapital;
@@ -1581,57 +1432,6 @@ function calculateOpeningBalance(
     // Both cash (transfer between kas/bank) → net zero, skip
   }
 
-  // Legacy: category-based cash movements
-  // Bug 5 fix: FIN can be cash-in (pinjaman, modal) or cash-out (cicilan, prive, bunga)
-  for (const t of prePeriodTxns) {
-    if (t.is_double_entry || t.is_multi_line) continue;
-
-    const amount = Number(t.amount);
-    switch (t.category) {
-      case 'EARN':
-        opening += amount; break;
-      case 'OPEX':
-      case 'VAR':
-      case 'TAX':
-        opening -= amount; break;
-      case 'CAPEX':
-        opening -= amount; break;
-      case 'FIN': {
-        const finType = classifyLegacyFin(t.name, t.description);
-        if (finType === 'equity' || finType === 'liability_in') {
-          opening += amount;  // cash in
-        } else if (finType === 'liability_out' || finType === 'interest') {
-          opening -= amount;  // cash out
-        } else {
-          opening += amount;  // unknown → assume cash in (conservative)
-        }
-        break;
-      }
-      default:
-        opening += amount;
-    }
-  }
-
-  // If we only have legacy transactions and no double-entry equity transactions,
-  // capital from business settings is the base (legacy didn't record capital injection)
-  const hasDoubleEntryEquity = prePeriodTxns.some(t => {
-    if (t.is_multi_line) {
-      const lines = t.journal_lines ?? [];
-      const hasCashLine = lines.some(l => isCashAccount(l.account));
-      const hasEquityLine = lines.some(l => l.account?.account_type === 'EQUITY');
-      return hasCashLine && hasEquityLine;
-    }
-    return t.is_double_entry && (
-      (isCashAccount(t.debit_account) && t.credit_account?.account_type === 'EQUITY') ||
-      (isCashAccount(t.credit_account) && t.debit_account?.account_type === 'EQUITY')
-    );
-  });
-  const hasLegacyTxns = prePeriodTxns.some(t => !t.is_double_entry && !t.is_multi_line);
-
-  if (hasLegacyTxns && !hasDoubleEntryEquity) {
-    opening += fallbackCapital;
-  }
-
   return opening;
 }
 
@@ -1644,7 +1444,6 @@ export function calculateCashFlow(
 ): CashFlowData {
   const multiLineTxns = transactions.filter(t => t.is_multi_line);
   const doubleEntryTxns = transactions.filter(t => t.is_double_entry && !t.is_multi_line);
-  const legacyTxns = transactions.filter(t => !t.is_double_entry && !t.is_multi_line);
 
   let operating = 0;
   let investing = 0;
@@ -1772,50 +1571,6 @@ export function calculateCashFlow(
     }
   });
 
-  // --- Legacy: category-based fallback ---
-  if (legacyTxns.length > 0) {
-    legacyTxns.forEach(t => {
-      const amount = Number(t.amount);
-      let bucket: 'operating' | 'investing' | 'financing';
-      let cashAmount: number;
-
-      switch (t.category) {
-        case 'EARN':
-          bucket = 'operating'; cashAmount = amount; break;
-        case 'OPEX':
-        case 'VAR':
-        case 'TAX':
-          bucket = 'operating'; cashAmount = -amount; break;
-        case 'CAPEX':
-          bucket = 'investing'; cashAmount = -amount; break;
-        case 'FIN':
-          bucket = 'financing'; cashAmount = amount; break;
-        default:
-          bucket = 'operating'; cashAmount = amount;
-      }
-
-      const entry: CashFlowTransaction = {
-        id: t.id,
-        date: t.date,
-        name: t.name,
-        description: t.description,
-        amount: cashAmount,
-        category: t.category,
-      };
-
-      if (bucket === 'operating') {
-        operating += cashAmount;
-        operatingTransactions.push(entry);
-      } else if (bucket === 'investing') {
-        investing += cashAmount;
-        investingTransactions.push(entry);
-      } else {
-        financing += cashAmount;
-        financingTransactions.push(entry);
-      }
-    });
-  }
-
   const netCashFlow = operating + investing + financing;
   const openingBalance = (allTransactions && startDate)
     ? calculateOpeningBalance(allTransactions, startDate, capital)
@@ -1838,7 +1593,6 @@ export function calculateCashFlow(
 // Test-only exports (internal helpers exposed for unit tests).
 // Do NOT consume these from app code — they may change without notice.
 export const __test__ = {
-  classifyLegacyFin,
   classifyCashFlow,
   calculateOpeningBalance,
 };

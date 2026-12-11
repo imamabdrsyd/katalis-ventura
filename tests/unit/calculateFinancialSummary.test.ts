@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { calculateFinancialSummary } from '@/lib/calculations';
-import { ACC, legacyTxn, doubleEntryTxn, multiLineTxn, resetSeq, makeAccount } from './fixtures';
+import { ACC, journallessTxn, doubleEntryTxn, multiLineTxn, resetSeq, makeAccount } from './fixtures';
 
 beforeEach(resetSeq);
 
@@ -14,66 +14,41 @@ describe('calculateFinancialSummary', () => {
     });
   });
 
-  describe('legacy transactions (no debit/credit accounts)', () => {
-    it('sums each category correctly', () => {
+  describe('transaksi tanpa jurnal (draft belum lengkap)', () => {
+    it('diabaikan seluruhnya — kata kunci "bunga" tidak lagi dibaca', () => {
       const s = calculateFinancialSummary([
-        legacyTxn({ category: 'EARN', amount: 100_000 }),
-        legacyTxn({ category: 'EARN', amount: 50_000 }),
-        legacyTxn({ category: 'OPEX', amount: 30_000 }),
-        legacyTxn({ category: 'VAR', amount: 40_000 }),
-        legacyTxn({ category: 'CAPEX', amount: 200_000 }),
-        legacyTxn({ category: 'TAX', amount: 10_000 }),
-        legacyTxn({ category: 'FIN', amount: 500_000, name: 'Modal awal' }),
+        journallessTxn({ category: 'EARN', amount: 100_000 }),
+        journallessTxn({ category: 'OPEX', amount: 30_000 }),
+        journallessTxn({ category: 'CAPEX', amount: 200_000 }),
+        journallessTxn({ category: 'FIN', amount: 5_000, name: 'Bayar bunga pinjaman' }),
       ]);
-      expect(s.totalEarn).toBe(150_000);
-      expect(s.totalOpex).toBe(30_000);
-      expect(s.totalVar).toBe(40_000);
-      expect(s.totalCapex).toBe(200_000);
-      expect(s.totalTax).toBe(10_000);
-      expect(s.totalFin).toBe(500_000);
-      expect(s.totalInterest).toBe(0); // modal awal != bunga
-    });
-
-    it('legacy FIN with interest keyword counts as interest expense', () => {
-      const s = calculateFinancialSummary([
-        legacyTxn({ category: 'FIN', amount: 5_000, name: 'Bayar bunga pinjaman' }),
-      ]);
-      expect(s.totalFin).toBe(5_000);
-      expect(s.totalInterest).toBe(5_000);
-      // Interest reduces net profit
-      expect(s.netProfit).toBe(-5_000);
-    });
-
-    it('legacy FIN without interest keyword does NOT count as interest', () => {
-      const s = calculateFinancialSummary([
-        legacyTxn({ category: 'FIN', amount: 100_000_000, name: 'Setoran modal pemilik' }),
-      ]);
-      expect(s.totalFin).toBe(100_000_000);
-      expect(s.totalInterest).toBe(0);
-      expect(s.netProfit).toBe(0);
+      expect(s).toEqual(calculateFinancialSummary([]));
     });
   });
 
   describe('grossProfit & netProfit formulas', () => {
     it('grossProfit = totalEarn - totalVar', () => {
       const s = calculateFinancialSummary([
-        legacyTxn({ category: 'EARN', amount: 100 }),
-        legacyTxn({ category: 'VAR', amount: 30 }),
+        doubleEntryTxn({ category: 'EARN', amount: 100, debit: ACC.kas, credit: ACC.revenue }),
+        doubleEntryTxn({ category: 'VAR', amount: 30, debit: ACC.cogs, credit: ACC.kas }),
       ]);
       expect(s.grossProfit).toBe(70);
     });
 
     it('netProfit = totalEarn - totalOpex - totalVar - totalTax - totalInterest (excludes totalFin/capex)', () => {
       const s = calculateFinancialSummary([
-        legacyTxn({ category: 'EARN', amount: 1000 }),
-        legacyTxn({ category: 'OPEX', amount: 200 }),
-        legacyTxn({ category: 'VAR', amount: 100 }),
-        legacyTxn({ category: 'TAX', amount: 50 }),
-        legacyTxn({ category: 'CAPEX', amount: 500 }), // excluded
-        legacyTxn({ category: 'FIN', amount: 25, name: 'bunga' }),
+        doubleEntryTxn({ category: 'EARN', amount: 1000, debit: ACC.kas, credit: ACC.revenue }),
+        doubleEntryTxn({ category: 'OPEX', amount: 200, debit: ACC.opexExpense, credit: ACC.kas }),
+        doubleEntryTxn({ category: 'VAR', amount: 100, debit: ACC.cogs, credit: ACC.kas }),
+        doubleEntryTxn({ category: 'TAX', amount: 50, debit: ACC.tax, credit: ACC.kas }),
+        doubleEntryTxn({ category: 'CAPEX', amount: 500, debit: ACC.fixedAsset, credit: ACC.kas }), // excluded
+        doubleEntryTxn({ category: 'FIN', amount: 25, debit: ACC.interest, credit: ACC.kas }), // bunga
+        doubleEntryTxn({ category: 'FIN', amount: 400, debit: ACC.kas, credit: ACC.loan }), // pinjaman, excluded
       ]);
       // 1000 - 200 - 100 - 50 - 25 = 625
       expect(s.netProfit).toBe(625);
+      expect(s.totalCapex).toBe(500);
+      expect(s.totalFin).toBe(425);
     });
   });
 

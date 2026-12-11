@@ -1,13 +1,13 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { buildMonitoringDataPoints, buildMonthlyProfitAndLossSeries } from '@/lib/monitoring';
-import { ACC, doubleEntryTxn, legacyTxn, multiLineTxn, resetSeq } from './fixtures';
+import { ACC, doubleEntryTxn, multiLineTxn, resetSeq } from './fixtures';
 
 beforeEach(resetSeq);
 
 describe('monitoring data aggregation', () => {
   it('uses journal-line revenue for multi-line entries and excludes settlements', () => {
     const transactions = [
-      legacyTxn({ date: '2026-04-01', category: 'EARN', amount: 1_373_000 }),
+      doubleEntryTxn({ date: '2026-04-01', category: 'EARN', amount: 1_373_000, debit: ACC.kas, credit: ACC.revenue }),
       multiLineTxn({
         date: '2026-04-05',
         category: 'EARN',
@@ -101,7 +101,7 @@ describe('monitoring data aggregation', () => {
 
   it('keeps dashboard monthly sparklines consistent with multi-line revenue', () => {
     const transactions = [
-      legacyTxn({ date: '2026-05-01', category: 'EARN', amount: 700_000 }),
+      doubleEntryTxn({ date: '2026-05-01', category: 'EARN', amount: 700_000, debit: ACC.kas, credit: ACC.revenue }),
       multiLineTxn({
         date: '2026-05-02',
         category: 'EARN',

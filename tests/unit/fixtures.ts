@@ -91,7 +91,12 @@ interface TxnInput {
   meta?: Transaction['meta'];
 }
 
-export function legacyTxn(input: TxnInput): Transaction {
+/**
+ * Transaksi tanpa jurnal: bukan multi-line, bukan double-entry, tanpa akun —
+ * bentuk draft "Simpan Draft" yang belum dilengkapi. Tidak boleh posted
+ * (satisfiesPostedJournal), dan diabaikan semua laporan (hasJournal).
+ */
+export function journallessTxn(input: TxnInput): Transaction {
   txnSeq++;
   return {
     id: `txn-${txnSeq}`,
@@ -102,7 +107,7 @@ export function legacyTxn(input: TxnInput): Transaction {
     description: input.description ?? '',
     amount: input.amount,
     account: '',
-    status: 'posted',
+    status: 'draft',
     created_by: 'user-1',
     created_at: '2026-03-15T00:00:00Z',
     updated_at: '2026-03-15T00:00:00Z',

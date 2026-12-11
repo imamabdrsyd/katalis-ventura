@@ -8,6 +8,7 @@ import {
   transactionIdSchema,
 } from '@/lib/validations';
 import { getClosedUntilDate, isDateLocked } from '@/lib/api/server/periodLock';
+import { INCOMPLETE_DRAFT_MESSAGE, satisfiesPostedJournal } from '@/lib/api/server/postableDraft';
 
 interface PushPayload {
   businessId: string;
@@ -112,7 +113,7 @@ export async function POST(request: NextRequest) {
         // Also enforces business_id scope — only fetch if owned by this business
         const { data: existing } = await supabase
           .from('transactions')
-          .select('updated_at, date')
+          .select('updated_at, date, status, amount, is_multi_line, is_double_entry, debit_account_id, credit_account_id')
           .eq('id', id)
           .eq('business_id', parsed.data)
           .is('deleted_at', null)
@@ -135,6 +136,13 @@ export async function POST(request: NextRequest) {
         const validation = updateTransactionSchema.safeParse(updateData);
         if (!validation.success) {
           conflicts.push({ id, error: 'Validation failed' });
+          continue;
+        }
+
+        // Aturan sama dengan PUT /api/transactions/[id]: hasil edit yang posted
+        // wajib tetap punya jurnal lengkap
+        if (!satisfiesPostedJournal({ ...existing, ...validation.data })) {
+          conflicts.push({ id, error: INCOMPLETE_DRAFT_MESSAGE });
           continue;
         }
 

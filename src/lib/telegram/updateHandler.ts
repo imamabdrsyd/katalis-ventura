@@ -311,6 +311,18 @@ async function handleTransactionMessage(chatId: number, text: string): Promise<v
   );
 }
 
+/**
+ * Status final transaksi dari bot. Transaksi posted wajib punya jurnal lengkap
+ * (lihat isPostableDraft), jadi bila akun debit/kredit gagal dideteksi transaksi
+ * disimpan sebagai draft walau default bot 'posted' — dilengkapi di aplikasi.
+ */
+function resolveBotStatus(requested: 'draft' | 'posted', isDoubleEntry: boolean): 'draft' | 'posted' {
+  return isDoubleEntry ? requested : 'draft';
+}
+
+const DRAFT_DOWNGRADE_NOTE =
+  '\n\n⚠️ Akun debit & kredit belum terdeteksi, jadi transaksi disimpan sebagai draft. Lengkapi akunnya di aplikasi lalu posting.';
+
 async function saveTransaction(
   chatId: number,
   userId: string,
@@ -363,6 +375,7 @@ async function saveTransaction(
 
   const resolved = smartResolveTransaction(parsed.name, accounts ?? [], parsed.category);
   const isDoubleEntry = !!(resolved.debit_account_id && resolved.credit_account_id);
+  const finalStatus = resolveBotStatus(status, isDoubleEntry);
 
   const { error } = await admin.from('transactions').insert({
     business_id: businessId,
@@ -372,7 +385,7 @@ async function saveTransaction(
     amount: parsed.amount,
     description: parsed.name,
     account: '',
-    status,
+    status: finalStatus,
     created_by: userId,
     debit_account_id: resolved.debit_account_id || null,
     credit_account_id: resolved.credit_account_id || null,
@@ -387,7 +400,8 @@ async function saveTransaction(
 
   await sendMessage(
     chatId,
-    formatTransactionSaved(parsed.name, parsed.amount, parsed.category, biz?.business_name ?? 'Bisnis', status),
+    formatTransactionSaved(parsed.name, parsed.amount, parsed.category, biz?.business_name ?? 'Bisnis', finalStatus) +
+      (finalStatus !== status ? DRAFT_DOWNGRADE_NOTE : ''),
     { parse_mode: 'Markdown' }
   );
 }
@@ -738,6 +752,7 @@ async function saveOcrTransaction(
   const vendorName = draft.vendor ?? 'Pembelian struk';
   const resolved = smartResolveTransaction(vendorName, accounts ?? [], 'OPEX');
   const isDoubleEntry = !!(resolved.debit_account_id && resolved.credit_account_id);
+  const finalStatus = resolveBotStatus(status, isDoubleEntry);
 
   const { error } = await admin.from('transactions').insert({
     business_id: businessId,
@@ -747,7 +762,7 @@ async function saveOcrTransaction(
     amount: draft.total!,
     description: vendorName,
     account: '',
-    status,
+    status: finalStatus,
     created_by: userId,
     debit_account_id: resolved.debit_account_id || null,
     credit_account_id: resolved.credit_account_id || null,
@@ -770,7 +785,8 @@ async function saveOcrTransaction(
   await editMessageText(
     chatId,
     messageId,
-    formatOcrSaved(draft.total!, draft.vendor, status),
+    formatOcrSaved(draft.total!, draft.vendor, finalStatus) +
+      (finalStatus !== status ? DRAFT_DOWNGRADE_NOTE : ''),
     { parse_mode: 'Markdown' }
   );
 }

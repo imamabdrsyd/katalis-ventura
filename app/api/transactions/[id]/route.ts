@@ -7,6 +7,7 @@ import {
   getTransactionEditPrivileges,
 } from '@/lib/supabase-server';
 import { assertPeriodOpen } from '@/lib/api/server/periodLock';
+import { INCOMPLETE_DRAFT_MESSAGE, satisfiesPostedJournal } from '@/lib/api/server/postableDraft';
 import { updateTransactionSchema, transactionIdSchema } from '@/lib/validations';
 import { normalizeCurrencyFields } from '@/lib/currency';
 
@@ -54,7 +55,9 @@ export async function PUT(request: NextRequest, { params }: RouteParams) {
     // Fetch the existing transaction to verify ownership and status
     const { data: existing, error: fetchError } = await supabase
       .from('transactions')
-      .select('id, business_id, status, date, amount, original_amount, currency_code, fx_rate, fx_rate_date')
+      .select(
+        'id, business_id, status, date, amount, original_amount, currency_code, fx_rate, fx_rate_date, is_multi_line, is_double_entry, debit_account_id, credit_account_id'
+      )
       .eq('id', idParsed.data)
       .is('deleted_at', null)
       .single();
@@ -77,6 +80,12 @@ export async function PUT(request: NextRequest, { params }: RouteParams) {
     const isOnlyStatusChange = Object.keys(parsed.data).length === 1 && parsed.data.status === 'posted';
     if (existing.status === 'posted' && !isOnlyStatusChange && !canEditPosted) {
       return badRequest('Transaksi yang sudah di-posting tidak dapat diedit. Hapus dan buat ulang jika perlu.');
+    }
+
+    // Hasil edit yang posted (baru di-posting maupun posted yang diedit) wajib
+    // tetap punya jurnal lengkap — termasuk untuk superadmin.
+    if (!satisfiesPostedJournal({ ...existing, ...parsed.data })) {
+      return badRequest(INCOMPLETE_DRAFT_MESSAGE);
     }
 
     // Period lock (superadmin dikecualikan). Tanggal lama DAN baru dicek, supaya

@@ -325,9 +325,6 @@ export function TransactionForm({
     return CATEGORY_SUGGESTIONS[formData.category];
   }, [formData.category]);
 
-  // Check if using double-entry format (always true for 'in' and 'out' modes)
-  const isDoubleEntry = mode !== 'full' || !!(formData.debit_account_id || formData.credit_account_id);
-
   // Debit = akun persediaan → transaksi VAR→stok, tawarkan link ke katalog
   const debitInventorySelected = useMemo(() => {
     const acc = accounts.find((a) => a.id === formData.debit_account_id);
@@ -398,8 +395,8 @@ export function TransactionForm({
     if (!formData.date) newErrors.date = tf.errDateRequired;
     if (!formData.name.trim()) newErrors.name = tf.errNameRequired;
 
-    // Auto-fill description if empty and using double-entry
-    if (!formData.description.trim() && isDoubleEntry) {
+    // Keterangan kosong → auto-fill dari deskripsi akun lawan
+    if (!formData.description.trim()) {
       const oppositeAccount = getOppositeAccountDescription();
       if (oppositeAccount) {
         setFormData((prev) => ({
@@ -409,8 +406,6 @@ export function TransactionForm({
       } else {
         newErrors.description = tf.errDescriptionRequired;
       }
-    } else if (!formData.description.trim()) {
-      newErrors.description = tf.errDescriptionRequired;
     }
 
     if (originalAmount <= 0 || formData.amount <= 0) newErrors.amount = tf.errAmountPositive;
@@ -418,17 +413,11 @@ export function TransactionForm({
       newErrors.fx_rate = tf.errFxRatePositive;
     }
 
-    // Validate accounts based on format
-    if (isDoubleEntry) {
-      // Double-entry validation
-      if (!formData.debit_account_id) newErrors.debit_account_id = tf.errDebitRequired;
-      if (!formData.credit_account_id) newErrors.credit_account_id = tf.errCreditRequired;
-      if (formData.debit_account_id === formData.credit_account_id) {
-        newErrors.debit_account_id = tf.errDebitCreditSame;
-      }
-    } else {
-      // Legacy validation
-      if (!formData.account.trim()) newErrors.account = tf.errAccountRequired;
+    // Semua mode double-entry: akun debit & kredit wajib dan berbeda
+    if (!formData.debit_account_id) newErrors.debit_account_id = tf.errDebitRequired;
+    if (!formData.credit_account_id) newErrors.credit_account_id = tf.errCreditRequired;
+    if (formData.debit_account_id === formData.credit_account_id) {
+      newErrors.debit_account_id = tf.errDebitCreditSame;
     }
 
     setErrors(newErrors);
@@ -464,7 +453,7 @@ export function TransactionForm({
         currency_code: currency,
         fx_rate: submittedFxRate,
         fx_rate_date: formData.fx_rate_date ?? formData.date,
-        is_double_entry: isDoubleEntry,
+        is_double_entry: true,
         meta: {
           ...formData.meta,
           unit_breakdown: unitBreakdown && unitBreakdown.unit ? unitBreakdown : undefined,
@@ -488,13 +477,7 @@ export function TransactionForm({
         }
       }
 
-      // Clear unused fields based on format
-      if (isDoubleEntry) {
-        submitData.account = formData.account || 'Double-entry transaction';
-      } else {
-        submitData.debit_account_id = undefined;
-        submitData.credit_account_id = undefined;
-      }
+      submitData.account = formData.account || 'Double-entry transaction';
 
       // Attach recurring data if enabled
       if (recurringEnabled) {
@@ -547,7 +530,7 @@ export function TransactionForm({
 
   // Auto-fill description when it's empty
   const handleDescriptionBlur = () => {
-    if (!formData.description.trim() && isDoubleEntry) {
+    if (!formData.description.trim()) {
       const oppositeAccount = getOppositeAccountDescription();
       if (oppositeAccount) {
         setFormData((prev) => ({
@@ -686,7 +669,7 @@ export function TransactionForm({
         default_amount: formData.amount > 0 ? formData.amount : null,
         debit_account_id: formData.debit_account_id ?? null,
         credit_account_id: formData.credit_account_id ?? null,
-        is_double_entry: isDoubleEntry,
+        is_double_entry: !!(formData.debit_account_id && formData.credit_account_id),
         journal_lines: null,
       });
       setTemplates(prev => [saved, ...prev]);
@@ -1010,11 +993,7 @@ export function TransactionForm({
           onBlur={handleDescriptionBlur}
           className="input"
           rows={3}
-          placeholder={
-            isDoubleEntry
-              ? tf.descriptionPlaceholderAuto
-              : tf.descriptionPlaceholder
-          }
+          placeholder={tf.descriptionPlaceholderAuto}
           aria-invalid={errors.description ? true : undefined}
           aria-describedby={errors.description ? descriptionErrorId : undefined}
         />
@@ -1203,7 +1182,7 @@ export function TransactionForm({
               </div>
 
               {/* Accounting Guidance Panel */}
-              {isDoubleEntry && (formData.debit_account_id || formData.credit_account_id) && (
+              {(formData.debit_account_id || formData.credit_account_id) && (
                 <div className="space-y-3">
                   {guidance.pattern && (
                     <div className="bg-gray-100 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg overflow-hidden">
@@ -1311,25 +1290,6 @@ export function TransactionForm({
               allowCreate
             />
           )}
-        </div>
-      )}
-
-      {/* Legacy Account field (only for full mode when not using double-entry) */}
-      {mode === 'full' && !isDoubleEntry && (
-        <div>
-          <FloatingField
-            label={tf.accountLabel}
-            type="text"
-            name="account"
-            value={formData.account}
-            onChange={handleChange}
-            placeholder={tf.accountPlaceholder}
-            required={!isDoubleEntry}
-          />
-          <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
-            Format lama (backward compatible)
-          </p>
-          {errors.account && <p className="text-sm text-red-500 dark:text-red-400 mt-1">{errors.account}</p>}
         </div>
       )}
 
@@ -1441,8 +1401,8 @@ export function TransactionForm({
         </div>
       )}
 
-      {/* Upgrade ke multi-line — hanya di edit mode double-entry */}
-      {transaction && onConvertToMultiLine && isDoubleEntry && (
+      {/* Upgrade ke multi-line — parent hanya memberi onConvertToMultiLine untuk transaksi double-entry */}
+      {transaction && onConvertToMultiLine && (
         <button
           type="button"
           onClick={onConvertToMultiLine}
