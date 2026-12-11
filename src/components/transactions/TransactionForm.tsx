@@ -416,7 +416,7 @@ export function TransactionForm({
     // Semua mode double-entry: akun debit & kredit wajib dan berbeda
     if (!formData.debit_account_id) newErrors.debit_account_id = tf.errDebitRequired;
     if (!formData.credit_account_id) newErrors.credit_account_id = tf.errCreditRequired;
-    if (formData.debit_account_id === formData.credit_account_id) {
+    if (formData.debit_account_id && formData.debit_account_id === formData.credit_account_id) {
       newErrors.debit_account_id = tf.errDebitCreditSame;
     }
 
