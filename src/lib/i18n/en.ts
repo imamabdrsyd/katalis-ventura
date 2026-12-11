@@ -1739,8 +1739,6 @@ export const en: Translations = {
 
   generalLedger: {
     selectBusinessHint: 'Select a business first to view the General Ledger.',
-    hideTransactions: 'Hide',
-    viewTransactions: 'View transactions',
     noEntriesForPeriod: 'No transactions for this account in the selected period',
     title: 'General Ledger',
     subtitle: 'Detailed chronological movement of each account',

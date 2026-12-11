@@ -3,7 +3,7 @@
 import { useEffect, useState, Suspense, useId } from 'react';
 import { motion } from 'framer-motion';
 import { useSearchParams } from 'next/navigation';
-import { BookOpenCheck, AlertCircle, FileText, X, ChevronDown, ChevronRight, Calendar, ArrowDownNarrowWide, ArrowUpNarrowWide } from 'lucide-react';
+import { BookOpenCheck, AlertCircle, FileText, X, Calendar, ArrowDownNarrowWide, ArrowUpNarrowWide } from 'lucide-react';
 import { useGeneralLedger, type AccountTypeFilter } from '@/hooks/useGeneralLedger';
 import { useLanguage } from '@/context/LanguageContext';
 import { formatCurrency, formatDateShort } from '@/lib/utils';
@@ -40,14 +40,10 @@ function GeneralLedgerPageInner() {
 
   const { t } = useLanguage();
   const [viewTransaction, setViewTransaction] = useState<Transaction | null>(null);
-  const [legacyNoticeDismissed, setLegacyNoticeDismissed] = useState(false);
-  const [legacyExpanded, setLegacyExpanded] = useState(false);
   // Entries selalu dihitung ascending (perlu running balance kronologis) —
   // 'desc' hanya membalik urutan TAMPILAN, saldo per baris tidak dihitung ulang.
   const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('asc');
   const displayedEntries = sortOrder === 'asc' ? ledger?.entries : [...(ledger?.entries ?? [])].reverse();
-
-  const legacyTransactions = filteredTransactions.filter((t) => !t.is_double_entry && !t.is_multi_line);
 
   const ACCOUNT_TYPE_LABELS: Record<AccountTypeFilter, string> = {
     ALL: t.generalLedger.allTypes,
@@ -65,10 +61,8 @@ function GeneralLedgerPageInner() {
     custom: t.generalLedger.custom,
   };
 
-  // Reset legacy notice + sort order when switching accounts
+  // Reset sort order when switching accounts
   useEffect(() => {
-    setLegacyNoticeDismissed(false);
-    setLegacyExpanded(false);
     setSortOrder('asc');
   }, [selectedAccountId]);
 
@@ -381,59 +375,8 @@ function GeneralLedgerPageInner() {
                 </div>
               </div>
 
-              {/* Scrollable body: legacy notice + table */}
+              {/* Scrollable body: table */}
               <div className="overflow-y-auto flex-1 min-h-0">
-
-              {/* Legacy Transactions Notice */}
-              {ledger.legacyCount > 0 && !legacyNoticeDismissed && (
-                <div className="mx-4 md:mx-6 mt-4 border border-gray-200 dark:border-gray-600 rounded-lg overflow-hidden">
-                  <div className="p-3 bg-gray-50 dark:bg-gray-700/50 flex items-start gap-2">
-                    <AlertCircle className="w-4 h-4 text-gray-400 dark:text-gray-500 flex-shrink-0 mt-0.5" />
-                    <p className="text-xs text-gray-500 dark:text-gray-400 flex-1">
-                      <strong>{ledger.legacyCount} transaksi lama</strong> tidak ditampilkan di sini karena tidak menggunakan sistem double-entry. Transaksi tersebut tetap dihitung di laporan keuangan.{' '}
-                      {legacyTransactions.length > 0 && (
-                        <button
-                          onClick={() => setLegacyExpanded(!legacyExpanded)}
-                          className="inline-flex items-center gap-0.5 text-indigo-500 dark:text-indigo-400 hover:underline font-medium"
-                        >
-                          {legacyExpanded ? t.generalLedger.hideTransactions : t.generalLedger.viewTransactions}
-                          {legacyExpanded
-                            ? <ChevronDown className="w-3 h-3" />
-                            : <ChevronRight className="w-3 h-3" />}
-                        </button>
-                      )}
-                    </p>
-                    <button
-                      onClick={() => setLegacyNoticeDismissed(true)}
-                      className="min-w-[24px] min-h-[24px] inline-flex items-center justify-center p-0.5 rounded hover:bg-gray-200 dark:hover:bg-gray-600 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 transition-colors flex-shrink-0"
-                      aria-label={t.common.close}
-                    >
-                      <X className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-
-                  {legacyExpanded && legacyTransactions.length > 0 && (
-                    <div className="divide-y divide-gray-100 dark:divide-gray-700/50 max-h-[240px] overflow-y-auto">
-                      {legacyTransactions.map((t) => (
-                        <button
-                          key={t.id}
-                          onClick={() => setViewTransaction(t)}
-                          className="w-full flex items-center justify-between px-4 py-2.5 hover:bg-gray-50 dark:hover:bg-gray-800/50 transition-colors text-left"
-                        >
-                          <div className="min-w-0">
-                            <p className="text-sm font-medium text-gray-800 dark:text-gray-200 truncate">{t.name || t.description}</p>
-                            <p className="text-xs text-gray-400 dark:text-gray-500 truncate">{t.description || t.account}</p>
-                          </div>
-                          <div className="text-right flex-shrink-0 ml-4">
-                            <p className="text-sm font-medium text-gray-700 dark:text-gray-300">{formatCurrency(t.amount)}</p>
-                            <p className="text-xs text-gray-400 dark:text-gray-500">{formatDateShort(t.date)}</p>
-                          </div>
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              )}
 
               {/* Ledger Table */}
               <div className="p-4 md:p-6 pt-4">

@@ -1751,8 +1751,6 @@ export const id = {
 
   generalLedger: {
     selectBusinessHint: 'Pilih bisnis terlebih dahulu untuk melihat General Ledger.',
-    hideTransactions: 'Sembunyikan',
-    viewTransactions: 'Lihat transaksi',
     noEntriesForPeriod: 'Tidak ada transaksi untuk akun ini pada periode yang dipilih',
     title: 'Buku Besar',
     subtitle: 'Detail pergerakan setiap akun secara kronologis',

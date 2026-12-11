@@ -24,7 +24,6 @@ export interface AccountLedger {
   totalDebits: number;
   totalCredits: number;
   closingBalance: number;
-  legacyCount: number;
 }
 
 export type AccountTypeFilter = AccountType | 'ALL';
@@ -58,12 +57,8 @@ function buildLedgerKeterangan(
  * Return Map<accountId, Transaction[]> — single pass O(n).
  * Mendukung transaksi double-entry biasa DAN multi-line journal entries.
  */
-export function buildTransactionIndex(transactions: Transaction[]): {
-  index: Map<string, Transaction[]>;
-  legacyCount: number;
-} {
+export function buildTransactionIndex(transactions: Transaction[]): Map<string, Transaction[]> {
   const index = new Map<string, Transaction[]>();
-  let legacyCount = 0;
 
   for (const t of transactions) {
     // Multi-line: index per journal_line account_id
@@ -78,11 +73,8 @@ export function buildTransactionIndex(transactions: Transaction[]): {
       continue;
     }
 
-    // Legacy (bukan double-entry, bukan multi-line)
-    if (!t.is_double_entry) {
-      legacyCount++;
-      continue;
-    }
+    // Tanpa jurnal (draft yang akunnya belum dilengkapi) — tidak punya akun untuk di-index
+    if (!t.is_double_entry) continue;
 
     // Double-entry biasa
     if (t.debit_account_id) {
@@ -97,7 +89,7 @@ export function buildTransactionIndex(transactions: Transaction[]): {
     }
   }
 
-  return { index, legacyCount };
+  return index;
 }
 
 /**
@@ -146,14 +138,13 @@ function buildMultiLineEntries(
 export function calculateAccountLedger(
   account: Account,
   transactions: Transaction[],
-  txIndex?: { index: Map<string, Transaction[]>; legacyCount: number }
+  txIndex?: Map<string, Transaction[]>
 ): AccountLedger {
   let relevant: Transaction[];
-  let legacyCount: number;
 
   if (txIndex) {
     // O(1) lookup dari pre-built index
-    const indexed = txIndex.index.get(account.id) || [];
+    const indexed = txIndex.get(account.id) || [];
     // Deduplicate: transaksi yang debit DAN credit ke akun yang sama muncul 2x di index
     const seen = new Set<string>();
     relevant = [];
@@ -163,7 +154,6 @@ export function calculateAccountLedger(
         relevant.push(t);
       }
     }
-    legacyCount = txIndex.legacyCount;
   } else {
     relevant = transactions.filter(
       (t) =>
@@ -173,7 +163,6 @@ export function calculateAccountLedger(
         // Multi-line: cek apakah ada journal line yang menyentuh akun ini
         (t.is_multi_line && t.journal_lines?.some((l) => l.account_id === account.id))
     );
-    legacyCount = transactions.filter((t) => !t.is_double_entry && !t.is_multi_line).length;
   }
 
   // Sort ascending by date for running balance
@@ -252,7 +241,6 @@ export function calculateAccountLedger(
     totalDebits,
     totalCredits,
     closingBalance: balance,
-    legacyCount,
   };
 }
 
