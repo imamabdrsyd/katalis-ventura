@@ -112,7 +112,7 @@ export async function POST(req: NextRequest) {
     p_player_number: playerNumber,
     p_name: name,
     p_contact_value: contact,
-    p_avatar_key: avatarKey,
+    p_avatar_key: avatarKey ?? undefined,
   });
 
   if (error) {

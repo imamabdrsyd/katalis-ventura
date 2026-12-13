@@ -33,7 +33,7 @@ export interface UnitBreakdown {
   unit: string; // e.g. 'pcs', 'gram', 'galon', 'ikat', 'orang', 'trip', or custom
 }
 
-export interface TransactionAttachment {
+export type TransactionAttachment = {
   /** Storage path for deletion */
   path: string;
   /** Public URL of the file */
@@ -56,7 +56,10 @@ export interface TransactionAttachment {
    * mengganti entry pending dengan hasil upload + membuang field ini sebelum simpan.
    */
   pendingFile?: File;
-}
+};
+
+/** Lampiran yang sudah terupload — bentuk yang boleh dipersist ke kolom JSON. */
+export type StoredAttachment = Omit<TransactionAttachment, 'pendingFile'>;
 
 export interface TransactionMeta {
   /** IDs of stock transactions that were sold/converted to COGS alongside this sale */
@@ -209,55 +212,23 @@ export interface CatalogItem {
   revenue_account?: Account | null;
 }
 
-export interface AiKnowledgeImage {
+export type AiKnowledgeImage = {
   url: string;
   path: string;       // Cloudinary public_id
   title: string;      // judul gambar
-}
+};
 
 /**
  * Field terstruktur fakta bisnis yang sering ditanya calon pelanggan. Diedit di
  * editor terpisah, ditampilkan sebagai ringkasan di atas catatan bebas. Semua opsional.
  */
-export interface AiKnowledgeFields {
+export type AiKnowledgeFields = {
   hours?: string;     // jam buka
   location?: string;  // lokasi
   policies?: string;  // kebijakan
   faq?: string;       // FAQ
   images?: AiKnowledgeImage[]; // daftar gambar pendukung (maks 3)
-}
-
-export interface Database {
-  public: {
-    Tables: {
-      businesses: {
-        Row: Business;
-        Insert: Omit<Business, 'id' | 'created_at' | 'updated_at' | 'is_archived'>;
-        Update: Partial<Omit<Business, 'id' | 'created_at'>>;
-      };
-      transactions: {
-        Row: Transaction;
-        Insert: Omit<Transaction, 'id' | 'created_at' | 'updated_at'>;
-        Update: Partial<Omit<Transaction, 'id' | 'created_at'>>;
-      };
-      user_business_roles: {
-        Row: UserBusinessRole;
-        Insert: Omit<UserBusinessRole, 'id' | 'joined_at'>;
-        Update: Partial<Omit<UserBusinessRole, 'id'>>;
-      };
-      investor_metrics: {
-        Row: InvestorMetric;
-        Insert: Omit<InvestorMetric, 'id' | 'created_at' | 'updated_at'>;
-        Update: Partial<Omit<InvestorMetric, 'id' | 'created_at'>>;
-      };
-      profiles: {
-        Row: Profile;
-        Insert: Omit<Profile, 'created_at' | 'updated_at'>;
-        Update: Partial<Omit<Profile, 'id' | 'created_at'>>;
-      };
-    };
-  };
-}
+};
 
 export interface Business {
   id: string;
@@ -326,7 +297,7 @@ export interface JournalLine {
 }
 
 // Input type for creating/updating journal lines
-export interface JournalLineInput {
+export type JournalLineInput = {
   account_id: string;
   debit_amount: number;
   credit_amount: number;
@@ -336,7 +307,7 @@ export interface JournalLineInput {
   fx_rate?: number | null;
   description?: string;
   sort_order: number;
-}
+};
 
 export interface Transaction {
   id: string;
@@ -604,17 +575,17 @@ export interface OmniChannelLink {
   updated_at: string;
 }
 
-export interface OmniChannelGalleryImage {
+export type OmniChannelGalleryImage = {
   path: string; // Storage path (untuk delete)
   url: string;  // Public URL (untuk render)
   sort_order: number;
-}
+};
 
-export interface OmniChannelShowcaseImage {
+export type OmniChannelShowcaseImage = {
   path: string;
   url: string;
   sort_order: number;
-}
+};
 
 export type OmniChannelLayoutMode = 'classic' | 'modern' | 'clean';
 
@@ -848,7 +819,7 @@ export interface InvoiceFormData {
   notes: string;
 }
 
-export interface InvoiceSettings {
+export type InvoiceSettings = {
   prefix: string;
   default_due_days: number;
   default_tax_rate: number;
@@ -857,7 +828,7 @@ export interface InvoiceSettings {
   bank_account_number: string;
   bank_account_holder: string;
   contact_number: string;
-}
+};
 
 // ==================== BUDGET & FORECAST ====================
 

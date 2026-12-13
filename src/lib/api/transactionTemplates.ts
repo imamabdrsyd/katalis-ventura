@@ -7,7 +7,8 @@ export async function getTransactionTemplates(businessId: string): Promise<Trans
     .from('transaction_templates')
     .select('*')
     .eq('business_id', businessId)
-    .order('created_at', { ascending: false });
+    .order('created_at', { ascending: false })
+    .overrideTypes<TransactionTemplate[], { merge: false }>();
 
   if (error) throw error;
   return data ?? [];
@@ -28,7 +29,8 @@ export async function createTransactionTemplate(
       ...template,
     })
     .select()
-    .single();
+    .single()
+    .overrideTypes<TransactionTemplate, { merge: false }>();
 
   if (error) throw error;
   return data;

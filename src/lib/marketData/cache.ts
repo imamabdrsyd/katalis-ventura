@@ -4,6 +4,7 @@ import type {
   MarketDataSource,
   MarketCacheStatus,
 } from './types';
+import type { Json } from '@/types/database.types';
 
 /**
  * Ambil row cache by key. Pakai admin client supaya konsisten dengan write path
@@ -54,7 +55,7 @@ export async function upsertMarketCache<T>(params: {
       {
         cache_key: params.cacheKey,
         source: params.source,
-        payload: params.payload as unknown,
+        payload: params.payload as NonNullable<Json>,
         fetched_at: now.toISOString(),
         expires_at: expiresAt.toISOString(),
         fetch_status: params.status ?? 'ok',

@@ -49,8 +49,8 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
     const { data, error } = await supabase.rpc('settle_transaction', {
       p_original_transaction_id: parsedId.data,
       p_settlement_data: parsed.data.settlement_data,
-      p_partial_amount: parsed.data.partial_amount ?? null,
-      p_outstanding_amount: parsed.data.outstanding_amount ?? null,
+      p_partial_amount: parsed.data.partial_amount ?? undefined,
+      p_outstanding_amount: parsed.data.outstanding_amount ?? undefined,
     });
 
     if (error) return serverError(error);

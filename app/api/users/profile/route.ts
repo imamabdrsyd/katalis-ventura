@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { badRequest, forbidden, unauthorized } from '@/lib/api/server/responses';
 import { getAuthenticatedUser, createServerClient } from '@/lib/supabase-server';
+import { isPresent } from '@/lib/utils';
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -35,7 +36,7 @@ export async function GET(request: NextRequest) {
       .select('business_id')
       .eq('user_id', user.id);
 
-    const businessIds = (myBusinesses ?? []).map((r) => r.business_id);
+    const businessIds = (myBusinesses ?? []).map((r) => r.business_id).filter(isPresent);
     if (businessIds.length === 0) {
       return forbidden();
     }

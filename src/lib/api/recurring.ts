@@ -4,15 +4,15 @@ import type {
   RecurringFrequency,
   RecurringStatus,
   TransactionCategory,
-  TransactionMeta,
 } from '@/types';
+import type { Json } from '@/types/database.types';
 import { createTransaction } from './transactions';
 
 // ============================================
 // Types
 // ============================================
 
-export interface RecurringTransactionInsert {
+export type RecurringTransactionInsert = {
   business_id: string;
   name: string;
   description: string;
@@ -23,15 +23,15 @@ export interface RecurringTransactionInsert {
   credit_account_id?: string;
   is_double_entry?: boolean;
   notes?: string;
-  meta?: TransactionMeta | null;
+  meta?: Json | null;
   frequency: RecurringFrequency;
   interval_value: number;
   next_due_date: string;
   end_date?: string | null;
   created_by: string;
-}
+};
 
-export interface RecurringTransactionUpdate {
+export type RecurringTransactionUpdate = {
   name?: string;
   description?: string;
   amount?: number;
@@ -44,7 +44,7 @@ export interface RecurringTransactionUpdate {
   next_due_date?: string;
   end_date?: string | null;
   status?: RecurringStatus;
-}
+};
 
 // ============================================
 // Date helpers
@@ -96,10 +96,11 @@ export async function getRecurringTransactions(
     .from('recurring_transactions')
     .select(RECURRING_SELECT)
     .eq('business_id', businessId)
-    .order('next_due_date', { ascending: true });
+    .order('next_due_date', { ascending: true })
+    .overrideTypes<RecurringTransaction[], { merge: false }>();
 
   if (error) throw new Error(error.message);
-  return data as RecurringTransaction[];
+  return data;
 }
 
 /**
@@ -113,10 +114,11 @@ export async function createRecurringTransaction(
     .from('recurring_transactions')
     .insert(data)
     .select()
-    .single();
+    .single()
+    .overrideTypes<RecurringTransaction, { merge: false }>();
 
   if (error) throw new Error(error.message);
-  return result as RecurringTransaction;
+  return result;
 }
 
 /**
@@ -181,7 +183,8 @@ export async function generateDueRecurringTransactions(
     .select('*')
     .eq('business_id', businessId)
     .eq('status', 'active')
-    .lte('next_due_date', today);
+    .lte('next_due_date', today)
+    .overrideTypes<RecurringTransaction[], { merge: false }>();
 
   if (error) throw new Error(error.message);
   if (!dueTemplates || dueTemplates.length === 0) return 0;

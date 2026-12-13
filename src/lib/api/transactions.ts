@@ -221,12 +221,13 @@ export async function getTransactionsForExport(
     const { data, error } = await query
       .order('date', { ascending: true })
       .order('id', { ascending: true })
-      .range(offset, offset + EXPORT_PAGE_SIZE - 1);
+      .range(offset, offset + EXPORT_PAGE_SIZE - 1)
+      .overrideTypes<Transaction[], { merge: false }>();
 
     if (error) throw new Error(error.message);
     if (!data || data.length === 0) break;
 
-    rows.push(...(data as Transaction[]));
+    rows.push(...data);
     if (data.length < EXPORT_PAGE_SIZE) break;
   }
 
@@ -299,10 +300,11 @@ export async function getTransactions(businessId: string): Promise<Transaction[]
     .eq('business_id', businessId)
     .is('deleted_at', null)
     .order('date', { ascending: false })
-    .order('created_at', { ascending: false });
+    .order('created_at', { ascending: false })
+    .overrideTypes<Transaction[], { merge: false }>();
 
   if (error) throw new Error(error.message);
-  return resolveCatalogNames(data as Transaction[]);
+  return resolveCatalogNames(data);
 }
 
 // Create a multi-line journal entry (routes through POST /api/transactions
@@ -479,13 +481,13 @@ export async function getTransactionsPaginated(
     .order('created_at', { ascending: false })
     .range(offset, offset + pageSize - 1);
 
-  const { data, error, count } = await query;
+  const { data, error, count } = await query.overrideTypes<Transaction[], { merge: false }>();
 
   if (error) throw new Error(error.message);
 
   const totalCount = count ?? 0;
   return {
-    data: await resolveCatalogNames(data as Transaction[]),
+    data: await resolveCatalogNames(data),
     totalCount,
     page,
     pageSize,

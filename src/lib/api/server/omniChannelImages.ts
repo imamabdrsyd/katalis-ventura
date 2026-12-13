@@ -66,7 +66,10 @@ export function createOmniChannelImageHandlers(collection: OmniChannelImageColle
   async function saveImages(rowId: string, userId: string, next: StoredImage[], extra?: object) {
     const { error } = await createAdminClient()
       .from('business_omni_channels')
-      .update({ [column]: next, updated_by: userId })
+      .update({
+        ...(collection === 'gallery' ? { gallery_images: next } : { showcase_images: next }),
+        updated_by: userId,
+      })
       .eq('id', rowId);
     if (error) return serverError(error);
     return NextResponse.json({ ...extra, [collection]: next });

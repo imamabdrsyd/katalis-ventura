@@ -4,6 +4,7 @@ import { canManageBusiness, getAuthenticatedUser, createServerClient } from '@/l
 import { updateChannelIntegrationSchema } from '@/lib/validations';
 import { toClientIntegration } from '@/lib/integrations/config';
 import type { ChannelIntegration } from '@/types';
+import type { Json, TablesUpdate } from '@/types/database.types';
 
 interface RouteParams {
   params: Promise<{ id: string }>;
@@ -59,13 +60,13 @@ export async function PATCH(request: NextRequest, { params }: RouteParams) {
   }
 
   // Whitelist: hanya setelan AI (jangan biarkan client menimpa config/token).
-  const patch: Record<string, unknown> = {};
+  const patch: TablesUpdate<'channel_integrations'> = {};
   if (parsed.data.ai_enabled !== undefined) patch.ai_enabled = parsed.data.ai_enabled;
   if (parsed.data.ai_mode !== undefined) patch.ai_mode = parsed.data.ai_mode;
   if (parsed.data.ai_persona !== undefined) patch.ai_persona = parsed.data.ai_persona;
   // Tier Concierge: merge ke config JSONB existing (jangan timpa token/field config lain).
   if (parsed.data.ai_tier !== undefined) {
-    const currentConfig = (integration.config as Record<string, unknown> | null) ?? {};
+    const currentConfig = (integration.config as { [key: string]: Json | undefined } | null) ?? {};
     patch.config = { ...currentConfig, ai_tier: parsed.data.ai_tier };
   }
 

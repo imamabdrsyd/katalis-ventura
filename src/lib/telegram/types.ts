@@ -64,13 +64,13 @@ export type InlineKeyboardMarkup = {
 
 export type TransactionCategory = 'EARN' | 'OPEX' | 'VAR' | 'CAPEX' | 'TAX' | 'FIN';
 
-export interface ParsedTransaction {
+export type ParsedTransaction = {
   name: string;
   amount: number;
   category: TransactionCategory;
   confidence: 'high' | 'medium' | 'low';
   raw: string;
-}
+};
 
 export interface TelegramConnection {
   id: string;

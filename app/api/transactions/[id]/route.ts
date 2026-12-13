@@ -10,6 +10,7 @@ import { assertPeriodOpen } from '@/lib/api/server/periodLock';
 import { INCOMPLETE_DRAFT_MESSAGE, satisfiesPostedJournal } from '@/lib/api/server/postableDraft';
 import { updateTransactionSchema, transactionIdSchema } from '@/lib/validations';
 import { normalizeCurrencyFields } from '@/lib/currency';
+import type { TablesUpdate } from '@/types/database.types';
 
 interface RouteParams {
   params: Promise<{ id: string }>;
@@ -140,7 +141,7 @@ export async function PUT(request: NextRequest, { params }: RouteParams) {
     }
 
     // If posting, set posted_at timestamp
-    const updateData = { ...parsed.data, updated_by: user.id } as Record<string, unknown>;
+    const updateData: TablesUpdate<'transactions'> = { ...parsed.data, updated_by: user.id };
     const hasCurrencyUpdate = [
       'amount',
       'original_amount',

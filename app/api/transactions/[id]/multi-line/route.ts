@@ -9,6 +9,7 @@ import { transactionIdSchema, updateMultiLineTransactionSchema } from '@/lib/val
 import { badRequest, forbidden, notFound, serverError, unauthorized, validationError } from '@/lib/api/server/responses';
 import { assertPeriodOpen } from '@/lib/api/server/periodLock';
 import { normalizeCurrencyFields } from '@/lib/currency';
+import type { Json } from '@/types/database.types';
 
 interface RouteParams {
   params: Promise<{ id: string }>;
@@ -153,8 +154,8 @@ export async function PATCH(request: NextRequest, { params }: RouteParams) {
 
     const { data: rpcData, error: rpcErr } = await supabase.rpc('update_multi_line_transaction', {
       p_transaction_id: parsedId.data,
-      p_header: headerUpdate,
-      p_lines: lines,
+      p_header: headerUpdate as Json,
+      p_lines: (lines as Json) ?? undefined,
     });
 
     if (rpcErr) return serverError(rpcErr);

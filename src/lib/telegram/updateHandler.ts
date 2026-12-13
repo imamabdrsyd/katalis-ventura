@@ -43,6 +43,7 @@ import {
 } from './types';
 import { scanReceipt, OcrQuotaExceededError } from '@/lib/ocr';
 import type { OcrProvider } from '@/lib/ocr/types';
+import type { Account } from '@/types';
 
 export async function handleTelegramUpdate(update: TelegramUpdate): Promise<void> {
   // Branch 1: callback dari inline keyboard (klik tombol)
@@ -371,7 +372,8 @@ async function saveTransaction(
     .from('accounts')
     .select('*')
     .eq('business_id', businessId)
-    .eq('is_active', true);
+    .eq('is_active', true)
+    .overrideTypes<Account[], { merge: false }>();
 
   const resolved = smartResolveTransaction(parsed.name, accounts ?? [], parsed.category);
   const isDoubleEntry = !!(resolved.debit_account_id && resolved.credit_account_id);
@@ -459,7 +461,9 @@ async function showTransactionsByDate(
     .select('name, description, amount, category, status')
     .eq('business_id', businessId)
     .eq('date', dateStr)
-    .order('created_at', { ascending: true });
+    .order('created_at', { ascending: true })
+    // Kolom view selalu nullable di tipe hasil generate; di tabel asalnya NOT NULL.
+    .overrideTypes<TransactionListItem[], { merge: false }>();
 
   if (error) {
     console.error('[telegram] fetch transactions error:', error);
@@ -467,13 +471,7 @@ async function showTransactionsByDate(
     return;
   }
 
-  const items: TransactionListItem[] = (txs ?? []).map((t) => ({
-    name: t.name,
-    description: t.description,
-    amount: t.amount,
-    category: t.category,
-    status: t.status,
-  }));
+  const items = txs ?? [];
 
   // Format tanggal jadi DD/MM/YYYY untuk display
   const [y, m, d] = dateStr.split('-');
@@ -747,7 +745,8 @@ async function saveOcrTransaction(
     .from('accounts')
     .select('*')
     .eq('business_id', businessId)
-    .eq('is_active', true);
+    .eq('is_active', true)
+    .overrideTypes<Account[], { merge: false }>();
 
   const vendorName = draft.vendor ?? 'Pembelian struk';
   const resolved = smartResolveTransaction(vendorName, accounts ?? [], 'OPEX');

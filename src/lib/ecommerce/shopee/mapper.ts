@@ -14,6 +14,8 @@ export interface MappedTransaction {
   description: string;            // ringkasan item
   amount: number;                 // total_amount
   category: 'EARN';
+  /** Kolom teks lama, NOT NULL tanpa default di DB — jurnal ada di *_account_id. */
+  account: string;
   debit_account_id: string;       // Kas/Bank account id
   credit_account_id: string;      // Pendapatan account id
   is_double_entry: boolean;
@@ -61,6 +63,7 @@ export function mapOrderToTransaction(
     description: buildDescription(order),
     amount: order.total_amount,
     category: 'EARN',
+    account: '',
     debit_account_id: accounts.cashOrBankAccountId,
     credit_account_id: accounts.revenueAccountId,
     is_double_entry: true,

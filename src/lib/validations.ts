@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { Json } from '@/types/database.types';
 import { SUPPORTED_CURRENCIES } from '@/lib/currency';
 import {
   INCOMPLETE_DRAFT_MESSAGE,
@@ -27,6 +28,21 @@ const VALID_LEAD_STATUSES = ['new', 'contacted', 'qualified', 'converted', 'lost
 const VALID_AI_MODES = ['auto', 'draft'] as const;
 const MAX_TRANSACTION_AMOUNT = 100_000_000_000; // 100 billion IDR
 const MAX_FX_RATE = 1_000_000;
+
+/**
+ * Objek JSON bebas (meta, config). Body request berasal dari `request.json()`,
+ * jadi isinya memang `Json` — tipe ini membuatnya bisa langsung ditulis ke
+ * kolom jsonb tanpa cast di setiap route.
+ */
+type JsonObject = { [key: string]: Json | undefined };
+const jsonObjectSchema = z.record(z.string(), z.unknown()) as unknown as z.ZodType<JsonObject>;
+
+/**
+ * `fx_rate` & `fx_gain_loss_amount` NOT NULL di DB (default 1 / 0). Klien
+ * yang mengirim `null` dianggap "tidak diisi": insert memakai default DB,
+ * update membiarkan nilai lama — bukan ditolak DB dengan error 23502.
+ */
+const nullToUndefined = <T>(value: T | null | undefined): T | undefined => value ?? undefined;
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const currencyFields = {
@@ -41,10 +57,10 @@ const currencyFields = {
     .number()
     .positive('FX rate must be greater than 0')
     .max(MAX_FX_RATE, `FX rate cannot exceed ${MAX_FX_RATE.toLocaleString()}`)
-    .optional()
-    .nullable(),
+    .nullish()
+    .transform(nullToUndefined),
   fx_rate_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'FX rate date must be YYYY-MM-DD format').optional().nullable(),
-  fx_gain_loss_amount: z.number().max(MAX_TRANSACTION_AMOUNT).min(-MAX_TRANSACTION_AMOUNT).optional().nullable(),
+  fx_gain_loss_amount: z.number().max(MAX_TRANSACTION_AMOUNT).min(-MAX_TRANSACTION_AMOUNT).nullish().transform(nullToUndefined),
 };
 
 const optionalCurrencyFields = {
@@ -59,10 +75,10 @@ const optionalCurrencyFields = {
     .number()
     .positive('FX rate must be greater than 0')
     .max(MAX_FX_RATE, `FX rate cannot exceed ${MAX_FX_RATE.toLocaleString()}`)
-    .optional()
-    .nullable(),
+    .nullish()
+    .transform(nullToUndefined),
   fx_rate_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'FX rate date must be YYYY-MM-DD format').optional().nullable(),
-  fx_gain_loss_amount: z.number().max(MAX_TRANSACTION_AMOUNT).min(-MAX_TRANSACTION_AMOUNT).optional().nullable(),
+  fx_gain_loss_amount: z.number().max(MAX_TRANSACTION_AMOUNT).min(-MAX_TRANSACTION_AMOUNT).nullish().transform(nullToUndefined),
 };
 
 // ============================================
@@ -105,7 +121,7 @@ export const createTransactionSchema = z.object({
   contact_id: z.string().regex(UUID_REGEX, 'Invalid contact ID').optional().nullable(),
   notes: z.string().max(2000).optional().nullable(),
   status: z.enum(VALID_STATUSES).optional().default('draft'),
-  meta: z.record(z.string(), z.unknown()).optional().nullable(),
+  meta: jsonObjectSchema.optional().nullable(),
   sales_channel: z.enum(VALID_SALES_CHANNELS).optional().nullable(),
 })
   .refine(hasDistinctAccountPair, DISTINCT_ACCOUNT_PAIR)
@@ -130,7 +146,7 @@ export const updateTransactionSchema = z.object({
   contact_id: z.string().regex(UUID_REGEX).optional().nullable(),
   notes: z.string().max(2000).optional().nullable(),
   status: z.enum(VALID_STATUSES).optional(),
-  meta: z.record(z.string(), z.unknown()).optional().nullable(),
+  meta: jsonObjectSchema.optional().nullable(),
   sales_channel: z.enum(VALID_SALES_CHANNELS).optional().nullable(),
 });
 
@@ -171,7 +187,7 @@ export const createMultiLineTransactionSchema = z.object({
   description: z.string().max(2000, 'Description too long').default(''),
   notes: z.string().max(2000).optional().nullable(),
   status: z.enum(VALID_STATUSES).optional().default('draft'),
-  meta: z.record(z.string(), z.unknown()).optional().nullable(),
+  meta: jsonObjectSchema.optional().nullable(),
   sales_channel: z.enum(VALID_SALES_CHANNELS).optional().nullable(),
   ...currencyFields,
   journal_lines: z.array(journalLineSchema).min(2, 'Multi-line transaction requires at least 2 lines'),
@@ -225,7 +241,7 @@ export const bulkCreateTransactionsSchema = z.object({
         notes: z.string().max(2000).optional().nullable(),
         status: z.enum(VALID_STATUSES).optional().default('draft'),
         import_batch_id: z.string().regex(UUID_REGEX).optional().nullable(),
-        meta: z.record(z.string(), z.unknown()).optional().nullable(),
+        meta: jsonObjectSchema.optional().nullable(),
       })
         .refine(hasDistinctAccountPair, DISTINCT_ACCOUNT_PAIR)
         .refine(satisfiesPostedJournal, POSTED_NEEDS_JOURNAL)
@@ -242,7 +258,7 @@ export const updateMultiLineTransactionSchema = z.object({
   description: z.string().max(2000).optional(),
   notes: z.string().max(2000).optional().nullable(),
   status: z.enum(VALID_STATUSES).optional(),
-  meta: z.record(z.string(), z.unknown()).optional().nullable(),
+  meta: jsonObjectSchema.optional().nullable(),
   sales_channel: z.enum(VALID_SALES_CHANNELS).optional().nullable(),
   ...optionalCurrencyFields,
   journal_lines: z.array(journalLineSchema).min(2).optional(),
@@ -270,7 +286,7 @@ export const settleTransactionSchema = z.object({
     account: z.string().max(500).optional(),
     notes: z.string().max(2000).optional().nullable(),
     status: z.enum(VALID_STATUSES).optional(),
-    meta: z.record(z.string(), z.unknown()).optional().nullable(),
+    meta: jsonObjectSchema.optional().nullable(),
   }),
   partial_amount: z.number().positive().max(MAX_TRANSACTION_AMOUNT).optional().nullable(),
   outstanding_amount: z.number().min(0).max(MAX_TRANSACTION_AMOUNT).optional().nullable(),
@@ -412,7 +428,7 @@ export const createChannelIntegrationSchema = z.object({
   }),
   is_active: z.boolean().optional().default(true),
   external_account_id: z.string().max(200).optional().nullable(),
-  config: z.record(z.string(), z.unknown()).optional().nullable(),
+  config: jsonObjectSchema.optional().nullable(),
   ai_enabled: z.boolean().optional().default(false),
   ai_mode: z.enum(VALID_AI_MODES).optional().default('draft'),
   ai_persona: z.string().max(2000).optional().nullable(),
@@ -421,7 +437,7 @@ export const createChannelIntegrationSchema = z.object({
 export const updateChannelIntegrationSchema = z.object({
   is_active: z.boolean().optional(),
   external_account_id: z.string().max(200).optional().nullable(),
-  config: z.record(z.string(), z.unknown()).optional().nullable(),
+  config: jsonObjectSchema.optional().nullable(),
   ai_enabled: z.boolean().optional(),
   ai_mode: z.enum(VALID_AI_MODES).optional(),
   ai_persona: z.string().max(2000).optional().nullable(),
@@ -449,7 +465,7 @@ export const createLeadSchema = z.object({
   email: z.string().email().max(200).optional().nullable(),
   status: z.enum(VALID_LEAD_STATUSES).optional().default('new'),
   assigned_to: z.string().regex(UUID_REGEX).optional().nullable(),
-  meta: z.record(z.string(), z.unknown()).optional().nullable(),
+  meta: jsonObjectSchema.optional().nullable(),
 });
 
 export const updateLeadSchema = z.object({
@@ -458,7 +474,7 @@ export const updateLeadSchema = z.object({
   email: z.string().email().max(200).optional().nullable(),
   status: z.enum(VALID_LEAD_STATUSES).optional(),
   assigned_to: z.string().regex(UUID_REGEX).optional().nullable(),
-  meta: z.record(z.string(), z.unknown()).optional().nullable(),
+  meta: jsonObjectSchema.optional().nullable(),
 });
 
 export const createLeadMessageSchema = z.object({
@@ -468,7 +484,7 @@ export const createLeadMessageSchema = z.object({
   sender: z.enum(['customer', 'ai', 'human']),
   content: z.string().min(1, 'Content is required').max(10000),
   external_message_id: z.string().max(500).optional().nullable(),
-  meta: z.record(z.string(), z.unknown()).optional().nullable(),
+  meta: jsonObjectSchema.optional().nullable(),
 });
 
 // Payload ternormalisasi dari Zapier/Make → POST /api/webhooks/inbound (Fase 3)

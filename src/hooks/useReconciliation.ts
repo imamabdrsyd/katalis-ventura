@@ -46,7 +46,8 @@ async function fetchTransactions(businessId: string): Promise<Transaction[]> {
     .eq('business_id', businessId)
     .eq('status', 'posted')
     .is('deleted_at', null)
-    .order('date', { ascending: false });
+    .order('date', { ascending: false })
+    .overrideTypes<Transaction[], { merge: false }>();
 
   if (error) throw error;
   return data ?? [];

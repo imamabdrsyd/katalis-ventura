@@ -9,21 +9,22 @@
  */
 
 import type { ChannelIntegration } from '@/types';
+import type { Json } from '@/types/database.types';
 import { encryptToken, decryptToken, isEncrypted } from '@/lib/utils/tokenCrypto';
 
 /**
  * Bentuk `config` JSONB untuk integrasi berbasis token (mis. Instagram).
  * `access_token` disimpan dalam bentuk terenkripsi.
  */
-export interface IntegrationTokenConfig {
+export type IntegrationTokenConfig = {
   /** Token terenkripsi (format iv:tag:cipher dari tokenCrypto) */
   access_token?: string;
   /** ISO timestamp kapan token kedaluwarsa (long-lived IG ~60 hari) */
   token_expires_at?: string;
   /** Username/handle akun yang terhubung — aman ditampilkan ke client */
   username?: string;
-  [key: string]: unknown;
-}
+  [key: string]: Json | undefined;
+};
 
 /** Field config yang aman dikirim ke client (tanpa token). */
 const SECRET_CONFIG_KEYS = ['access_token'] as const;

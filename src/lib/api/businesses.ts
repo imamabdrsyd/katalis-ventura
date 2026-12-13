@@ -1,10 +1,8 @@
 import { createClient } from '@/lib/supabase';
-import type { Business, Database, DiscoverableBusiness } from '@/types';
+import type { Business, DiscoverableBusiness } from '@/types';
 import { apiFetch } from './_fetchHelper';
 
-type BusinessUpdate = Database['public']['Tables']['businesses']['Update'] & {
-  logo_fit?: 'cover' | 'contain' | null;
-};
+type BusinessUpdate = Partial<Omit<Business, 'id' | 'created_at'>>;
 
 // Form data type without created_by (will be set by the server)
 export interface CreateBusinessData {
@@ -34,7 +32,8 @@ export async function getUserBusinesses(
     supabase
       .from('businesses')
       .select('*')
-      .eq('created_by', userId),
+      .eq('created_by', userId)
+      .overrideTypes<Business[], { merge: false }>(),
   ]);
 
   if (rolesResult.error) throw rolesResult.error;

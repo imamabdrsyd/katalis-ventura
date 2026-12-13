@@ -1,5 +1,6 @@
 import { createClient } from '@/lib/supabase';
 import type { UserRole } from '@/types';
+import { isPresent } from '@/lib/utils';
 
 export interface BusinessMember {
   id: string;
@@ -56,7 +57,7 @@ export async function getBusinessMembers(businessId: string): Promise<BusinessMe
   if (memberList.length === 0) return [];
 
   // Fetch profiles for all user_ids
-  const userIds = memberList.map((r) => r.user_id);
+  const userIds = memberList.map((r) => r.user_id).filter(isPresent);
   const { data: profiles } = await supabase
     .from('profiles')
     .select('id, full_name, avatar_url')

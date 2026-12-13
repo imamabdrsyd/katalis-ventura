@@ -44,7 +44,8 @@ export async function submitJoinRequest(
       { onConflict: 'business_id,requester_id' }
     )
     .select()
-    .single();
+    .single()
+    .overrideTypes<JoinRequest, { merge: false }>();
 
   if (error) throw error;
   return data;
@@ -68,7 +69,8 @@ export async function getMyJoinRequests(): Promise<JoinRequest[]> {
     .from('business_join_requests')
     .select('*')
     .eq('requester_id', user.id)
-    .order('created_at', { ascending: false });
+    .order('created_at', { ascending: false })
+    .overrideTypes<JoinRequest[], { merge: false }>();
 
   if (error) throw error;
   return data || [];

@@ -161,7 +161,9 @@ export async function handleSaldoCommand(chatId: number): Promise<void> {
   const { data: transactions } = await admin
     .from('active_transactions')
     .select('category, amount')
-    .eq('business_id', conn.default_business_id);
+    .eq('business_id', conn.default_business_id)
+    // Kolom view selalu nullable di tipe hasil generate; di tabel asalnya NOT NULL.
+    .overrideTypes<{ category: string; amount: number }[], { merge: false }>();
 
   if (!transactions) {
     await sendMessage(chatId, 'Gagal mengambil data transaksi.');

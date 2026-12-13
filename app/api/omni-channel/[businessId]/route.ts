@@ -5,6 +5,8 @@ import { isReservedSlug, isValidSlugFormat } from '@/lib/utils/slugUtils';
 import { publicSlugCacheTag } from '@/lib/publicPageCache';
 import { z } from 'zod';
 
+const nullToUndefined = <T,>(value: T | null | undefined): T | undefined => value ?? undefined;
+
 const widgetLabelsSchema = z.object({
   date_label: z.string().optional(),
   checkin_label: z.string().optional(),
@@ -13,7 +15,7 @@ const widgetLabelsSchema = z.object({
   note_placeholder: z.string().optional(),
   cta_label: z.string().optional(),
   action_label: z.string().optional(),
-}).optional().nullable();
+}).nullish().transform(nullToUndefined);
 
 const featuredProductSchema = z.object({
   show: z.boolean(),
@@ -42,8 +44,10 @@ const upsertSchema = z.object({
     (val) => (typeof val === 'string' && val.trim() === '' ? null : val),
     z.string().url().nullable().optional()
   ),
-  layout_mode: z.enum(['classic', 'modern', 'clean']).optional().nullable(),
-  widget_date_mode: z.enum(['single', 'double']).optional().nullable(),
+  // layout_mode, widget_date_mode, widget_labels & banner_position NOT NULL di DB
+  // (berdefault): null = tidak diisi, bukan ditolak DB.
+  layout_mode: z.enum(['classic', 'modern', 'clean']).nullish().transform(nullToUndefined),
+  widget_date_mode: z.enum(['single', 'double']).nullish().transform(nullToUndefined),
   widget_labels: widgetLabelsSchema,
   show_pricing: z.boolean().optional(),
   show_gallery: z.boolean().optional(),
@@ -62,7 +66,7 @@ const upsertSchema = z.object({
   rate_card_title: z.string().max(80).nullable().optional(),
   rate_card_note: z.string().max(300).nullable().optional(),
   button_color: z.string().max(20).nullable().optional(),
-  banner_position: z.string().max(50).nullable().optional(),
+  banner_position: z.string().max(50).nullish().transform(nullToUndefined),
 });
 
 export async function GET(

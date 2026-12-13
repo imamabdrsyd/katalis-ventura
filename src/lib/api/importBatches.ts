@@ -13,11 +13,11 @@ export type ImportBatchStatus =
 
 export type ImportBatchMode = 'smart' | 'full';
 
-export interface ImportBatchError {
+export type ImportBatchError = {
   row?: number;
   column?: string;
   message: string;
-}
+};
 
 export interface ImportBatch {
   id: string;
@@ -87,10 +87,11 @@ export async function createImportBatch(
       notes: input.notes ?? null,
     })
     .select()
-    .single();
+    .single()
+    .overrideTypes<ImportBatch, { merge: false }>();
 
   if (error) throw new Error(error.message);
-  return data as ImportBatch;
+  return data;
 }
 
 /**
@@ -110,10 +111,11 @@ export async function finalizeImportBatch(
     })
     .eq('id', input.id)
     .select()
-    .single();
+    .single()
+    .overrideTypes<ImportBatch, { merge: false }>();
 
   if (error) throw new Error(error.message);
-  return data as ImportBatch;
+  return data;
 }
 
 // ============================================

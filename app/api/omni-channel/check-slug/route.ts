@@ -25,7 +25,7 @@ export async function GET(request: NextRequest) {
   const supabase = createAdminClient();
   const { data } = await supabase.rpc('is_slug_available', {
     p_slug: slug,
-    p_exclude_business_id: businessId ?? null,
+    p_exclude_business_id: businessId ?? undefined,
   });
 
   return NextResponse.json({ available: data === true });
@@ -51,7 +51,7 @@ export async function POST(request: NextRequest) {
       }
       const { data } = await supabase.rpc('is_slug_available', {
         p_slug: s,
-        p_exclude_business_id: businessId,
+        p_exclude_business_id: businessId ?? undefined,
       });
       results[s] = data === true;
     })

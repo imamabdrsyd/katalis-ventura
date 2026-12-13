@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { badRequest, forbidden, notFound, unauthorized } from '@/lib/api/server/responses';
+import { badRequest, forbidden, notFound, serverError, unauthorized } from '@/lib/api/server/responses';
 import { canManageBusiness, getAuthenticatedUser, createServerClient } from '@/lib/supabase-server';
 import { businessIdSchema } from '@/lib/validations';
 import { getValidToken } from '@/lib/ecommerce/shopee/orders';
@@ -9,6 +9,7 @@ import { encryptToken, decryptToken, isEncrypted } from '@/lib/utils/tokenCrypto
 import { withRouteTiming } from '@/lib/api/server/timing';
 import { findDefaultCashAccount } from '@/lib/utils/quickTransactionHelper';
 import type { Account } from '@/types';
+import type { Json } from '@/types/database.types';
 
 /**
  * POST /api/ecommerce/sync
@@ -55,6 +56,14 @@ async function handleSyncPost(request: NextRequest) {
     return notFound('Koneksi Shopee tidak ditemukan');
   }
 
+  // Kolom token & shop boleh NULL di DB (koneksi yang belum selesai OAuth);
+  // tanpa keempatnya sinkron tak bisa jalan, jadi tolak di sini, bukan crash
+  // saat dekripsi.
+  const { access_token, refresh_token, token_expires_at, shop_id } = connection;
+  if (!access_token || !refresh_token || !token_expires_at || shop_id === null) {
+    return badRequest('Koneksi Shopee belum lengkap — hubungkan ulang toko Anda');
+  }
+
   // Buat sync log
   const { data: syncLog } = await supabase
     .from('ecommerce_sync_logs')
@@ -66,23 +75,22 @@ async function handleSyncPost(request: NextRequest) {
     .select('id')
     .single();
 
-  const syncLogId = syncLog?.id;
+  if (!syncLog) {
+    return serverError(null, 'Gagal membuat log sinkronisasi');
+  }
+  const syncLogId = syncLog.id;
 
   try {
     // Decrypt tokens before use (support rows written before encryption was added)
-    const plainAccessToken = isEncrypted(connection.access_token)
-      ? decryptToken(connection.access_token)
-      : connection.access_token;
-    const plainRefreshToken = isEncrypted(connection.refresh_token)
-      ? decryptToken(connection.refresh_token)
-      : connection.refresh_token;
+    const plainAccessToken = isEncrypted(access_token) ? decryptToken(access_token) : access_token;
+    const plainRefreshToken = isEncrypted(refresh_token) ? decryptToken(refresh_token) : refresh_token;
 
     // Refresh token jika perlu
     const tokenInfo = await getValidToken({
       access_token: plainAccessToken,
       refresh_token: plainRefreshToken,
-      token_expires_at: connection.token_expires_at,
-      shop_id: connection.shop_id,
+      token_expires_at,
+      shop_id,
     });
 
     // Update token di DB jika di-refresh (simpan terenkripsi)
@@ -110,7 +118,7 @@ async function handleSyncPost(request: NextRequest) {
     while (hasMore) {
       const result = await fetchOrderList({
         accessToken: tokenInfo.accessToken,
-        shopId: connection.shop_id,
+        shopId: shop_id,
         fromTime,
         cursor: cursor || undefined,
       });
@@ -135,7 +143,7 @@ async function handleSyncPost(request: NextRequest) {
     }
 
     // Ambil detail order
-    const orderDetails = await fetchOrderDetails(allOrderSns, tokenInfo.accessToken, connection.shop_id);
+    const orderDetails = await fetchOrderDetails(allOrderSns, tokenInfo.accessToken, shop_id);
 
     // Cek order yang sudah pernah di-sync (deduplikasi)
     const orderSnsToCheck = orderDetails.map((o) => o.order_sn);
@@ -195,7 +203,7 @@ async function handleSyncPost(request: NextRequest) {
       const batch = mapped.slice(i, i + 100);
       const { error: insertError } = await supabase
         .from('transactions')
-        .insert(batch.map((t) => ({ ...t, created_by: user.id })));
+        .insert(batch.map((t) => ({ ...t, meta: t.meta as Json, created_by: user.id })));
 
       if (insertError) {
         errors.push(insertError.message);

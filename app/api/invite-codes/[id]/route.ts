@@ -21,7 +21,7 @@ async function loadAndAuthorize(
     .eq('id', inviteId)
     .maybeSingle();
 
-  if (error || !invite) return { error: notFound('Kode undangan tidak ditemukan') as Response };
+  if (error || !invite?.business_id) return { error: notFound('Kode undangan tidak ditemukan') as Response };
   if (!(await canManageBusiness(supabase, userId, invite.business_id))) {
     return { error: forbidden('Hanya manager bisnis yang dapat mengubah kode undangan') as Response };
   }

@@ -124,7 +124,7 @@ export async function POST(request: NextRequest) {
           continue;
         }
 
-        if (new Date(existing.updated_at).getTime() > new Date(updateData.updated_at).getTime()) {
+        if (existing.updated_at && new Date(existing.updated_at).getTime() > new Date(updateData.updated_at).getTime()) {
           conflicts.push({
             id,
             error: 'Conflict: server version is newer',

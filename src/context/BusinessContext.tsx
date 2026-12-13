@@ -15,6 +15,7 @@ import { normalizeRole, pickHighestRole, isManagerRole } from '@/lib/roles';
 import { useLeadCounts, type LeadCounts } from '@/hooks/useLeadCounts';
 import type { AuthUser } from '@supabase/supabase-js';
 import type { Business, UserRole } from '@/types';
+import { isPresent } from '@/lib/utils';
 
 const ACTIVE_BUSINESS_KEY = 'katalis_active_business_id';
 const DISPLAY_ROLE_KEY = 'katalis_superadmin_display_role';
@@ -100,14 +101,14 @@ export function BusinessProvider({ children }: { children: ReactNode }) {
       const { data: createdBusinessesData } = createdBusinessesResult;
 
       // Collect all business IDs the user is linked to (member or creator)
-      const memberBusinessIds = (rolesData || []).map((r) => r.business_id);
+      const memberBusinessIds = (rolesData || []).map((r) => r.business_id).filter(isPresent);
 
       const allBusinessIds = Array.from(
         new Set([...memberBusinessIds, ...(createdBusinessesData || []).map((b) => b.id)])
       );
 
       const { data: allBusinessesData } = allBusinessIds.length > 0
-        ? await supabase.from('businesses').select('*').in('id', allBusinessIds)
+        ? await supabase.from('businesses').select('*').in('id', allBusinessIds).overrideTypes<Business[], { merge: false }>()
         : { data: [] };
 
       const userIsSuperadmin = normalizeRole(profile?.default_role) === 'superadmin';
@@ -145,7 +146,7 @@ export function BusinessProvider({ children }: { children: ReactNode }) {
 
       // Build business list from the full select('*') fetch — ensures all columns
       // (including business_type) are always present regardless of join behaviour.
-      businessList = (allBusinessesData || []).filter((b): b is Business => !b.is_archived);
+      businessList = (allBusinessesData || []).filter((b) => !b.is_archived);
 
       const roles = (rolesData || []).map((item) => item.role);
       const hasCreatedBusiness = (createdBusinessesData || []).length > 0;

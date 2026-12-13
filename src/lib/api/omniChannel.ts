@@ -18,13 +18,14 @@ export async function getOmniChannel(businessId: string): Promise<BusinessOmniCh
     .from('business_omni_channels')
     .select('*, links:business_omni_channel_links(*), pricing_rules:business_pricing_rules(*)')
     .eq('business_id', businessId)
-    .single();
+    .single()
+    .overrideTypes<BusinessOmniChannel, { merge: false }>();
 
   if (error) {
     if (error.code === 'PGRST116') return null;
     throw error;
   }
-  return data as BusinessOmniChannel;
+  return data;
 }
 
 // ─── WRITE (via API routes — server-side session resolves auth reliably) ──────

@@ -1,4 +1,4 @@
-import type { TransactionAttachment } from '@/types';
+import type { StoredAttachment, TransactionAttachment } from '@/types';
 
 const MAX_SIZE = 5 * 1024 * 1024; // 5MB
 const MAX_FILES = 5;
@@ -124,8 +124,8 @@ export function isPendingAttachment(att: TransactionAttachment): boolean {
 export async function uploadPendingAttachments(
   businessId: string,
   list: TransactionAttachment[]
-): Promise<TransactionAttachment[]> {
-  const out: TransactionAttachment[] = [];
+): Promise<StoredAttachment[]> {
+  const out: StoredAttachment[] = [];
   for (const att of list) {
     if (att.pendingFile) {
       out.push(await uploadAttachment(businessId, att.pendingFile, att.source ?? 'manual'));

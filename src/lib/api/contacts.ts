@@ -1,7 +1,7 @@
 import { createClient } from '@/lib/supabase';
-import type { Contact, ContactType, Transaction, TransactionAttachment, TransactionCategory } from '@/types';
+import type { Contact, ContactType, StoredAttachment, Transaction, TransactionCategory } from '@/types';
 
-export interface ContactInsert {
+export type ContactInsert = {
   business_id: string;
   name: string;
   type: ContactType;
@@ -9,19 +9,19 @@ export interface ContactInsert {
   email?: string;
   address?: string;
   notes?: string;
-  id_card_attachments?: TransactionAttachment[];
+  id_card_attachments?: StoredAttachment[];
   created_by: string;
-}
+};
 
-export interface ContactUpdate {
+export type ContactUpdate = {
   name?: string;
   type?: ContactType;
   phone?: string | null;
   email?: string | null;
   address?: string | null;
   notes?: string | null;
-  id_card_attachments?: TransactionAttachment[];
-}
+  id_card_attachments?: StoredAttachment[];
+};
 
 /**
  * Escape karakter wildcard ILIKE (%, _, \) agar nama kontak dipakai sebagai
@@ -51,10 +51,11 @@ export async function getContacts(businessId: string): Promise<Contact[]> {
     .from('business_contacts')
     .select('*')
     .eq('business_id', businessId)
-    .order('name', { ascending: true });
+    .order('name', { ascending: true })
+    .overrideTypes<Contact[], { merge: false }>();
 
   if (error) throw new Error(error.message);
-  return data as Contact[];
+  return data;
 }
 
 /** Cari kontak berdasarkan nama (untuk autocomplete) */
@@ -66,10 +67,11 @@ export async function searchContacts(businessId: string, query: string): Promise
     .eq('business_id', businessId)
     .ilike('name', `%${escapeIlike(query)}%`)
     .order('name', { ascending: true })
-    .limit(10);
+    .limit(10)
+    .overrideTypes<Contact[], { merge: false }>();
 
   if (error) throw new Error(error.message);
-  return data as Contact[];
+  return data;
 }
 
 /** Buat kontak baru */
@@ -79,10 +81,11 @@ export async function createContact(contact: ContactInsert): Promise<Contact> {
     .from('business_contacts')
     .insert(contact)
     .select()
-    .single();
+    .single()
+    .overrideTypes<Contact, { merge: false }>();
 
   if (error) throw new Error(error.message);
-  return data as Contact;
+  return data;
 }
 
 /** Update kontak */
@@ -93,10 +96,11 @@ export async function updateContact(contactId: string, updates: ContactUpdate): 
     .update(updates)
     .eq('id', contactId)
     .select()
-    .single();
+    .single()
+    .overrideTypes<Contact, { merge: false }>();
 
   if (error) throw new Error(error.message);
-  return data as Contact;
+  return data;
 }
 
 /** Hapus kontak */
@@ -158,9 +162,10 @@ export async function saveContactFromTransaction(
       created_by: userId,
     })
     .select()
-    .single();
+    .single()
+    .overrideTypes<Contact, { merge: false }>();
 
-  if (!error) return { contact: data as Contact, created: true };
+  if (!error) return { contact: data, created: true };
 
   // 23505 = unique violation pada idx_business_contacts_unique_name — kontak sudah ada
   if (error.code === '23505') {
@@ -170,9 +175,10 @@ export async function saveContactFromTransaction(
       .eq('business_id', businessId)
       .ilike('name', escapeIlike(name))
       .limit(1)
-      .single();
+      .single()
+      .overrideTypes<Contact, { merge: false }>();
 
-    if (existing) return { contact: existing as Contact, created: false };
+    if (existing) return { contact: existing, created: false };
   }
 
   throw new Error(error.message);

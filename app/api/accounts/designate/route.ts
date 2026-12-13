@@ -54,11 +54,14 @@ export async function POST(request: NextRequest) {
     }
 
     const column = flag === 'retained_earnings' ? 'is_retained_earnings' : 'is_dividend_payable';
+    // Objek literal per cabang (bukan `{ [column]: v }`) supaya nama kolom tetap terperiksa tipe.
+    const flagUpdate = (value: boolean) =>
+      flag === 'retained_earnings' ? { is_retained_earnings: value } : { is_dividend_payable: value };
 
     // Clear any existing designation in this business (except target)
     const { error: clearError } = await supabase
       .from('accounts')
-      .update({ [column]: false })
+      .update(flagUpdate(false))
       .eq('business_id', business_id)
       .eq(column, true)
       .neq('id', account_id);
@@ -68,7 +71,7 @@ export async function POST(request: NextRequest) {
     // Set the flag on target
     const { error: setError } = await supabase
       .from('accounts')
-      .update({ [column]: true })
+      .update(flagUpdate(true))
       .eq('id', account_id)
       .eq('business_id', business_id)
       .eq('account_type', requiredType);

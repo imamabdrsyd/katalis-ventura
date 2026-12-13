@@ -84,3 +84,8 @@ export function whatsappUrl(phone: string | null | undefined): string | null {
   if (digits.length < 10) return null;
   return `https://wa.me/${digits}`;
 }
+
+/** Type guard untuk `.filter(isPresent)` — buang `null`/`undefined` dari array. */
+export function isPresent<T>(value: T | null | undefined): value is T {
+  return value !== null && value !== undefined;
+}
