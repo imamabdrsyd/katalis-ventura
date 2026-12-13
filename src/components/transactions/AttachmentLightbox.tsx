@@ -26,11 +26,10 @@ interface AttachmentLightboxProps {
 }
 
 /**
- * Penampil lampiran layar penuh untuk Galeri Lampiran.
- *
- * Beda dari pratinjau di TransactionDetailModal: di sana navigasi berputar dalam
- * satu transaksi, di sini dalam seluruh daftar galeri yang sedang difilter —
- * jadi panah kiri/kanan (dan tombol panah keyboard) melangkah antar transaksi.
+ * Penampil lampiran layar penuh. Navigasi panah kiri/kanan (tombol & keyboard)
+ * berputar dalam `attachments` yang diberikan pemanggil:
+ * - Galeri Lampiran → seluruh daftar yang sedang difilter (melangkah antar transaksi).
+ * - TransactionDetailModal → lampiran satu transaksi itu saja.
  */
 export function AttachmentLightbox({
   attachments,

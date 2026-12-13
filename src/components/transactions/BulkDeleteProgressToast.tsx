@@ -3,7 +3,7 @@
 import { useEffect } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { CheckCircle, Loader2, Trash2, X, XCircle } from 'lucide-react';
-import type { BulkDeleteProgressState } from '@/hooks/useTransactions';
+import type { BulkDeleteProgressState } from '@/hooks/useTransactionSelection';
 
 interface BulkDeleteProgressToastProps {
   progress: BulkDeleteProgressState | null;

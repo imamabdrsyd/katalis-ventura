@@ -20,6 +20,7 @@ import { ContactList, type ContactListHandle } from '@/components/business/Conta
 import { useLanguage } from '@/context/LanguageContext';
 import { isManagerRole } from '@/lib/roles';
 import type { Business } from '@/types';
+import { renderWithStrong } from '@/components/ui/RichText';
 
 // Tab Omni-Channel & Integrasi berat (form, uploader, OAuth flow) tapi jarang
 // dibuka — tab default halaman ini Anggota. Static import membuat kodenya ikut
@@ -770,10 +771,7 @@ export default function BusinessMembersPage() {
       >
         <div className="space-y-4">
           <p className="text-gray-600 dark:text-gray-300">
-            {(() => {
-              const [before, after] = t.businessConfig.leaveConfirm.split('{name}');
-              return (<>{before}<strong>{business?.business_name}</strong>{after}</>);
-            })()}
+            {renderWithStrong(t.businessConfig.leaveConfirm, { name: business?.business_name ?? '' })}
           </p>
           <p className="text-sm text-gray-500 dark:text-gray-400">
             {t.businessConfig.leaveConfirmHint}

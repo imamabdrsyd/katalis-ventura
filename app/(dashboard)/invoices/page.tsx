@@ -13,6 +13,7 @@ import { Modal } from '@/components/ui/Modal';
 import { TableSkeleton } from '@/components/ui/PageSkeleton';
 import { useLanguage } from '@/context/LanguageContext';
 import type { InvoicePaymentStatus, Transaction } from '@/types';
+import { renderWithStrong } from '@/components/ui/RichText';
 
 const STATUS_TAB_VALUES: ('' | InvoicePaymentStatus)[] = ['', 'draft', 'unpaid', 'paid', 'overdue'];
 
@@ -219,10 +220,7 @@ function InvoicesPageInner() {
             </div>
             <div>
               <p className="text-sm text-gray-700 dark:text-gray-300">
-                {(() => {
-                  const [before, after] = t.invoices.deleteConfirm.split('{number}');
-                  return (<>{before}<strong>{deleteInvoiceTarget?.invoice_number}</strong>{after}</>);
-                })()}
+                {renderWithStrong(t.invoices.deleteConfirm, { number: deleteInvoiceTarget?.invoice_number ?? '' })}
               </p>
               <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
                 {t.invoices.deleteHint.replace('{name}', deleteInvoiceTarget?.customer_name ?? '')}
