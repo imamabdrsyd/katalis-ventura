@@ -22,6 +22,7 @@ import type { OmniChannelLink, OmniChannelType } from '@/types';
 import { addOmniChannelLink, updateOmniChannelLink } from '@/lib/api/omniChannel';
 import { CHANNEL_META, CHANNEL_CATEGORIES, getChannelsByCategory } from '@/lib/omniChannelMeta';
 import { useLanguage } from '@/context/LanguageContext';
+import { getErrorMessage } from '@/lib/utils';
 
 interface Props {
   businessId: string;
@@ -231,8 +232,8 @@ export function AddOmniChannelLinkModal({ businessId, nextSortOrder, editingLink
       if (!res.ok) throw new Error(json.error || t.omniLink.iconUploadFailed);
       setCustomIconUrl(json.url);
       setLucideIcon(''); // clear lucide if custom image uploaded
-    } catch (err: any) {
-      setIconError(err.message || t.omniLink.iconUploadFailed);
+    } catch (err) {
+      setIconError(getErrorMessage(err, t.omniLink.iconUploadFailed));
     } finally {
       setUploadingIcon(false);
       if (iconInputRef.current) iconInputRef.current.value = '';
@@ -276,8 +277,8 @@ export function AddOmniChannelLinkModal({ businessId, nextSortOrder, editingLink
       }
       onSaved();
       onClose();
-    } catch (err: any) {
-      setError(err.message || t.omniLink.saveFailed);
+    } catch (err) {
+      setError(getErrorMessage(err, t.omniLink.saveFailed));
     } finally {
       setSaving(false);
     }

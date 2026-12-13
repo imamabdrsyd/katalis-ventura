@@ -89,3 +89,16 @@ export function whatsappUrl(phone: string | null | undefined): string | null {
 export function isPresent<T>(value: T | null | undefined): value is T {
   return value !== null && value !== undefined;
 }
+
+/**
+ * Pesan dari nilai `catch` yang tak bertipe — `Error`, maupun objek ber-`message`
+ * seperti `PostgrestError` Supabase (bukan instance `Error`). Pesan kosong atau
+ * nilai lain → `fallback`. Dipakai di blok catch sebagai ganti `err.message || …` atas `any`.
+ */
+export function getErrorMessage(error: unknown, fallback: string): string {
+  if (typeof error === 'object' && error !== null && 'message' in error) {
+    const { message } = error as { message: unknown };
+    if (typeof message === 'string' && message) return message;
+  }
+  return fallback;
+}

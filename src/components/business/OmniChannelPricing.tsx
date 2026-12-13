@@ -6,6 +6,7 @@ import { useConfirm } from '@/context/ConfirmContext';
 import { DollarSign, Plus, Trash2, Loader2, Calendar } from 'lucide-react';
 import type { BusinessOmniChannel, PricingRule } from '@/types';
 import { upsertOmniChannel, createPricingRule, deletePricingRule } from '@/lib/api/omniChannel';
+import { getErrorMessage } from '@/lib/utils';
 
 interface Props {
   businessId: string;
@@ -81,8 +82,8 @@ export function OmniChannelPricing({ businessId, userId, channel, onChanged, bar
         userId
       );
       onChanged();
-    } catch (err: any) {
-      setError(err.message || 'Gagal menyimpan');
+    } catch (err) {
+      setError(getErrorMessage(err, 'Gagal menyimpan'));
     } finally {
       setSavingDefaults(false);
     }
@@ -115,8 +116,8 @@ export function OmniChannelPricing({ businessId, userId, channel, onChanged, bar
       setRulePrice(0);
       setRuleLabel('');
       onChanged();
-    } catch (err: any) {
-      setRuleError(err.message || 'Gagal menambah aturan');
+    } catch (err) {
+      setRuleError(getErrorMessage(err, 'Gagal menambah aturan'));
     } finally {
       setAddingRule(false);
     }
@@ -127,8 +128,8 @@ export function OmniChannelPricing({ businessId, userId, channel, onChanged, bar
     try {
       await deletePricingRule(businessId, rule.id);
       onChanged();
-    } catch (err: any) {
-      toast.error(err.message || 'Gagal menghapus aturan');
+    } catch (err) {
+      toast.error(getErrorMessage(err, 'Gagal menghapus aturan'));
     }
   }
 

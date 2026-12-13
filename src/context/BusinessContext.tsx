@@ -141,16 +141,13 @@ export function BusinessProvider({ children }: { children: ReactNode }) {
         return;
       }
 
-      let businessList: Business[];
-      let primaryRole: UserRole;
-
       // Build business list from the full select('*') fetch — ensures all columns
       // (including business_type) are always present regardless of join behaviour.
-      businessList = (allBusinessesData || []).filter((b) => !b.is_archived);
+      const businessList: Business[] = (allBusinessesData || []).filter((b) => !b.is_archived);
 
       const roles = (rolesData || []).map((item) => item.role);
       const hasCreatedBusiness = (createdBusinessesData || []).length > 0;
-      primaryRole = userIsSuperadmin ? 'superadmin' : pickHighestRole(
+      const primaryRole: UserRole = userIsSuperadmin ? 'superadmin' : pickHighestRole(
         hasCreatedBusiness ? [...roles, 'business_manager'] : roles
       );
 

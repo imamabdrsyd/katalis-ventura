@@ -33,6 +33,7 @@ import {
   normalizeCurrencyCode,
 } from '@/lib/currency';
 import { todayLocal } from '@/lib/utils/date';
+import { getErrorMessage } from '@/lib/utils';
 
 export interface RecurringFormData {
   frequency: 'weekly' | 'monthly' | 'yearly';
@@ -435,9 +436,9 @@ export function TransactionForm({
         try {
           finalAttachments = await uploadPendingAttachments(businessId, attachments);
           setAttachments(finalAttachments);
-        } catch (err: any) {
+        } catch (err) {
           setUploadingAttachments(false);
-          setErrors((prev) => ({ ...prev, submit: err?.message || tf.errUploadAttachment }));
+          setErrors((prev) => ({ ...prev, submit: getErrorMessage(err, tf.errUploadAttachment) }));
           return;
         }
         setUploadingAttachments(false);

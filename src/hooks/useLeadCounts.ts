@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { useState, useEffect, useCallback, useId, useRef } from 'react';
 import { createClient } from '@/lib/supabase';
 
 export interface LeadCounts {
@@ -31,7 +31,7 @@ export function useLeadCounts(businessIds: string[], enabled: boolean) {
   const supabaseRef = useRef(createClient());
   // Channel name unik per instance hook → hindari tabrakan channel duplikat
   // yang bikin subscribe gagal diam-diam (badge tidak update setelah read).
-  const channelIdRef = useRef(`lead-counts-${Math.random().toString(36).slice(2)}`);
+  const channelId = `lead-counts-${useId()}`;
 
   // Stabilkan dependency: gabung jadi string agar tidak re-subscribe tiap render.
   const idsKey = businessIds.join(',');
@@ -97,7 +97,7 @@ export function useLeadCounts(businessIds: string[], enabled: boolean) {
 
     const supabase = supabaseRef.current;
     const channel = supabase
-      .channel(channelIdRef.current)
+      .channel(channelId)
       .on(
         'postgres_changes',
         { event: '*', schema: 'public', table: 'leads' },
@@ -112,7 +112,7 @@ export function useLeadCounts(businessIds: string[], enabled: boolean) {
       clearInterval(interval);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [enabled, idsKey, refresh]);
+  }, [enabled, idsKey, refresh, channelId]);
 
   return { leadCounts: counts, refreshLeadCounts: refresh, clearBusinessLeadCount: clearBusiness };
 }

@@ -18,6 +18,7 @@ import { isManagerRole } from '@/lib/roles';
 import type { Transaction, Account } from '@/types';
 import type { TransactionFormData } from './TransactionForm';
 import type { OcrResult } from '@/lib/ocr/types';
+import { getErrorMessage } from '@/lib/utils';
 
 /**
  * Modal Entri Cepat global (dipasang sekali di dashboard layout). Pemicunya ada
@@ -85,8 +86,8 @@ export function FloatingQuickAdd({
           onOpenDetail: () => router.push(`/transactions?detail=${createdTransaction.id}`),
         });
         return true;
-      } catch (err: any) {
-        toast.error(err.message || t.quickForm.addFailed);
+      } catch (err) {
+        toast.error(getErrorMessage(err, t.quickForm.addFailed));
         return false;
       } finally {
         setSaving(false);
@@ -121,8 +122,8 @@ export function FloatingQuickAdd({
         setIsOpen(false);
         window.dispatchEvent(new CustomEvent('transaction-saved'));
         toast.success(t.quickForm.draftSavedToast);
-      } catch (err: any) {
-        toast.error(err.message || t.quickForm.draftFailed);
+      } catch (err) {
+        toast.error(getErrorMessage(err, t.quickForm.draftFailed));
       } finally {
         setSaving(false);
       }
@@ -154,8 +155,8 @@ export function FloatingQuickAdd({
           createdAt: created.created_at,
           onOpenDetail: () => router.push(`/transactions?detail=${created.id}`),
         });
-      } catch (err: any) {
-        toast.error(err.message || t.quickForm.journalFailed);
+      } catch (err) {
+        toast.error(getErrorMessage(err, t.quickForm.journalFailed));
       } finally {
         setSaving(false);
       }

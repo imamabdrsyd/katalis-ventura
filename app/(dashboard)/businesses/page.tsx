@@ -19,6 +19,7 @@ import * as businessesApi from '@/lib/api/businesses';
 import { createClient } from '@/lib/supabase';
 import { isManagerRole } from '@/lib/roles';
 import type { Business } from '@/types';
+import { getErrorMessage } from '@/lib/utils';
 
 type TabType = 'active' | 'archived';
 
@@ -140,9 +141,9 @@ export default function BusinessesPage() {
       await refetch();
       setActiveBusiness(newBusiness.id);
       setIsFormOpen(false);
-    } catch (err: any) {
+    } catch (err) {
       console.error('Failed to create business:', err);
-      const errorMessage = err?.message || err?.error?.message || JSON.stringify(err) || 'Unknown error';
+      const errorMessage = getErrorMessage(err, getErrorMessage((err as { error?: unknown } | null)?.error, JSON.stringify(err) || 'Unknown error'));
       toast.error(t.businesses.createFailed.replace('{msg}', errorMessage));
     } finally {
       setLoading(false);
@@ -164,9 +165,9 @@ export default function BusinessesPage() {
       await fetchBusinesses();
       await refetch();
       setEditingBusiness(null);
-    } catch (err: any) {
+    } catch (err) {
       console.error('Failed to update business:', err);
-      const errorMessage = err?.message || err?.error?.message || JSON.stringify(err) || 'Unknown error';
+      const errorMessage = getErrorMessage(err, getErrorMessage((err as { error?: unknown } | null)?.error, JSON.stringify(err) || 'Unknown error'));
       toast.error(t.businesses.updateFailed.replace('{msg}', errorMessage));
     } finally {
       setLoading(false);
@@ -213,9 +214,9 @@ export default function BusinessesPage() {
       await refetch();
       setHardDeletingBusiness(null);
       setIsHardDeleteConfirmOpen(false);
-    } catch (err: any) {
+    } catch (err) {
       console.error('Failed to hard delete business:', err);
-      const errorMessage = err?.message || err?.error?.message || JSON.stringify(err) || 'Unknown error';
+      const errorMessage = getErrorMessage(err, getErrorMessage((err as { error?: unknown } | null)?.error, JSON.stringify(err) || 'Unknown error'));
       toast.error(t.businesses.deleteFailed.replace('{msg}', errorMessage));
     } finally {
       setLoading(false);

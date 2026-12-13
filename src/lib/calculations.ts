@@ -1198,7 +1198,6 @@ export function calculateBalanceSheet(
   }
 
   // Initialize totals
-  let totalAssets = 0;
   let totalCash = 0;
   let totalInventory = 0;
   let totalReceivables = 0;
@@ -1237,7 +1236,6 @@ export function calculateBalanceSheet(
     const net = debit - credit;
     switch (acc.account_type) {
       case 'ASSET':
-        totalAssets += net;
         classifyAsset(acc, net);
         break;
       case 'LIABILITY':
@@ -1267,7 +1265,6 @@ export function calculateBalanceSheet(
       capital > 0 && multiLineTransactions.length === 0) {
     totalEquityCredit = capital;
     totalCash += capital;
-    totalAssets += capital;
   }
 
   // --- Depreciation (PSAK 16 / IAS 16) ---

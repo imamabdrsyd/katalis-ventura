@@ -12,6 +12,29 @@ interface BudgetVarianceTableProps {
 
 type SortKey = 'accountCode' | 'budgeted' | 'actual' | 'variance' | 'variancePercent';
 
+function SortHeader({
+  label,
+  field,
+  sortKey,
+  sortAsc,
+  onSort,
+}: {
+  label: string;
+  field: SortKey;
+  sortKey: SortKey;
+  sortAsc: boolean;
+  onSort: (field: SortKey) => void;
+}) {
+  return (
+    <th
+      className="px-4 py-3 text-right text-xs font-medium text-gray-500 dark:text-gray-400 cursor-pointer hover:text-gray-700 dark:hover:text-gray-200 select-none"
+      onClick={() => onSort(field)}
+    >
+      {label} {sortKey === field ? (sortAsc ? '↑' : '↓') : ''}
+    </th>
+  );
+}
+
 export function BudgetVarianceTable({ rows }: BudgetVarianceTableProps) {
   const { t } = useLanguage();
   const tb = t.budget;
@@ -97,14 +120,7 @@ export function BudgetVarianceTable({ rows }: BudgetVarianceTableProps) {
     });
   };
 
-  const SortHeader = ({ label, field }: { label: string; field: SortKey }) => (
-    <th
-      className="px-4 py-3 text-right text-xs font-medium text-gray-500 dark:text-gray-400 cursor-pointer hover:text-gray-700 dark:hover:text-gray-200 select-none"
-      onClick={() => toggleSort(field)}
-    >
-      {label} {sortKey === field ? (sortAsc ? '↑' : '↓') : ''}
-    </th>
-  );
+  const sortProps = { sortKey, sortAsc, onSort: toggleSort };
 
   if (rows.length === 0) {
     return (
@@ -122,10 +138,10 @@ export function BudgetVarianceTable({ rows }: BudgetVarianceTableProps) {
             <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 cursor-pointer" onClick={() => toggleSort('accountCode')}>
               {t.common.code} {sortKey === 'accountCode' ? (sortAsc ? '↑' : '↓') : ''}
             </th>
-            <SortHeader label={tb.budgeted} field="budgeted" />
-            <SortHeader label={tb.actual} field="actual" />
-            <SortHeader label={tb.variance} field="variance" />
-            <SortHeader label="%" field="variancePercent" />
+            <SortHeader label={tb.budgeted} field="budgeted" {...sortProps} />
+            <SortHeader label={tb.actual} field="actual" {...sortProps} />
+            <SortHeader label={tb.variance} field="variance" {...sortProps} />
+            <SortHeader label="%" field="variancePercent" {...sortProps} />
           </tr>
         </thead>
         <tbody>

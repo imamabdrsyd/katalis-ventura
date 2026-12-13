@@ -3,6 +3,7 @@ import { badRequest, unauthorized } from '@/lib/api/server/responses';
 import { createServerClient } from '@/lib/supabase-server';
 import { getVertexTokenAndProject } from '@/lib/ai/vertexAuth';
 import { insertKnowledgeChunk } from '@/lib/ai/knowledge';
+import { getErrorMessage } from '@/lib/utils';
 
 // Vertex AI models
 const GEMINI_MODEL = 'gemini-3.5-flash';
@@ -200,8 +201,8 @@ export async function POST(req: NextRequest) {
       chunks_processed: savedChunksCount 
     });
 
-  } catch (error: any) {
+  } catch (error) {
     console.error('[upload-knowledge] error:', error);
-    return NextResponse.json({ error: error.message || 'Internal Server Error' }, { status: 500 });
+    return NextResponse.json({ error: getErrorMessage(error, 'Internal Server Error') }, { status: 500 });
   }
 }

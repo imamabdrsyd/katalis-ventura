@@ -7,6 +7,7 @@ import Image from 'next/image';
 import { Briefcase, TrendingUp } from 'lucide-react';
 import { createClient } from '@/lib/supabase';
 import { useLanguage } from '@/context/LanguageContext';
+import { getErrorMessage } from '@/lib/utils';
 
 export default function SelectRolePage() {
   const { t } = useLanguage();
@@ -60,8 +61,8 @@ export default function SelectRolePage() {
       } else {
         router.push('/join-business');
       }
-    } catch (err: any) {
-      setError(err.message || t.auth.errGeneric);
+    } catch (err) {
+      setError(getErrorMessage(err, t.auth.errGeneric));
     } finally {
       setLoading(false);
     }

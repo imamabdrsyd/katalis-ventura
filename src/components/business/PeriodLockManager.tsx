@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { Lock, LockOpen, AlertTriangle } from 'lucide-react';
 import type { Business } from '@/types';
+import { getErrorMessage } from '@/lib/utils';
 
 interface PeriodLockManagerProps {
   business: Business;
@@ -32,8 +33,8 @@ export function PeriodLockManager({ business, onClose, onUpdated }: PeriodLockMa
       if (!res.ok) throw new Error(json.error || 'Gagal menyimpan');
       onUpdated({ ...business, closed_until_date: json.data.closed_until_date });
       onClose();
-    } catch (err: any) {
-      setError(err.message);
+    } catch (err) {
+      setError(getErrorMessage(err, 'Gagal menyimpan'));
     } finally {
       setSaving(false);
     }
@@ -52,8 +53,8 @@ export function PeriodLockManager({ business, onClose, onUpdated }: PeriodLockMa
       if (!res.ok) throw new Error(json.error || 'Gagal membuka kunci');
       onUpdated({ ...business, closed_until_date: null });
       onClose();
-    } catch (err: any) {
-      setError(err.message);
+    } catch (err) {
+      setError(getErrorMessage(err, 'Gagal membuka kunci'));
     } finally {
       setSaving(false);
       setConfirmUnlock(false);

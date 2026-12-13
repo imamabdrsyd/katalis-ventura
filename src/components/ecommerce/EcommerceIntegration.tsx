@@ -56,6 +56,7 @@ const PLATFORM_BASE = {
 } as const;
 
 import type { Translations } from '@/lib/i18n';
+import Link from 'next/link';
 
 function formatRelativeTime(dateStr: string, ei: Translations['ecommerceIntegration']): string {
   const diff = Date.now() - new Date(dateStr).getTime();
@@ -198,7 +199,7 @@ export function EcommerceIntegration({ businessId, canManage, onReady }: Props) 
   const shopeeConnection = connections.find((c) => c.platform === 'shopee' && c.is_active);
 
   const handleConnect = (platform: string) => {
-    window.location.href = `/api/ecommerce/${platform}/auth?businessId=${businessId}`;
+    window.location.assign(`/api/ecommerce/${platform}/auth?businessId=${businessId}`);
   };
 
   const handleSync = async () => {
@@ -517,13 +518,13 @@ export function EcommerceIntegration({ businessId, canManage, onReady }: Props) 
 
             {/* Footer — link ke transaksi */}
             <div className="px-4 py-3 border-t border-gray-100 dark:border-gray-700 bg-gray-50 dark:bg-gray-800/60">
-              <a
+              <Link
                 href="/transactions"
                 className="text-xs text-primary-600 dark:text-primary-400 font-medium hover:underline flex items-center gap-1"
               >
                 {ei.viewAllTransactions}
                 <ArrowRight className="w-3 h-3" />
-              </a>
+              </Link>
             </div>
           </div>
         </div>

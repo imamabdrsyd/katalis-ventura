@@ -12,7 +12,7 @@ import { JoinRequestList } from '@/components/business/JoinRequestList';
 import { getBusinessMembers, type BusinessMember } from '@/lib/api/members';
 import Image from 'next/image';
 import { ArrowLeft, UserPlus, Users, Globe, MapPin, Building2, Palette, Heart, Wheat, UtensilsCrossed, Coins, Home, Banknote, LogOut, Blocks, Contact, CalendarDays, Rocket, Pencil, Check, X, Info, FileText, Landmark, MapPinned, MoreVertical, Loader2, Plus, DatabaseBackup } from 'lucide-react';
-import { formatCurrency } from '@/lib/utils';
+import { formatCurrency, getErrorMessage } from '@/lib/utils';
 import { Modal } from '@/components/ui/Modal';
 import { Tabs } from '@/components/ui/Tabs';
 import * as businessesApi from '@/lib/api/businesses';
@@ -136,8 +136,8 @@ function InlineEditableField({
     try {
       await onSave(val);
       setEditing(false);
-    } catch (err: any) {
-      setError(err?.message || t.businessConfig.saveFailed);
+    } catch (err) {
+      setError(getErrorMessage(err, t.businessConfig.saveFailed));
     } finally {
       setSaving(false);
     }

@@ -20,7 +20,7 @@ import { ChevronDown, ChevronUp, Check, Loader2, Package, ReceiptText } from 'lu
 import type { BusinessOmniChannel, CatalogItem } from '@/types';
 import { upsertOmniChannel } from '@/lib/api/omniChannel';
 import { getCatalogItems } from '@/lib/api/catalog';
-import { formatCurrency } from '@/lib/utils';
+import { formatCurrency, getErrorMessage } from '@/lib/utils';
 
 interface Props {
   businessId: string;
@@ -126,8 +126,8 @@ export function OmniChannelRateCardConfig({
       );
       savedRef.current = { ids: selectedIds, title, note };
       onChanged();
-    } catch (err: any) {
-      setSaveError(err.message || 'Gagal menyimpan');
+    } catch (err) {
+      setSaveError(getErrorMessage(err, 'Gagal menyimpan'));
     } finally {
       setSaving(false);
     }

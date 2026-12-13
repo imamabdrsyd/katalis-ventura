@@ -4,6 +4,7 @@ import { useState, useEffect, useRef } from 'react';
 import { CalendarDays, Calendar, Loader2, Check } from 'lucide-react';
 import type { BusinessOmniChannel, OmniChannelWidgetLabels } from '@/types';
 import { upsertOmniChannel } from '@/lib/api/omniChannel';
+import { getErrorMessage } from '@/lib/utils';
 
 interface Props {
   businessId: string;
@@ -80,8 +81,8 @@ export function OmniChannelWidgetConfig({ businessId, userId, channel, onSaved, 
       setSavedFlash(true);
       setTimeout(() => setSavedFlash(false), 1500);
       onSaved();
-    } catch (err: any) {
-      setSaveError(err?.message || 'Gagal menyimpan');
+    } catch (err) {
+      setSaveError(getErrorMessage(err, 'Gagal menyimpan'));
     } finally {
       setSaving(false);
     }

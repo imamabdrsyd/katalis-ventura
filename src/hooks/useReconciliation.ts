@@ -15,6 +15,7 @@ import {
 } from '@/lib/api/reconciliationSessions';
 import { isCashAccount } from '@/lib/accounting/classification';
 import type { Transaction } from '@/types';
+import { getErrorMessage } from '@/lib/utils';
 
 /**
  * Check if a transaction touches a cash/bank account.
@@ -275,8 +276,8 @@ export function useReconciliation() {
 
       setSelectedIds(new Set());
       queryClient.invalidateQueries({ queryKey: ['transactions', businessId] });
-    } catch (err: any) {
-      toast.error(err.message || 'Gagal reconcile transaksi');
+    } catch (err) {
+      toast.error(getErrorMessage(err, 'Gagal reconcile transaksi'));
     } finally {
       setSaving(false);
     }
@@ -302,8 +303,8 @@ export function useReconciliation() {
         setActiveSession(session);
       }
       await saveSessionMatches(session.id, [...selectedIds], user.id);
-    } catch (err: any) {
-      toast.error(err.message || 'Gagal menyimpan progres');
+    } catch (err) {
+      toast.error(getErrorMessage(err, 'Gagal menyimpan progres'));
     } finally {
       setSaving(false);
     }
@@ -325,8 +326,8 @@ export function useReconciliation() {
     try {
       const completed = await completeReconciliationSession(activeSession.id, user.id);
       setActiveSession(completed);
-    } catch (err: any) {
-      toast.error(err.message || 'Gagal menyelesaikan sesi rekonsiliasi');
+    } catch (err) {
+      toast.error(getErrorMessage(err, 'Gagal menyelesaikan sesi rekonsiliasi'));
     } finally {
       setSaving(false);
     }
@@ -349,8 +350,8 @@ export function useReconciliation() {
 
       if (error) throw error;
       queryClient.invalidateQueries({ queryKey: ['transactions', businessId] });
-    } catch (err: any) {
-      toast.error(err.message || 'Gagal un-reconcile transaksi');
+    } catch (err) {
+      toast.error(getErrorMessage(err, 'Gagal un-reconcile transaksi'));
     } finally {
       setSaving(false);
     }

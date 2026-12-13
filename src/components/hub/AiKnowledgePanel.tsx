@@ -11,6 +11,7 @@ import { getBusinessAiKnowledge, saveBusinessAiKnowledge } from '@/lib/api/aiKno
 import { AnimatedDialog } from '@/components/ui/AnimatedDialog';
 import { validateFile } from '@/lib/storage/attachments';
 import type { AiKnowledgeFields, AiKnowledgeImage } from '@/types';
+import { getErrorMessage } from '@/lib/utils';
 
 const MAX_LEN = 4000;
 const EMPTY_FIELDS: AiKnowledgeFields = {};
@@ -492,8 +493,8 @@ export function AiKnowledgePanel() {
                                 setNewImageFile(null);
                                 setNewImageTitle('');
                                 toast.success(th.imageUploaded);
-                              } catch (err: any) {
-                                toast.error(err.message || th.imageUploadFailed);
+                              } catch (err) {
+                                toast.error(getErrorMessage(err, th.imageUploadFailed));
                               } finally {
                                 setUploadingImage(false);
                               }

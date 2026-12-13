@@ -5,6 +5,7 @@ import { toast } from 'sonner';
 import * as transactionsApi from '@/lib/api/transactions';
 import { showTransactionDeletedToast } from '@/lib/transactionToast';
 import type { Transaction } from '@/types';
+import { getErrorMessage } from '@/lib/utils';
 
 export interface BulkDeleteProgressState {
   status: 'running' | 'completed' | 'error';
@@ -127,8 +128,8 @@ export function useTransactionSelection({
           },
         });
       }
-    } catch (err: any) {
-      const message = err.message || 'Gagal menghapus transaksi';
+    } catch (err) {
+      const message = getErrorMessage(err, 'Gagal menghapus transaksi');
       setBulkDeleteProgress((current) => ({
         status: 'error',
         current: current?.current ?? 0,

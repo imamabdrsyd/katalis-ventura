@@ -46,11 +46,15 @@ export function BudgetInputGrid({
   const [values, setValues] = useState<Map<string, number>>(initialValues);
   const [hasChanges, setHasChanges] = useState(false);
 
-  // Reset values when budgetLines change
-  useMemo(() => {
+  // Reset isian saat data budget berubah — pola resmi React "sesuaikan state
+  // saat prop berubah" (setState saat render dengan pembanding), bukan setState
+  // di dalam useMemo yang bisa memicu loop render.
+  const [syncedInitial, setSyncedInitial] = useState(initialValues);
+  if (syncedInitial !== initialValues) {
+    setSyncedInitial(initialValues);
     setValues(initialValues);
     setHasChanges(false);
-  }, [initialValues]);
+  }
 
   // Group accounts by type
   const revenueAccounts = useMemo(

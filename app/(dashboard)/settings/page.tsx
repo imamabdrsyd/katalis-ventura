@@ -25,6 +25,7 @@ import { isManagerRole } from '@/lib/roles';
 import type { UserRole } from '@/types';
 import { toast } from 'sonner';
 import { useConfirm } from '@/context/ConfirmContext';
+import { getErrorMessage } from '@/lib/utils';
 
 export default function SettingsPage() {
   const { user, userRole, displayRole, isSuperadmin, switchRole, refetch } = useBusinessContext();
@@ -68,6 +69,19 @@ export default function SettingsPage() {
   // GCP Sync State
   const [gcpLoading, setGcpLoading] = useState(false);
 
+  const fetchTelegramStatus = async () => {
+    setTelegramLoading(true);
+    try {
+      const res = await fetch('/api/telegram/link');
+      const data = await res.json();
+      setTelegramConn(data.connection ?? null);
+    } catch {
+      // silent
+    } finally {
+      setTelegramLoading(false);
+    }
+  };
+
   useEffect(() => {
     if (user) {
       setFullName(user.user_metadata?.full_name || '');
@@ -103,19 +117,6 @@ export default function SettingsPage() {
     }, 1000);
     return () => clearInterval(interval);
   }, [telegramTokenExpiry]);
-
-  const fetchTelegramStatus = async () => {
-    setTelegramLoading(true);
-    try {
-      const res = await fetch('/api/telegram/link');
-      const data = await res.json();
-      setTelegramConn(data.connection ?? null);
-    } catch {
-      // silent
-    } finally {
-      setTelegramLoading(false);
-    }
-  };
 
   const handleGenerateTelegramToken = async () => {
     setTelegramActionLoading(true);
@@ -180,8 +181,8 @@ export default function SettingsPage() {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Failed');
       toast.success(t.settings.gcpInitSuccess);
-    } catch (err: any) {
-      toast.error(err.message || t.settings.gcpInitFailed);
+    } catch (err) {
+      toast.error(getErrorMessage(err, t.settings.gcpInitFailed));
     } finally {
       setGcpLoading(false);
     }
@@ -221,9 +222,9 @@ export default function SettingsPage() {
 
       setAvatarUrl(data.publicUrl);
       toast.success(t.settings.photoUploaded);
-    } catch (error: any) {
+    } catch (error) {
       console.error('Error uploading avatar:', error);
-      toast.error(error.message || t.settings.photoUploadFailed);
+      toast.error(getErrorMessage(error, t.settings.photoUploadFailed));
     } finally {
       setUploading(false);
     }
@@ -269,9 +270,9 @@ export default function SettingsPage() {
       setTimeout(() => {
         router.refresh();
       }, 1500);
-    } catch (error: any) {
+    } catch (error) {
       console.error('Error updating profile:', error);
-      toast.error(error.message || t.settings.profileUpdateFailed);
+      toast.error(getErrorMessage(error, t.settings.profileUpdateFailed));
     } finally {
       setSaving(false);
     }

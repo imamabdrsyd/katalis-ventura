@@ -631,7 +631,7 @@ export default function AgentPage() {
       let buffer = '';
       let accumulated = '';
       let thinking = '';
-      let sources: GroundingSource[] = [];
+      const sources: GroundingSource[] = [];
 
       while (true) {
         const { done, value } = await reader.read();

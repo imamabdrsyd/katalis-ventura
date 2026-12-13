@@ -15,6 +15,7 @@ import {
   MAX_FILES,
 } from '@/lib/storage/attachments';
 import { useDeliverableAttachmentUrl } from '@/lib/storage/signedUrl';
+import { getErrorMessage } from '@/lib/utils';
 
 interface FileUploadProps {
   businessId: string;
@@ -99,8 +100,8 @@ export function FileUpload({ businessId, value, onChange, disabled = false, defe
         results.push(att);
       }
       onChange([...value, ...results]);
-    } catch (err: any) {
-      setError(err.message || 'Gagal mengupload file');
+    } catch (err) {
+      setError(getErrorMessage(err, 'Gagal mengupload file'));
     } finally {
       setUploading(false);
       if (inputRef.current) inputRef.current.value = '';

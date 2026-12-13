@@ -1080,7 +1080,7 @@ export async function exportLoanReceivablePDF(data: LoanReceivablePDFData) {
     // header bar (sedikit abu)
     doc.setFillColor(247, 248, 252);
     doc.rect(marginX + 0.2, boxTop + 0.2, contentW - 0.4, headerH - 0.2, 'F');
-    let cy = boxTop + headerH / 2 + 1.6;
+    const cy = boxTop + headerH / 2 + 1.6;
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(7.5);
     doc.setTextColor(...INK_FAINT);

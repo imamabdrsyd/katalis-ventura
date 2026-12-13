@@ -42,6 +42,7 @@ import { BASE_CURRENCY, SUPPORTED_CURRENCIES, calculateBaseAmount, normalizeCurr
 
 import type { Transaction, UnitBreakdown } from '@/types';
 import { todayLocal } from '@/lib/utils/date';
+import { getErrorMessage } from '@/lib/utils';
 
 interface QuickTransactionFormProps {
   onSubmit: (data: TransactionFormData) => Promise<void>;
@@ -504,9 +505,9 @@ export function QuickTransactionForm({
         setAttachments(uploaded);
         setUploadingAttachments(false);
         return uploaded;
-      } catch (err: any) {
+      } catch (err) {
         setUploadingAttachments(false);
-        setErrors({ submit: err?.message || t.quickForm.uploadAttachmentFailed });
+        setErrors({ submit: getErrorMessage(err, t.quickForm.uploadAttachmentFailed) });
         return null;
       }
     }
@@ -589,8 +590,8 @@ export function QuickTransactionForm({
     if (selectedStockIds.length > 0 && onConvertStockToCOGS) {
       try {
         await onConvertStockToCOGS(selectedStockIds);
-      } catch (err: any) {
-        setErrors({ submit: err.message || t.quickForm.failedConvertStock });
+      } catch (err) {
+        setErrors({ submit: getErrorMessage(err, t.quickForm.failedConvertStock) });
         return;
       }
     }

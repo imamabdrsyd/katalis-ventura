@@ -7,6 +7,7 @@ import { upsertOmniChannel, checkSlugAvailability, fetchAvailableSlugSuggestions
 import { generateSlugFromName, isValidSlugFormat, isReservedSlug, generateSlugSuggestions } from '@/lib/utils/slugUtils';
 import { ColorPickerField } from '@/components/ui/ColorPickerField';
 import { useLanguage } from '@/context/LanguageContext';
+import { getErrorMessage } from '@/lib/utils';
 
 interface Props {
   businessId: string;
@@ -171,8 +172,8 @@ export function OmniChannelPageConfig({ businessId, businessName, userId, channe
       const json = await res.json();
       if (!res.ok) throw new Error(json.error || t.omniChannel.uploadPhotoFailed);
       setLogoUrl(json.url);
-    } catch (err: any) {
-      setUploadError(err.message || t.omniChannel.uploadPhotoFailed);
+    } catch (err) {
+      setUploadError(getErrorMessage(err, t.omniChannel.uploadPhotoFailed));
     } finally {
       setUploading(false);
       // Reset input so same file can be re-selected
@@ -204,8 +205,8 @@ export function OmniChannelPageConfig({ businessId, businessName, userId, channe
       }, userId);
       savedRef.current = { slug, title, tagline, bio, logoUrl, bannerUrl, isPublished, layoutMode, buttonColor, bannerPosition };
       onSaved();
-    } catch (err: any) {
-      setSaveError(err.message || t.omniChannel.saveFailed);
+    } catch (err) {
+      setSaveError(getErrorMessage(err, t.omniChannel.saveFailed));
     } finally {
       setSaving(false);
     }
@@ -234,8 +235,8 @@ export function OmniChannelPageConfig({ businessId, businessName, userId, channe
       const json = await res.json();
       if (!res.ok) throw new Error(json.error || t.omniChannel.uploadBannerFailed);
       setBannerUrl(json.url);
-    } catch (err: any) {
-      setBannerUploadError(err.message || t.omniChannel.uploadBannerFailed);
+    } catch (err) {
+      setBannerUploadError(getErrorMessage(err, t.omniChannel.uploadBannerFailed));
     } finally {
       setUploadingBanner(false);
       if (bannerInputRef.current) bannerInputRef.current.value = '';

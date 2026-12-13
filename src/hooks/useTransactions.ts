@@ -19,6 +19,7 @@ import { useSettlementActions } from '@/hooks/useSettlementActions';
 import type { Transaction, Account, Contact } from '@/types';
 import type { TransactionFormData, RecurringFormData } from '@/components/transactions/TransactionForm';
 import type { MultiLineFormData } from '@/components/transactions/MultiLineJournalForm';
+import { getErrorMessage } from '@/lib/utils';
 
 /** Buat template transaksi berulang dari isian form (dipakai saat tambah & ubah). */
 function createRecurringTemplate(
@@ -162,8 +163,8 @@ export function useTransactions() {
         createdAt: createdTransaction.created_at,
         onOpenDetail: () => openCreatedTransactionDetail(createdTransaction),
       });
-    } catch (err: any) {
-      toast.error(err.message || 'Gagal menambahkan transaksi');
+    } catch (err) {
+      toast.error(getErrorMessage(err, 'Gagal menambahkan transaksi'));
     } finally {
       setSaving(false);
     }
@@ -194,8 +195,8 @@ export function useTransactions() {
         createdAt: createdTransaction.created_at,
         onOpenDetail: () => openCreatedTransactionDetail(createdTransaction),
       });
-    } catch (err: any) {
-      toast.error(err.message || 'Gagal menambahkan transaksi multi-line');
+    } catch (err) {
+      toast.error(getErrorMessage(err, 'Gagal menambahkan transaksi multi-line'));
     } finally {
       setSaving(false);
     }
@@ -222,8 +223,8 @@ export function useTransactions() {
       invalidateTransactions();
       markSavedHighlight(editTransaction.id);
       toast.success('Jurnal multi-line berhasil diperbarui');
-    } catch (err: any) {
-      toast.error(err.message || 'Gagal mengupdate transaksi');
+    } catch (err) {
+      toast.error(getErrorMessage(err, 'Gagal mengupdate transaksi'));
     } finally {
       setSaving(false);
     }
@@ -261,8 +262,8 @@ export function useTransactions() {
       invalidateRecurring();
       markSavedHighlight(editTransaction.id);
       toast.success('Transaksi berhasil diperbarui');
-    } catch (err: any) {
-      toast.error(err.message || 'Gagal mengupdate transaksi');
+    } catch (err) {
+      toast.error(getErrorMessage(err, 'Gagal mengupdate transaksi'));
     } finally {
       setSaving(false);
     }
@@ -286,15 +287,15 @@ export function useTransactions() {
             invalidateTransactions();
             markSavedHighlight(deletedId);
             toast.success('Transaksi dipulihkan');
-          } catch (err: any) {
-            toast.error(err.message || 'Gagal memulihkan transaksi');
+          } catch (err) {
+            toast.error(getErrorMessage(err, 'Gagal memulihkan transaksi'));
           }
         },
       });
-    } catch (err: any) {
+    } catch (err) {
       // Gagal di server → kembalikan baris ke posisi semula.
       rollback();
-      toast.error(err.message || 'Gagal menghapus transaksi');
+      toast.error(getErrorMessage(err, 'Gagal menghapus transaksi'));
     }
   }, [deleteTransaction, invalidateTransactions, markSavedHighlight, removeTransactionsFromCache]);
 
@@ -370,8 +371,8 @@ export function useTransactions() {
       setDetailTransaction(null);
       invalidateTransactions();
       toast.success('Transaksi berhasil diposting');
-    } catch (err: any) {
-      toast.error(err.message || 'Gagal memposting transaksi');
+    } catch (err) {
+      toast.error(getErrorMessage(err, 'Gagal memposting transaksi'));
     } finally {
       setSaving(false);
     }

@@ -8,6 +8,7 @@ import Image from 'next/image';
 import { Mail, Lock, Eye, EyeOff } from 'lucide-react';
 import { createClient } from '@/lib/supabase';
 import FloatingField from '@/components/ui/FloatingField';
+import { getErrorMessage } from '@/lib/utils';
 
 export default function LoginPage() {
   const { t } = useLanguage();
@@ -44,8 +45,8 @@ export default function LoginPage() {
         },
       });
       if (oauthError) throw oauthError;
-    } catch (err: any) {
-      setError(err.message || ta.errGoogleSignIn);
+    } catch (err) {
+      setError(getErrorMessage(err, ta.errGoogleSignIn));
       setLoading(false);
     }
   };
@@ -65,8 +66,8 @@ export default function LoginPage() {
 
       router.push('/dashboard');
       router.refresh();
-    } catch (err: any) {
-      setError(err.message || ta.errSignIn);
+    } catch (err) {
+      setError(getErrorMessage(err, ta.errSignIn));
     } finally {
       setLoading(false);
     }

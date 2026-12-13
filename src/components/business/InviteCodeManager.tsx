@@ -49,10 +49,6 @@ export function InviteCodeManager({
     return t.inviteCode.genericError;
   };
 
-  useEffect(() => {
-    fetchInviteCodes();
-  }, [businessId]);
-
   const fetchInviteCodes = async () => {
     setLoading(true);
     try {
@@ -65,6 +61,10 @@ export function InviteCodeManager({
       setLoading(false);
     }
   };
+
+  useEffect(() => {
+    fetchInviteCodes();
+  }, [businessId]);
 
   const handleGenerateCode = async () => {
     if (!Number.isFinite(maxUses) || maxUses < 1) {

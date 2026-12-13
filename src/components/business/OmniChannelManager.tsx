@@ -19,6 +19,7 @@ import { OmniChannelPreview } from './OmniChannelPreview';
 import {
   type SurfaceFilter,
 } from './omniChannelSurfaceMap';
+import { getErrorMessage } from '@/lib/utils';
 
 interface Props {
   business: Business;
@@ -156,8 +157,8 @@ export function OmniChannelManager({ business, userId, onBusinessUpdated }: Prop
       savedContactRef.current[field] = trimmed;
       setContactSavedFlash(field);
       setTimeout(() => setContactSavedFlash((curr) => (curr === field ? null : curr)), 1500);
-    } catch (err: any) {
-      if (field === 'whatsapp_number') setWhatsappError(err?.message || 'Gagal menyimpan');
+    } catch (err) {
+      if (field === 'whatsapp_number') setWhatsappError(getErrorMessage(err, 'Gagal menyimpan'));
     } finally {
       setSavingContact(null);
     }

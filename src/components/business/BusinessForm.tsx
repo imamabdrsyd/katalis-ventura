@@ -7,6 +7,7 @@ import { Camera, X, Loader2 } from 'lucide-react';
 import type { Business } from '@/types';
 import FloatingField, { FloatingSelect } from '@/components/ui/FloatingField';
 import { BUSINESS_SECTOR_PRESETS, BUSINESS_TYPE_PRESETS } from '@/lib/businessSectors';
+import { getErrorMessage } from '@/lib/utils';
 
 export interface BusinessFormData {
   business_name: string;
@@ -101,8 +102,8 @@ export function BusinessForm({
         const json = await res.json();
         if (!res.ok) throw new Error(json.error || bf.logoUploadFailed);
         setFormData((prev) => ({ ...prev, logo_url: json.url }));
-      } catch (err: any) {
-        setUploadError(err.message || bf.logoUploadFailed);
+      } catch (err) {
+        setUploadError(getErrorMessage(err, bf.logoUploadFailed));
       } finally {
         setUploading(false);
         if (fileInputRef.current) fileInputRef.current.value = '';

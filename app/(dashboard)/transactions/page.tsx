@@ -31,6 +31,7 @@ import { AGENT_IMPORT_SESSION_EVENT, isAgentImportSessionRunning, readAgentImpor
 import { BulkDeleteProgressToast } from '@/components/transactions/BulkDeleteProgressToast';
 import { TableSkeleton } from '@/components/ui/PageSkeleton';
 import { todayLocal } from '@/lib/utils/date';
+import Link from 'next/link';
 
 const CATEGORIES: TransactionCategory[] = ['EARN', 'OPEX', 'VAR', 'CAPEX', 'TAX', 'FIN'];
 
@@ -591,9 +592,9 @@ function TransactionsPageInner() {
           </div>
           <h2 className="text-xl font-bold text-gray-800 dark:text-gray-100 mb-2">{t.common.businessNotFound}</h2>
           <p className="text-gray-600 dark:text-gray-400 mb-6">{businessError}</p>
-          <a href="/setup-business" className="btn-primary">
+          <Link href="/setup-business" className="btn-primary">
             {t.common.setupBusiness}
-          </a>
+          </Link>
         </div>
       </div>
     );

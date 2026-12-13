@@ -75,7 +75,7 @@ export function resolveAirbnbAccounts(accounts: Account[]): AccountResolveResult
   const missingAccounts: string[] = [];
 
   // 1. Revenue account (CREDIT)
-  let revenueAccount =
+  const revenueAccount =
     findByCode(accounts, AIRBNB_PREFERRED_CODES.revenue) ??
     findByKeywords(accounts, AIRBNB_REVENUE_KEYWORDS, 'REVENUE') ??
     accounts.find(a => a.account_type === 'REVENUE' && a.is_active && a.default_category === 'EARN');
@@ -83,7 +83,7 @@ export function resolveAirbnbAccounts(accounts: Account[]): AccountResolveResult
   if (!revenueAccount) missingAccounts.push('akun Pendapatan Sewa (Revenue)');
 
   // 2. Commission account (DEBIT) — opsional, kalau tidak ada langsung masuk ke revenue bersih
-  let commissionAccount =
+  const commissionAccount =
     findByCode(accounts, AIRBNB_PREFERRED_CODES.commission) ??
     findByKeywords(accounts, AIRBNB_COMMISSION_KEYWORDS, 'EXPENSE');
 

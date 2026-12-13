@@ -8,7 +8,7 @@ import { FileUpload } from '@/components/ui/FileUpload';
 import FloatingField from '@/components/ui/FloatingField';
 import { TransactionDetailModal } from '@/components/transactions/TransactionDetailModal';
 import * as contactsApi from '@/lib/api/contacts';
-import { formatCurrency, formatDate, whatsappUrl } from '@/lib/utils';
+import { formatCurrency, formatDate, whatsappUrl, getErrorMessage } from '@/lib/utils';
 import { CATEGORY_BADGE_CLASSES } from '@/lib/categoryColors';
 import { getCashDirection } from '@/lib/accounting/classification';
 import { isImageType, isPendingAttachment, uploadPendingAttachments, deleteAttachment } from '@/lib/storage/attachments';
@@ -315,6 +315,14 @@ export const ContactList = forwardRef<ContactListHandle, ContactListProps>(funct
     }
   }, [selectedContact?.id, search, filterType]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const handleSelectContact = async (contact: ContactType) => {
+    if (selectedContact?.id === contact.id) return;
+
+    setSelectedContact(contact);
+    window.localStorage.setItem(getContactDetailStorageKey(businessId), contact.id);
+    loadContactTransactions(contact.name);
+  };
+
   const navigateList = useCallback((direction: 'up' | 'down') => {
     if (filteredContacts.length === 0) return;
     const next = direction === 'down'
@@ -328,14 +336,6 @@ export const ContactList = forwardRef<ContactListHandle, ContactListProps>(funct
       itemRefs.current[next]?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
     }, 0);
   }, [filteredContacts]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  const handleSelectContact = async (contact: ContactType) => {
-    if (selectedContact?.id === contact.id) return;
-
-    setSelectedContact(contact);
-    window.localStorage.setItem(getContactDetailStorageKey(businessId), contact.id);
-    loadContactTransactions(contact.name);
-  };
 
   const openAddForm = () => {
     setEditingContact(null);
@@ -434,12 +434,9 @@ export const ContactList = forwardRef<ContactListHandle, ContactListProps>(funct
       }
       setShowForm(false);
       fetchContacts();
-    } catch (err: any) {
-      if (err.message?.includes('idx_business_contacts_unique_name')) {
-        setFormError(tcn.errDuplicateName);
-      } else {
-        setFormError(err.message || tcn.errSaveFailed);
-      }
+    } catch (err) {
+      const message = getErrorMessage(err, tcn.errSaveFailed);
+      setFormError(message.includes('idx_business_contacts_unique_name') ? tcn.errDuplicateName : message);
     } finally {
       setSaving(false);
     }

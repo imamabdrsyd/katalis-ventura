@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import Link from 'next/link';
 
 type Step = 'input' | 'result';
 
@@ -443,7 +444,7 @@ export default function HealthScoreCalculator({
 
             {/* Bottom CTAs */}
             <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-              <a
+              <Link
                 href="/signup"
                 className="group flex flex-1 items-center justify-center gap-2 rounded-full bg-white px-6 py-4 text-center text-base font-semibold text-gray-900 transition-colors hover:bg-primary-500 hover:text-white"
               >
@@ -451,7 +452,7 @@ export default function HealthScoreCalculator({
                 <svg className="h-4 w-4 transition-transform group-hover:translate-x-1" viewBox="0 0 16 16" fill="none">
                   <path d="M3 8h10m0 0L8 3m5 5l-5 5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
                 </svg>
-              </a>
+              </Link>
               <button
                 onClick={reset}
                 className="rounded-full bg-white/5 px-6 py-4 text-base font-medium text-gray-300 ring-1 ring-white/10 transition-colors hover:bg-white/10 hover:text-white"

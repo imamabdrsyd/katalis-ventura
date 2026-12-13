@@ -9,6 +9,7 @@ import NumberStepperField from '@/components/ui/NumberStepperField';
 import { useLanguage } from '@/context/LanguageContext';
 import { CATALOG_ASSET_CLASSES, ASSET_CLASS_META, assetClassLabelKey } from '@/lib/assetClasses';
 import { isAssetCatalogBusiness } from '@/lib/businessSectors';
+import { getErrorMessage } from '@/lib/utils';
 
 export interface CatalogItemFormData {
   name: string;
@@ -207,7 +208,7 @@ export function CatalogItemForm({
       window.removeEventListener('touchmove', onTouch);
       window.removeEventListener('touchend', onUp);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+     
   }, [draggingFocal]);
 
   const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -231,8 +232,8 @@ export function CatalogItemForm({
       const json = await res.json();
       if (!res.ok) throw new Error(json.error || 'Gagal upload gambar');
       setFormData(prev => ({ ...prev, image_url: json.url }));
-    } catch (err: any) {
-      setUploadError(err.message || 'Gagal upload gambar');
+    } catch (err) {
+      setUploadError(getErrorMessage(err, 'Gagal upload gambar'));
     } finally {
       setUploading(false);
       if (fileInputRef.current) fileInputRef.current.value = '';

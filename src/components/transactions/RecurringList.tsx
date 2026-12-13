@@ -8,6 +8,7 @@ import { useConfirm } from '@/context/ConfirmContext';
 import { RefreshCw, Pause, Play, Square, Trash2, Calendar } from 'lucide-react';
 import { useLanguage } from '@/context/LanguageContext';
 import type { RecurringTransaction } from '@/types';
+import { getErrorMessage } from '@/lib/utils';
 
 /** Warna status — labelnya dari kamus, lihat statusLabel() di dalam komponen. */
 const STATUS_COLORS: Record<string, string> = {
@@ -40,8 +41,8 @@ export function RecurringList({ items, loading, onPause, onResume, onStop, onDel
     setActionLoading(id);
     try {
       await action(id);
-    } catch (err: any) {
-      toast.error(err.message || tr.actionFailed);
+    } catch (err) {
+      toast.error(getErrorMessage(err, tr.actionFailed));
     } finally {
       setActionLoading(null);
     }

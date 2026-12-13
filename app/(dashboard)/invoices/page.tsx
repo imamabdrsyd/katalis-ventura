@@ -14,6 +14,7 @@ import { TableSkeleton } from '@/components/ui/PageSkeleton';
 import { useLanguage } from '@/context/LanguageContext';
 import type { InvoicePaymentStatus, Transaction } from '@/types';
 import { renderWithStrong } from '@/components/ui/RichText';
+import Link from 'next/link';
 
 const STATUS_TAB_VALUES: ('' | InvoicePaymentStatus)[] = ['', 'draft', 'unpaid', 'paid', 'overdue'];
 
@@ -69,7 +70,7 @@ function InvoicesPageInner() {
         <div className="max-w-md mx-auto text-center">
           <h2 className="text-xl font-bold text-gray-800 dark:text-gray-100 mb-2">{t.common.businessNotFound}</h2>
           <p className="text-gray-600 dark:text-gray-400 mb-6">{businessError}</p>
-          <a href="/setup-business" className="btn-primary">{t.common.setupBusiness}</a>
+          <Link href="/setup-business" className="btn-primary">{t.common.setupBusiness}</Link>
         </div>
       </div>
     );

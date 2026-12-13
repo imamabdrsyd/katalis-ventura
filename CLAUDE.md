@@ -59,6 +59,7 @@ app/
 - Setelah `router.push('/dashboard')` selalu tambahkan `router.refresh()` agar middleware me-refresh session
 - Tipe data bisnis ada di `src/types/index.ts`
 - API helper functions ada di `src/lib/api/`
+- Lint: ESLint 9 flat config (`eslint.config.mjs`, preset `eslint-config-next` 16). Di blok `catch` pakai `getErrorMessage(err, fallback)` dari `@/lib/utils` — jangan `catch (err: any)`
 
 ## Live Documentation — `docs/ACCOUNTING_LOGIC.md`
 

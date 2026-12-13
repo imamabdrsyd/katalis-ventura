@@ -526,7 +526,7 @@ export default function LandingPageClient({ content }: { content: LandingContent
                   <motion.div variants={fadeUp}>
                     <HealthScoreCalculator />
                     <div className="text-center mt-5">
-                      <a
+                      <Link
                         href="/cek-bisnis"
                         className="inline-flex items-center gap-1.5 text-sm text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100 transition-colors cursor-pointer"
                       >
@@ -534,7 +534,7 @@ export default function LandingPageClient({ content }: { content: LandingContent
                         <svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden>
                           <path d="M2.5 9.5l7-7M9.5 2.5H5M9.5 2.5v4.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
                         </svg>
-                      </a>
+                      </Link>
                     </div>
                   </motion.div>
                 </div>

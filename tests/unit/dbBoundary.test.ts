@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { updateTransactionSchema } from '@/lib/validations';
 import { mapOrderToTransaction } from '@/lib/ecommerce/shopee/mapper';
+import { getErrorMessage } from '@/lib/utils';
 import type { ShopeeOrderDetail } from '@/lib/ecommerce/shopee/types';
 
 /**
@@ -36,5 +37,19 @@ describe('mapper Shopee', () => {
     const tx = mapOrderToTransaction(order, 'biz', { cashOrBankAccountId: 'bank', revenueAccountId: 'rev' });
     expect(tx.account).toBe('');
     expect(tx.is_double_entry).toBe(true);
+  });
+});
+
+describe('getErrorMessage', () => {
+  it('membaca message dari Error maupun objek ber-message (PostgrestError)', () => {
+    expect(getErrorMessage(new Error('gagal'), 'fallback')).toBe('gagal');
+    expect(getErrorMessage({ message: 'duplicate key', code: '23505' }, 'fallback')).toBe('duplicate key');
+  });
+
+  it('memakai fallback untuk pesan kosong & nilai non-objek', () => {
+    expect(getErrorMessage(new Error(''), 'fallback')).toBe('fallback');
+    expect(getErrorMessage('teks', 'fallback')).toBe('fallback');
+    expect(getErrorMessage(null, 'fallback')).toBe('fallback');
+    expect(getErrorMessage({ message: 42 }, 'fallback')).toBe('fallback');
   });
 });

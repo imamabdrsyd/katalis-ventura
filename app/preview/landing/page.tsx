@@ -6,6 +6,7 @@ import { isPlatformAdmin } from '@/lib/api/server/platformAdmin';
 import { getPageRecord, getPageDefaults } from '@/lib/site/server';
 import { mergeSiteContent } from '@/lib/site/merge';
 import { LANDING_VARIANTS, type LandingVariant } from '@/lib/site/types';
+import Link from 'next/link';
 
 /**
  * Pratinjau draft landing page.
@@ -57,12 +58,12 @@ export default async function LandingPreviewPage({
         <span className="font-medium">
           Pratinjau draft ({variant === 'portfolio' ? 'Portofolio' : 'SaaS'}) — belum tayang
         </span>
-        <a
+        <Link
           href="/admin/landing"
           className="font-semibold underline underline-offset-2 hover:opacity-80"
         >
           Kembali ke editor
-        </a>
+        </Link>
       </div>
       {variant === 'portfolio' ? (
         <PortfolioLandingClient content={content} />

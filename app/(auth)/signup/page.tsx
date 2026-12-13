@@ -8,6 +8,7 @@ import Image from 'next/image';
 import { Briefcase, TrendingUp, User, Mail, Lock, Eye, EyeOff } from 'lucide-react';
 import { createClient } from '@/lib/supabase';
 import FloatingField from '@/components/ui/FloatingField';
+import { getErrorMessage } from '@/lib/utils';
 
 export default function SignUpPage() {
   const { t } = useLanguage();
@@ -48,8 +49,8 @@ export default function SignUpPage() {
         },
       });
       if (oauthError) throw oauthError;
-    } catch (err: any) {
-      setError(err.message || ta.errGoogleSignUp);
+    } catch (err) {
+      setError(getErrorMessage(err, ta.errGoogleSignUp));
       setLoading(false);
     }
   };
@@ -85,8 +86,8 @@ export default function SignUpPage() {
       } else {
         router.push('/join-business');
       }
-    } catch (err: any) {
-      setError(err.message || ta.errSignUp);
+    } catch (err) {
+      setError(getErrorMessage(err, ta.errSignUp));
     } finally {
       setLoading(false);
     }

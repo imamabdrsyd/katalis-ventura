@@ -8,6 +8,7 @@ import * as contactsApi from '@/lib/api/contacts';
 import FloatingField, { FloatingSelect } from '@/components/ui/FloatingField';
 import { renderWithStrong } from '@/components/ui/RichText';
 import { useLanguage } from '@/context/LanguageContext';
+import { getErrorMessage } from '@/lib/utils';
 
 export interface AccountFormData {
   account_code: string;
@@ -157,9 +158,9 @@ export function AccountForm({
           account_code: nextCode,
           sort_order: parseInt(nextCode) || 0,
         }));
-      } catch (err: any) {
+      } catch (err) {
         console.error('Failed to generate code:', err);
-        setCodeRangeError(err?.message || af.errCodeGenerate);
+        setCodeRangeError(getErrorMessage(err, af.errCodeGenerate));
       } finally {
         setLoadingCode(false);
       }

@@ -1,5 +1,7 @@
 'use client';
 
+import { useId } from 'react';
+
 type SparklineProps = {
   data: number[];
   /** Render height in pixels — width stretches to fill container. */
@@ -24,6 +26,8 @@ export function Sparkline({
   variant = 'area',
   strokeWidth = 1.75,
 }: SparklineProps) {
+  // ID gradien unik per instance — stabil antar-render & sama di server/klien.
+  const gradId = `spark-grad-${useId().replace(/:/g, '')}`;
   if (!data || data.length === 0) {
     return <div style={{ height }} className={className} aria-hidden />;
   }
@@ -79,7 +83,6 @@ export function Sparkline({
   const points = data.map((v, i) => `${xFor(i).toFixed(2)},${yFor(v).toFixed(2)}`);
   const linePath = `M ${points.join(' L ')}`;
   const areaPath = `${linePath} L ${xFor(data.length - 1).toFixed(2)},${(padding + innerH).toFixed(2)} L ${xFor(0).toFixed(2)},${(padding + innerH).toFixed(2)} Z`;
-  const gradId = `spark-grad-${Math.random().toString(36).slice(2, 9)}`;
 
   return (
     <svg

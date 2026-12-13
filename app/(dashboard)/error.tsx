@@ -39,6 +39,8 @@ export default function DashboardError({
             <RefreshCw className="w-4 h-4" />
             Coba Lagi
           </button>
+          {/* Navigasi penuh (bukan <Link>) sengaja: memulihkan state klien yang rusak. */}
+          {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
           <a
             href="/dashboard"
             className="btn-secondary inline-flex items-center gap-2"

@@ -78,6 +78,7 @@ import {
 import { CurrencyInputWithCalculator } from '@/components/ui/CurrencyInputWithCalculator';
 import FloatingField, { FloatingSelect } from '@/components/ui/FloatingField';
 import { UnitBreakdownSection } from '@/components/transactions/UnitBreakdownSection';
+import { getErrorMessage } from '@/lib/utils';
 import { FileUpload } from '@/components/ui/FileUpload';
 import { todayLocal } from '@/lib/utils/date';
 import { useConfirm } from '@/context/ConfirmContext';
@@ -1170,8 +1171,8 @@ export default function JournalEntryPage() {
       // Refresh transactions list for inventory picker
       const txns = await getTransactions(businessId);
       setAllTransactions(txns);
-    } catch (err: any) {
-      setErrors({ submit: err.message || t.journalEntry.form.errSaveFailed });
+    } catch (err) {
+      setErrors({ submit: getErrorMessage(err, t.journalEntry.form.errSaveFailed) });
     } finally {
       setSaving(false);
     }

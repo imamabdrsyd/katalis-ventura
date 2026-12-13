@@ -11,6 +11,7 @@ import {
   upsertOmniChannel,
 } from '@/lib/api/omniChannel';
 import { useConfirm } from '@/context/ConfirmContext';
+import { getErrorMessage } from '@/lib/utils';
 
 interface Props {
   businessId: string;
@@ -114,8 +115,8 @@ export function OmniChannelShowcase({ businessId, userId, channel, initialShowca
       }
       setShowcase(next);
       onChanged?.();
-    } catch (err: any) {
-      setError(err.message || 'Gagal upload gambar');
+    } catch (err) {
+      setError(getErrorMessage(err, 'Gagal upload gambar'));
     } finally {
       setUploading(false);
     }
@@ -129,8 +130,8 @@ export function OmniChannelShowcase({ businessId, userId, channel, initialShowca
       const next = await deleteShowcaseImage(businessId, path);
       setShowcase(next);
       onChanged?.();
-    } catch (err: any) {
-      setError(err.message || 'Gagal menghapus gambar');
+    } catch (err) {
+      setError(getErrorMessage(err, 'Gagal menghapus gambar'));
     } finally {
       setDeletingPath(null);
     }
@@ -149,8 +150,8 @@ export function OmniChannelShowcase({ businessId, userId, channel, initialShowca
         businessId,
         withOrder.map((img) => img.path)
       );
-    } catch (err: any) {
-      setError(err.message || 'Gagal mengurutkan ulang');
+    } catch (err) {
+      setError(getErrorMessage(err, 'Gagal mengurutkan ulang'));
       setShowcase(showcase);
     } finally {
       setReordering(false);

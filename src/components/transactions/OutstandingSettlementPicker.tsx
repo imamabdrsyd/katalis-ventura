@@ -26,7 +26,7 @@
 import { useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import type { Account, Transaction } from '@/types';
-import { formatCurrency, formatDate } from '@/lib/utils';
+import { formatCurrency, formatDate, getErrorMessage } from '@/lib/utils';
 import { settleTransaction } from '@/lib/api/transactions';
 import { isSettled, isSettlementEntry, getPartialSettlementIds } from '@/lib/accounting/guidance/settlementCore';
 import { SETTLEMENT_KINDS, type SettlementKind } from '@/lib/accounting/guidance/settlement';
@@ -204,8 +204,8 @@ export function OutstandingSettlementPicker({
       setSelectedId(null);
       resetRowState();
       await onSettled();
-    } catch (err: any) {
-      const msg = err?.message || tp.failed;
+    } catch (err) {
+      const msg = getErrorMessage(err, tp.failed);
       setError(msg);
       toast.error(msg);
     } finally {

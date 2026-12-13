@@ -86,7 +86,7 @@ function toISODate(value: unknown): string | null {
   // dd/mm/yyyy atau mm/dd/yyyy (separator / atau -)
   const m = s.match(/^(\d{1,2})[/\-.](\d{1,2})[/\-.](\d{2,4})$/);
   if (m) {
-    let [, a, b, y] = m;
+    const [, a, b, y] = m;
     const year = y.length === 2 ? `20${y}` : y;
     const n1 = parseInt(a, 10);
     const n2 = parseInt(b, 10);
@@ -1134,7 +1134,7 @@ export function AIChatPanel({ isOpen, onClose, businessId, businessName, onQuick
 
       const debit = accByCode.get(resolved.debit_account_code);
       const credit = accByCode.get(resolved.credit_account_code);
-      let lowConfidenceCount = resolved.confidence === 'low' ? 1 : 0;
+      const lowConfidenceCount = resolved.confidence === 'low' ? 1 : 0;
 
       const ready: TransactionInsert[] = [];
       if (debit && credit && debit.id !== credit.id) {

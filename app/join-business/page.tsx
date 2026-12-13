@@ -8,7 +8,7 @@ import { createClient } from '@/lib/supabase';
 import * as businessesApi from '@/lib/api/businesses';
 import * as inviteCodesApi from '@/lib/api/inviteCodes';
 import * as joinRequestsApi from '@/lib/api/joinRequests';
-import { formatCurrency } from '@/lib/utils';
+import { formatCurrency, getErrorMessage } from '@/lib/utils';
 import type { DiscoverableBusiness } from '@/types';
 import { useLanguage } from '@/context/LanguageContext';
 import { SegmentedToggle } from '@/components/ui/SegmentedToggle';
@@ -135,8 +135,8 @@ export default function JoinBusinessPage() {
       );
       setSuccess(t.joinBusinessPage.successRequestSent(selectedBusiness.business_name));
       setSelectedBusiness(null);
-    } catch (err: any) {
-      setError(err.message || t.joinBusinessPage.errSendRequest);
+    } catch (err) {
+      setError(getErrorMessage(err, t.joinBusinessPage.errSendRequest));
     } finally {
       setJoining(false);
     }
@@ -171,8 +171,8 @@ export default function JoinBusinessPage() {
       } else {
         setError(result.message || t.joinBusinessPage.errUseCode);
       }
-    } catch (err: any) {
-      setError(err.message || t.joinBusinessPage.errUseCode);
+    } catch (err) {
+      setError(getErrorMessage(err, t.joinBusinessPage.errUseCode));
     } finally {
       setJoining(false);
     }

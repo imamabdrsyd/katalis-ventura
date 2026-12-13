@@ -11,6 +11,7 @@ import {
   upsertOmniChannel,
 } from '@/lib/api/omniChannel';
 import { useConfirm } from '@/context/ConfirmContext';
+import { getErrorMessage } from '@/lib/utils';
 
 interface Props {
   businessId: string;
@@ -116,8 +117,8 @@ export function OmniChannelGallery({ businessId, userId, channel, initialGallery
       }
       setGallery(next);
       onChanged?.();
-    } catch (err: any) {
-      setError(err.message || 'Gagal upload gambar');
+    } catch (err) {
+      setError(getErrorMessage(err, 'Gagal upload gambar'));
     } finally {
       setUploading(false);
     }
@@ -131,8 +132,8 @@ export function OmniChannelGallery({ businessId, userId, channel, initialGallery
       const next = await deleteGalleryImage(businessId, path);
       setGallery(next);
       onChanged?.();
-    } catch (err: any) {
-      setError(err.message || 'Gagal menghapus gambar');
+    } catch (err) {
+      setError(getErrorMessage(err, 'Gagal menghapus gambar'));
     } finally {
       setDeletingPath(null);
     }
@@ -151,8 +152,8 @@ export function OmniChannelGallery({ businessId, userId, channel, initialGallery
         businessId,
         withOrder.map((img) => img.path)
       );
-    } catch (err: any) {
-      setError(err.message || 'Gagal mengurutkan ulang');
+    } catch (err) {
+      setError(getErrorMessage(err, 'Gagal mengurutkan ulang'));
       // Revert ke state sebelumnya kalau backend gagal
       setGallery(gallery);
     } finally {
