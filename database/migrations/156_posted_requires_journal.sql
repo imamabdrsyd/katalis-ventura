@@ -11,8 +11,9 @@
 --
 -- Draft boleh tetap belum lengkap (fitur "Simpan Draft"); yang dikunci hanya
 -- transaksi AKTIF yang posted. Baris soft-deleted dikecualikan supaya tidak ada
--- data historis yang diubah: 4 baris legacy posted yang terhapus (April 2026)
--- tetap apa adanya, dan restore-nya akan ditolak constraint ini.
+-- data historis yang diubah: 4 baris legacy posted yang terhapus (pesan uji bot
+-- Telegram 9 Apr 2026, dihapus 9 Apr–2 Mei 2026) tetap apa adanya, dan
+-- restore-nya akan ditolak constraint ini.
 --
 -- Data saat audit 11 & 13 Des 2026: 0 baris aktif melanggar, 0 baris
 -- is_double_entry NULL.

@@ -28,32 +28,9 @@ import { toast } from 'sonner';
 import type { Account, Transaction } from '@/types';
 import { formatCurrency, formatDate } from '@/lib/utils';
 import { settleTransaction } from '@/lib/api/transactions';
-import {
-  isPayableTransaction,
-  isPayableSettled,
-  isPayableSettlementEntry,
-  getPayableOutstandingAmount,
-  getPayablePartialSettlementIds,
-  buildPayableSettlementPrefill,
-  buildPayablePartialSettlementPrefill,
-  isReceivableTransaction,
-  isSettled,
-  isSettlementEntry,
-  getOutstandingAmount,
-  getPartialSettlementIds,
-  buildSettlementPrefill,
-  buildPartialSettlementPrefill,
-  isDividendDeclaration,
-  isDividendSettled,
-  getDividendOutstandingAmount,
-  getDividendPartialSettlementIds,
-  buildDividendSettlementPrefill,
-  buildDividendPartialSettlementPrefill,
-} from '@/lib/accounting/guidance';
-import {
-  isAdvanceReceivableAccount,
-  isAnyReceivableAccount,
-} from '@/lib/accounting/classification';
+import { isSettled, isSettlementEntry, getPartialSettlementIds } from '@/lib/accounting/guidance/settlementCore';
+import { SETTLEMENT_KINDS, type SettlementKind } from '@/lib/accounting/guidance/settlement';
+import { isAdvanceReceivableAccount } from '@/lib/accounting/classification';
 import { findDefaultCashAccount } from '@/lib/utils/quickTransactionHelper';
 import { CurrencyInputWithCalculator } from '@/components/ui/CurrencyInputWithCalculator';
 import { SegmentedToggle } from '@/components/ui/SegmentedToggle';
@@ -65,7 +42,7 @@ import { Search, PenLine } from 'lucide-react';
  * dibayar — arah jurnalnya sama dengan hutang (Dr kewajiban / Cr kas), tapi
  * deteksi & meta-nya lewat helper dividendSettlement.
  */
-export type SettlementSide = 'payable' | 'receivable' | 'dividend';
+export type SettlementSide = SettlementKind;
 
 /** Sub-jenis piutang — dipakai sebagai tab di sisi AR. */
 export type ReceivableKind = 'trade' | 'advance';
@@ -101,14 +78,8 @@ export function getOutstandingTransactions(
 ): Transaction[] {
   const rows = transactions.filter((t) => {
     if (t.status === 'draft') return false;
-    if (side === 'dividend') {
-      return isDividendDeclaration(t) && !isDividendSettled(t) && !isSettlementEntry(t);
-    }
-    if (side === 'payable') {
-      return isPayableTransaction(t) && !isPayableSettled(t) && !isPayableSettlementEntry(t);
-    }
-    if (!isReceivableTransaction(t) || isSettled(t) || isSettlementEntry(t)) return false;
-    if (!receivableKind) return true;
+    if (!SETTLEMENT_KINDS[side].matches(t) || isSettled(t) || isSettlementEntry(t)) return false;
+    if (side !== 'receivable' || !receivableKind) return true;
     const isAdvance = isAdvanceReceivableTransaction(t);
     return receivableKind === 'advance' ? isAdvance : !isAdvance;
   });
@@ -125,6 +96,7 @@ export function OutstandingSettlementPicker({
   const { t: i18n } = useLanguage();
   const tp = i18n.journalEntry.picker;
 
+  const strategy = SETTLEMENT_KINDS[side];
   const isReceivable = side === 'receivable';
   const isDividend = side === 'dividend';
   // Arah jurnal: hutang & dividen sama-sama Dr kewajiban / Cr kas.
@@ -169,19 +141,12 @@ export function OutstandingSettlementPicker({
     );
   }, [rows, search]);
 
-  const partialIdsOf = (t: Transaction): string[] => {
-    if (isDividend) return getDividendPartialSettlementIds(t);
-    if (isReceivable) return getPartialSettlementIds(t);
-    return getPayablePartialSettlementIds(t);
-  };
-
   /** Sisa outstanding sebuah transaksi, memperhitungkan cicilan sebelumnya. */
-  const outstandingOf = (t: Transaction): number => {
-    const payments = transactions.filter((p) => partialIdsOf(t).includes(p.id));
-    if (isDividend) return getDividendOutstandingAmount(t, payments);
-    if (isReceivable) return getOutstandingAmount(t, payments);
-    return getPayableOutstandingAmount(t, payments);
+  const paymentsOf = (t: Transaction): Transaction[] => {
+    const partialIds = getPartialSettlementIds(t);
+    return transactions.filter((p) => partialIds.includes(p.id));
   };
+  const outstandingOf = (t: Transaction): number => strategy.getOutstanding(t, paymentsOf(t));
 
   const resetRowState = () => {
     setPartialMode(false);
@@ -221,20 +186,10 @@ export function OutstandingSettlementPicker({
       }
     }
 
-    const payments = transactions.filter((p) => partialIdsOf(original).includes(p.id));
-
     const settlementData =
       mode === 'partial'
-        ? isDividend
-          ? buildDividendPartialSettlementPrefill(original, partialAmount, accounts)
-          : isReceivable
-            ? buildPartialSettlementPrefill(original, partialAmount, accounts)
-            : buildPayablePartialSettlementPrefill(original, partialAmount, accounts, payments)
-        : isDividend
-          ? buildDividendSettlementPrefill(original, accounts, payments)
-          : isReceivable
-            ? buildSettlementPrefill(original, accounts, payments)
-            : buildPayableSettlementPrefill(original, accounts, payments);
+        ? strategy.buildPartial(original, partialAmount, accounts)
+        : strategy.buildFull(original, accounts, paymentsOf(original));
 
     setSubmitting(true);
     setError('');
@@ -245,19 +200,7 @@ export function OutstandingSettlementPicker({
         partialAmount: mode === 'partial' ? partialAmount : undefined,
         outstandingAmount: outstanding,
       });
-      toast.success(
-        mode === 'partial'
-          ? isDividend
-            ? tp.dividendPartialSuccess
-            : isReceivable
-              ? tp.receivedPartialSuccess
-              : tp.paidPartialSuccess
-          : isDividend
-            ? tp.dividendFullSuccess
-            : isReceivable
-              ? tp.receivedFullSuccess
-              : tp.paidFullSuccess
-      );
+      toast.success(i18n.settlement.success[side][mode]);
       setSelectedId(null);
       resetRowState();
       await onSettled();
@@ -272,23 +215,7 @@ export function OutstandingSettlementPicker({
 
   /** Akun lawan yang akan dicatat — hutang didebit, piutang dikredit. */
   const counterAccountOf = (t: Transaction): { code?: string; name?: string } => {
-    if (isPayable) {
-      const acc =
-        t.is_multi_line && t.journal_lines
-          ? t.journal_lines.find(
-              (l) => l.credit_amount > 0 && l.account?.account_type === 'LIABILITY'
-            )?.account
-          : t.credit_account;
-      return { code: acc?.account_code, name: acc?.account_name };
-    }
-    // Penjualan campuran (Dr Bank + Dr Piutang) tidak boleh memilih baris Bank
-    // hanya karena ASSET pertama — samakan dengan getReceivableAccountId().
-    const acc =
-      t.is_multi_line && t.journal_lines
-        ? t.journal_lines.find(
-            (l) => l.debit_amount > 0 && isAnyReceivableAccount(l.account)
-          )?.account
-        : t.debit_account;
+    const acc = strategy.getSettledAccount(t).account;
     return { code: acc?.account_code, name: acc?.account_name };
   };
 
@@ -361,7 +288,7 @@ export function OutstandingSettlementPicker({
           const outstanding = outstandingOf(t);
           const counter = counterAccountOf(t);
           const isSelected = selectedId === t.id;
-          const partialCount = partialIdsOf(t).length;
+          const partialCount = getPartialSettlementIds(t).length;
 
           return (
             <div key={t.id}>

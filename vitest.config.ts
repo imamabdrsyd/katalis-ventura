@@ -12,7 +12,7 @@ export default defineConfig({
       reporter: ['text', 'html'],
       include: ['src/lib/calculations.ts'],
       // Current coverage from 5 target functions (calculateFinancialSummary,
-      // calculateBalanceSheet, calculateCashFlow, classifyLegacyFin, classifyCashFlow).
+      // calculateBalanceSheet, calculateCashFlow, classifyCashFlow).
       // Audit target: 80% — raise as we add tests for the remaining helpers.
       thresholds: {
         lines: 40,

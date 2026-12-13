@@ -2785,6 +2785,16 @@ export const en: Translations = {
     recordFirstTransaction: 'Record first transaction',
   },
 
+  // Pelunasan piutang / hutang / dividen — dipakai hook transaksi & picker Journal Entry
+  settlement: {
+    success: {
+      receivable: { full: 'Receivable settled', partial: 'Partial payment recorded' },
+      payable: { full: 'Debt paid off', partial: 'Installment recorded' },
+      dividend: { full: 'Dividend paid', partial: 'Partial dividend payment recorded' },
+    },
+    invalidPartialAmount: 'Invalid amount for a partial settlement',
+  },
+
   journalEntry: {
     addEntryType: 'Transaction Type',
     entryTypePickerTitle: 'Add Transaction Type',
@@ -2973,20 +2983,14 @@ export const en: Translations = {
       payableSubtitle: 'The payment is linked to its original transaction, so the outstanding debt goes down automatically.',
       payFull: 'Pay in Full',
       payPartial: 'Installment',
-      paidFullSuccess: 'Debt paid off',
-      paidPartialSuccess: 'Installment recorded',
       receivableTitle: 'Pick a receivable being paid',
       receivableSubtitle: 'The payment is linked to its original transaction, so the outstanding receivable goes down automatically.',
       tabTrade: 'Trade Receivable',
       tabAdvance: 'Advance',
       receiveFull: 'Receive in Full',
       receivePartial: 'Partial',
-      receivedFullSuccess: 'Receivable settled',
-      receivedPartialSuccess: 'Partial payment recorded',
       dividendTitle: 'Pick a dividend to pay',
       dividendSubtitle: 'The payment is linked to its declaration, so the dividend payable goes down automatically.',
-      dividendFullSuccess: 'Dividend paid',
-      dividendPartialSuccess: 'Partial dividend payment recorded',
       amountLabel: 'Payment amount (Rp)',
       recordPayment: 'Record Payment',
       cancel: 'Cancel',

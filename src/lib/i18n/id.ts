@@ -2797,6 +2797,16 @@ export const id = {
     recordFirstTransaction: 'Catat transaksi pertama',
   },
 
+  // Pelunasan piutang / hutang / dividen — dipakai hook transaksi & picker Journal Entry
+  settlement: {
+    success: {
+      receivable: { full: 'Piutang berhasil dilunasi', partial: 'Pembayaran sebagian berhasil dicatat' },
+      payable: { full: 'Hutang berhasil dilunasi', partial: 'Cicilan hutang berhasil dicatat' },
+      dividend: { full: 'Dividen berhasil dibayar', partial: 'Pembayaran sebagian dividen berhasil dicatat' },
+    },
+    invalidPartialAmount: 'Jumlah tidak valid untuk pelunasan sebagian',
+  },
+
   journalEntry: {
     addEntryType: 'Jenis Transaksi',
     entryTypePickerTitle: 'Tambah Jenis Transaksi',
@@ -2985,20 +2995,14 @@ export const id = {
       payableSubtitle: 'Pembayaran otomatis tertaut ke transaksi asalnya, jadi sisa hutang ikut berkurang.',
       payFull: 'Bayar Lunas',
       payPartial: 'Cicil',
-      paidFullSuccess: 'Hutang berhasil dilunasi',
-      paidPartialSuccess: 'Cicilan hutang berhasil dicatat',
       receivableTitle: 'Pilih piutang yang dibayar',
       receivableSubtitle: 'Pembayaran otomatis tertaut ke transaksi asalnya, jadi sisa piutang ikut berkurang.',
       tabTrade: 'Piutang Usaha',
       tabAdvance: 'Piutang Talangan',
       receiveFull: 'Terima Lunas',
       receivePartial: 'Sebagian',
-      receivedFullSuccess: 'Piutang berhasil dilunasi',
-      receivedPartialSuccess: 'Pembayaran sebagian berhasil dicatat',
       dividendTitle: 'Pilih dividen yang mau dibayar',
       dividendSubtitle: 'Pembayaran otomatis tertaut ke deklarasi dividennya, jadi hutang dividen ikut berkurang.',
-      dividendFullSuccess: 'Dividen berhasil dibayar',
-      dividendPartialSuccess: 'Pembayaran sebagian dividen berhasil dicatat',
       amountLabel: 'Jumlah pembayaran (Rp)',
       recordPayment: 'Catat Pembayaran',
       cancel: 'Batal',

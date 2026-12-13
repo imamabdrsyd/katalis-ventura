@@ -1,12 +1,17 @@
 /**
  * Payable Settlement (Pelunasan Hutang)
- * Utilities for detecting payable transactions and building settlement entries.
- * Mirror of receivableSettlement.ts for the AP (Accounts Payable) side.
+ * Deteksi transaksi hutang & bentuk jurnal pelunasannya — sisi AP dari
+ * receivableSettlement.ts. Bagian yang sama ada di settlementCore.ts.
  */
 
-import type { Transaction, TransactionCategory, Account } from '@/types';
+import type { Transaction, Account } from '@/types';
 import { findDefaultCashAccount } from '@/lib/utils/quickTransactionHelper';
 import { isAnyPayableAccount } from '@/lib/accounting/classification';
+import {
+  buildSettlementEntry,
+  computeOutstanding,
+  type SettlementPrefill,
+} from './settlementCore';
 
 /**
  * Returns true if the transaction represents a payable (hutang) yang bisa dilunasi:
@@ -38,21 +43,6 @@ export function isPayableTransaction(transaction: Transaction): boolean {
 }
 
 /**
- * Returns true if the payable transaction has already been settled.
- * Reuses the same meta field as receivable settlement.
- */
-export function isPayableSettled(transaction: Transaction): boolean {
-  return !!transaction.meta?.settled_by_transaction_id;
-}
-
-/**
- * Returns true if this transaction is itself a payable settlement entry.
- */
-export function isPayableSettlementEntry(transaction: Transaction): boolean {
-  return !!transaction.meta?.settlement_of_transaction_id;
-}
-
-/**
  * Returns the payable (hutang) amount yang sebenarnya tercatat pada transaksi —
  * yaitu net credit pada baris akun LIABILITY saja, BUKAN total header `amount`.
  *
@@ -75,112 +65,61 @@ export function getPayableLineAmount(transaction: Transaction): number {
 }
 
 /**
- * Returns the outstanding (remaining) amount on a payable.
- * If fully settled → 0.
- * If partially settled → remaining_amount from meta (or falls back to payable line amount).
- * Otherwise → payable line amount (net, bukan gross header amount).
+ * Sisa hutang yang belum dibayar (net baris hutang, bukan gross header amount).
  */
 export function getPayableOutstandingAmount(transaction: Transaction, paymentTxns?: Transaction[]): number {
-  if (isPayableSettled(transaction)) return 0;
-  if (transaction.meta?.remaining_amount !== undefined) {
-    return Math.max(0, transaction.meta.remaining_amount);
-  }
-  
-  const originalAmount = getPayableLineAmount(transaction);
-  
-  // Fallback for legacy partial settlements missing `remaining_amount` in DB
-  if (paymentTxns && paymentTxns.length > 0) {
-    const partialIds = getPayablePartialSettlementIds(transaction);
-    const relatedPayments = paymentTxns.filter(t => partialIds.includes(t.id));
-    if (relatedPayments.length > 0) {
-      const totalPaid = relatedPayments.reduce((sum, t) => sum + t.amount, 0);
-      return Math.max(0, originalAmount - totalPaid);
-    }
-  }
-
-  return originalAmount;
-}
-
-export interface PayableSettlementPrefill {
-  debit_account_id: string;
-  credit_account_id: string;
-  amount: number;
-  original_amount?: number | null;
-  currency_code?: string | null;
-  fx_rate?: number | null;
-  fx_rate_date?: string | null;
-  date: string;
-  name: string;
-  description: string;
-  category: TransactionCategory;
-  is_double_entry: true;
-  account: string;
-  status: 'posted';
-  meta: { settlement_of_transaction_id: string };
+  return computeOutstanding(transaction, getPayableLineAmount(transaction), paymentTxns);
 }
 
 /**
- * Finds the payable (hutang) account ID from the original transaction.
- * For single double-entry: the credit account is the liability.
- * For multi-line: the first credit line hitting a LIABILITY account.
+ * Akun hutang yang didebit saat pelunasan.
+ * Single double-entry: akun kredit. Multi-line: baris kredit pertama yang
+ * mengenai akun hutang.
  */
-function getPayableAccountId(original: Transaction): string {
+export function getPayableAccount(
+  original: Transaction
+): { id: string; account: Account | null | undefined } {
   if (original.is_multi_line && original.journal_lines) {
     const line = original.journal_lines.find(
       (l) => l.credit_amount > 0 && isAnyPayableAccount(l.account)
     );
-    if (line) return line.account_id;
+    if (line) return { id: line.account_id, account: line.account };
   }
-  return original.credit_account_id!;
+  return { id: original.credit_account_id!, account: original.credit_account };
 }
 
 /**
- * Builds the prefill data for a payable settlement transaction.
- *
- * Correct journal: Dr Hutang (LIABILITY)  |  Cr Kas/Bank (1200/1100)
- * NOT a swap of the original entry.
+ * Pelunasan PENUH: Dr Hutang (LIABILITY) | Cr Kas/Bank (FIN).
+ * Bukan kebalikan jurnal asal.
  */
 export function buildPayableSettlementPrefill(
-  original: Transaction, 
+  original: Transaction,
   accounts: Account[],
   paymentTxns?: Transaction[]
-): PayableSettlementPrefill {
-  const cashAccount = findDefaultCashAccount(accounts);
-  const payableAccountId = getPayableAccountId(original);
+): SettlementPrefill {
   const outstanding = getPayableOutstandingAmount(original, paymentTxns);
-
-  return {
-    debit_account_id: payableAccountId,
-    credit_account_id: cashAccount?.id ?? '',
+  return buildSettlementEntry(original, {
+    debit_account_id: getPayableAccount(original).id,
+    credit_account_id: findDefaultCashAccount(accounts)?.id ?? '',
     amount: outstanding,
     original_amount: original.is_multi_line ? outstanding : (original.original_amount ?? outstanding),
-    currency_code: original.currency_code ?? 'IDR',
-    fx_rate: original.fx_rate ?? 1,
-    fx_rate_date: new Date().toISOString().slice(0, 10),
-    date: new Date().toISOString().slice(0, 10),
-    name: original.name,
-    description: original.description,
     category: 'FIN',
-    is_double_entry: true,
-    account: '',
-    status: 'posted',
-    meta: {
-      settlement_of_transaction_id: original.id,
-    },
-  };
-}
-export function getPayablePartialSettlementIds(transaction: Transaction): string[] {
-  return transaction.meta?.partial_settlements ?? [];
+  });
 }
 
+/**
+ * Cicilan hutang: jurnal sama dengan pelunasan penuh, jumlahnya `partialAmount`.
+ */
 export function buildPayablePartialSettlementPrefill(
   original: Transaction,
   partialAmount: number,
-  accounts: Account[],
-  paymentTxns?: Transaction[]
-): PayableSettlementPrefill {
-  const prefill = buildPayableSettlementPrefill(original, accounts, paymentTxns);
-  prefill.amount = partialAmount;
-  prefill.original_amount = partialAmount;
-  return prefill;
+  accounts: Account[]
+): SettlementPrefill {
+  return buildSettlementEntry(original, {
+    debit_account_id: getPayableAccount(original).id,
+    credit_account_id: findDefaultCashAccount(accounts)?.id ?? '',
+    amount: partialAmount,
+    original_amount: partialAmount,
+    category: 'FIN',
+  });
 }

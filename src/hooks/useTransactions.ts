@@ -12,19 +12,9 @@ import { getAccounts } from '@/lib/api/accounts';
 import { showTransactionSavedToast, showTransactionDeletedToast } from '@/lib/transactionToast';
 import { findCogsAccount } from '@/lib/utils/inventoryHelper';
 import { isPostableDraft } from '@/lib/api/server/postableDraft';
-import { buildSettlementPrefill, buildPartialSettlementPrefill, getOutstandingAmount, getPartialSettlementIds } from '@/lib/accounting/guidance/receivableSettlement';
-import {
-  buildDividendSettlementPrefill,
-  buildDividendPartialSettlementPrefill,
-  getDividendOutstandingAmount,
-  getDividendPartialSettlementIds,
-} from '@/lib/accounting/guidance/dividendSettlement';
-import {
-  getPayableOutstandingAmount,
-  getPayablePartialSettlementIds,
-  buildPayableSettlementPrefill,
-  buildPayablePartialSettlementPrefill,
-} from '@/lib/accounting/guidance/payableSettlement';
+import { SETTLEMENT_KINDS, type SettlementKind } from '@/lib/accounting/guidance/settlement';
+import { getPartialSettlementIds } from '@/lib/accounting/guidance/settlementCore';
+import { useLanguage } from '@/context/LanguageContext';
 import type { Transaction, TransactionCategory, TransactionStatus, Account, Contact } from '@/types';
 import type { TransactionFormData } from '@/components/transactions/TransactionForm';
 import type { MultiLineFormData } from '@/components/transactions/MultiLineJournalForm';
@@ -43,6 +33,7 @@ export function useTransactions() {
   const { user, activeBusinessId: businessId, activeBusiness, loading: businessLoading, error: businessError, userRole } = useBusinessContext();
   const canManageTransactions = isManagerRole(userRole);
   const queryClient = useQueryClient();
+  const { t: i18n } = useLanguage();
 
   // Filter state
   const [statusFilter, setStatusFilter] = useState<TransactionStatus | 'all'>('all');
@@ -678,197 +669,64 @@ export function useTransactions() {
     setShowAddModal(true);
   }, []);
 
-  // Settlement via RPC settle_transaction — atomic insert + update meta dengan
-  // FOR UPDATE lock di sisi DB (lihat migration 073). Sebelumnya pakai 2 HTTP
-  // call yang non-atomic + read-modify-write tanpa lock untuk partial settlement.
-  const handleSettleReceivable = useCallback(async (original: Transaction) => {
-    if (!businessId || !user) return;
-    setSaving(true);
-    try {
-      const partialIds = getPartialSettlementIds(original);
-      const paymentTxns = allTransactions.filter(t => partialIds.includes(t.id));
-      const outstanding = getOutstandingAmount(original, paymentTxns);
-      const prefill = buildSettlementPrefill(original, accounts, paymentTxns);
-      const { updated_meta } = await transactionsApi.settleTransaction({
-        originalTransactionId: original.id,
-        settlementData: prefill,
-        outstandingAmount: outstanding,
-      });
-
-      setDetailTransaction({
-        ...original,
-        meta: updated_meta,
-      });
-
-      invalidateTransactions();
-      toast.success('Piutang berhasil dilunasi');
-    } catch (err: any) {
-      toast.error(err.message || 'Gagal melunasi piutang');
-    } finally {
-      setSaving(false);
-    }
-  }, [businessId, user, accounts, invalidateTransactions, allTransactions]);
-
-  const handlePartialSettleReceivable = useCallback(async (
+  // Pelunasan piutang / hutang / dividen lewat RPC settle_transaction — insert
+  // pelunasan + update meta transaksi asal secara atomik dengan FOR UPDATE lock
+  // di DB (migration 073). Aturan per jenis ada di SETTLEMENT_KINDS.
+  const settle = useCallback(async (
+    kind: SettlementKind,
     original: Transaction,
-    partialAmount: number
+    partialAmount?: number
   ) => {
-    if (!businessId || !user) return;
+    const strategy = SETTLEMENT_KINDS[kind];
     const partialIds = getPartialSettlementIds(original);
-    const paymentTxns = allTransactions.filter(t => partialIds.includes(t.id));
-    const outstanding = getOutstandingAmount(original, paymentTxns);
-    if (partialAmount <= 0 || partialAmount >= outstanding) {
-      throw new Error('Jumlah tidak valid untuk pelunasan sebagian');
+    const paymentTxns = allTransactions.filter((p) => partialIds.includes(p.id));
+    const outstanding = strategy.getOutstanding(original, paymentTxns);
+    if (partialAmount !== undefined && (partialAmount <= 0 || partialAmount >= outstanding)) {
+      throw new Error(i18n.settlement.invalidPartialAmount);
     }
-    
-    setSaving(true);
-    try {
-      const prefill = buildPartialSettlementPrefill(original, partialAmount, accounts);
-      const { updated_meta } = await transactionsApi.settleTransaction({
-        originalTransactionId: original.id,
-        settlementData: prefill,
-        partialAmount,
-        outstandingAmount: outstanding,
-      });
 
-      setDetailTransaction({
-        ...original,
-        meta: updated_meta,
-      });
+    const { updated_meta } = await transactionsApi.settleTransaction({
+      originalTransactionId: original.id,
+      settlementData:
+        partialAmount === undefined
+          ? strategy.buildFull(original, accounts, paymentTxns)
+          : strategy.buildPartial(original, partialAmount, accounts),
+      partialAmount,
+      outstandingAmount: outstanding,
+    });
 
-      invalidateTransactions();
-      toast.success('Pelunasan sebagian piutang berhasil dicatat');
-    } finally {
-      setSaving(false);
-    }
-  }, [businessId, user, accounts, invalidateTransactions, allTransactions]);
+    setDetailTransaction({ ...original, meta: updated_meta });
+    invalidateTransactions();
+    toast.success(i18n.settlement.success[kind][partialAmount === undefined ? 'full' : 'partial']);
+  }, [accounts, allTransactions, invalidateTransactions, i18n]);
 
-  // === Payable settlement ===
-  const handleSettlePayable = useCallback(async (original: Transaction) => {
+  /** Pelunasan penuh — error ditampilkan sebagai toast. */
+  const handleSettle = useCallback(async (kind: SettlementKind, original: Transaction) => {
     if (!businessId || !user) return;
     setSaving(true);
     try {
-      const partialIds = getPayablePartialSettlementIds(original);
-      const paymentTxns = allTransactions.filter(t => partialIds.includes(t.id));
-      const outstanding = getPayableOutstandingAmount(original, paymentTxns);
-      const prefill = buildPayableSettlementPrefill(original, accounts, paymentTxns);
-      const { updated_meta } = await transactionsApi.settleTransaction({
-        originalTransactionId: original.id,
-        settlementData: prefill,
-        outstandingAmount: outstanding,
-      });
-
-      setDetailTransaction({
-        ...original,
-        meta: updated_meta,
-      });
-
-      invalidateTransactions();
-      toast.success('Hutang berhasil dilunasi');
-    } catch (err: any) {
-      toast.error(err.message || 'Gagal melunasi hutang');
+      await settle(kind, original);
+    } catch (err) {
+      toast.error(err instanceof Error && err.message ? err.message : i18n.journalEntry.picker.failed);
     } finally {
       setSaving(false);
     }
-  }, [businessId, user, accounts, invalidateTransactions, allTransactions]);
+  }, [businessId, user, settle, i18n]);
 
-  const handlePartialSettlePayable = useCallback(async (
+  /** Pelunasan sebagian — error dilempar ke pemanggil (panel menampilkannya inline). */
+  const handlePartialSettle = useCallback(async (
+    kind: SettlementKind,
     original: Transaction,
     partialAmount: number
   ) => {
     if (!businessId || !user) return;
-    const partialIds = getPayablePartialSettlementIds(original);
-    const paymentTxns = allTransactions.filter(t => partialIds.includes(t.id));
-    const outstanding = getPayableOutstandingAmount(original, paymentTxns);
-    if (partialAmount <= 0 || partialAmount >= outstanding) {
-      throw new Error('Jumlah tidak valid untuk pelunasan sebagian');
-    }
     setSaving(true);
     try {
-      const prefill = buildPayablePartialSettlementPrefill(original, partialAmount, accounts, paymentTxns);
-      const { updated_meta } = await transactionsApi.settleTransaction({
-        originalTransactionId: original.id,
-        settlementData: prefill,
-        partialAmount,
-        outstandingAmount: outstanding,
-      });
-
-      setDetailTransaction({
-        ...original,
-        meta: updated_meta,
-      });
-
-      invalidateTransactions();
-      toast.success('Pelunasan sebagian hutang berhasil dicatat');
+      await settle(kind, original, partialAmount);
     } finally {
       setSaving(false);
     }
-  }, [businessId, user, accounts, invalidateTransactions, allTransactions]);
-
-  // === Dividend settlement (mirror of receivable settlement) ===
-  // Lunasi dividen yang sudah di-declare: Dr Hutang Dividen / Cr Kas/Bank,
-  // lalu tandai transaksi declaration sebagai LUNAS lewat meta.
-  const handleSettleDividend = useCallback(async (original: Transaction) => {
-    if (!businessId || !user) return;
-    setSaving(true);
-    try {
-      const partialIds = getDividendPartialSettlementIds(original);
-      const paymentTxns = allTransactions.filter(t => partialIds.includes(t.id));
-      const outstanding = getDividendOutstandingAmount(original, paymentTxns);
-      const prefill = buildDividendSettlementPrefill(original, accounts, paymentTxns);
-      const { updated_meta } = await transactionsApi.settleTransaction({
-        originalTransactionId: original.id,
-        settlementData: prefill,
-        outstandingAmount: outstanding,
-      });
-
-      setDetailTransaction({
-        ...original,
-        meta: updated_meta,
-      });
-
-      invalidateTransactions();
-      toast.success('Dividen berhasil dilunasi');
-    } catch (err: any) {
-      toast.error(err.message || 'Gagal melunasi dividen');
-    } finally {
-      setSaving(false);
-    }
-  }, [businessId, user, accounts, invalidateTransactions, allTransactions]);
-
-  const handlePartialSettleDividend = useCallback(async (
-    original: Transaction,
-    partialAmount: number
-  ) => {
-    if (!businessId || !user) return;
-    const partialIds = getDividendPartialSettlementIds(original);
-    const paymentTxns = allTransactions.filter(t => partialIds.includes(t.id));
-    const outstanding = getDividendOutstandingAmount(original, paymentTxns);
-    if (partialAmount <= 0 || partialAmount >= outstanding) {
-      throw new Error('Jumlah tidak valid untuk pelunasan sebagian');
-    }
-    
-    setSaving(true);
-    try {
-      const prefill = buildDividendPartialSettlementPrefill(original, partialAmount, accounts);
-      const { updated_meta } = await transactionsApi.settleTransaction({
-        originalTransactionId: original.id,
-        settlementData: prefill,
-        partialAmount,
-        outstandingAmount: outstanding,
-      });
-
-      setDetailTransaction({
-        ...original,
-        meta: updated_meta,
-      });
-
-      invalidateTransactions();
-      toast.success('Pelunasan sebagian dividen berhasil dicatat');
-    } finally {
-      setSaving(false);
-    }
-  }, [businessId, user, accounts, invalidateTransactions, allTransactions]);
+  }, [businessId, user, settle]);
 
   return {
     // Data
@@ -931,12 +789,8 @@ export function useTransactions() {
     followUpPrefill,
     setFollowUpPrefill,
     handleCreateFollowUp,
-    handleSettleReceivable,
-    handlePartialSettleReceivable,
-    handleSettlePayable,
-    handlePartialSettlePayable,
-    handleSettleDividend,
-    handlePartialSettleDividend,
+    handleSettle,
+    handlePartialSettle,
     // Kebab menu & select mode
     showKebabMenu,
     setShowKebabMenu,

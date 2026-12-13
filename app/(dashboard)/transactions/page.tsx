@@ -21,9 +21,8 @@ import { Plus, X, Trash2, BookOpen, CreditCard, CheckCircle2, Calculator, Refres
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useState, useEffect, useCallback, Suspense, useMemo, useId } from 'react';
 import { motion } from 'framer-motion';
-import { isReceivableTransaction, isSettled, isSettlementEntry } from '@/lib/accounting/guidance/receivableSettlement';
-import { isPayableTransaction, isPayableSettled, isPayableSettlementEntry } from '@/lib/accounting/guidance/payableSettlement';
-import { isDividendDeclaration, isDividendSettled } from '@/lib/accounting/guidance/dividendSettlement';
+import { getSettlementKind } from '@/lib/accounting/guidance/settlement';
+import { isSettled, isSettlementEntry } from '@/lib/accounting/guidance/settlementCore';
 import { isCashAccount } from '@/lib/accounting/classification';
 import { isStockTransaction } from '@/lib/utils/inventoryHelper';
 import { useLanguage } from '@/context/LanguageContext';
@@ -108,12 +107,8 @@ function TransactionsPageInner() {
     handleBulkPost,
     // Post actions
     handlePostTransaction,
-    handleSettleReceivable,
-    handlePartialSettleReceivable,
-    handleSettlePayable,
-    handlePartialSettlePayable,
-    handleSettleDividend,
-    handlePartialSettleDividend,
+    handleSettle,
+    handlePartialSettle,
     // Actions
     fetchTransactions,
     handleAddTransaction,
@@ -300,18 +295,9 @@ function TransactionsPageInner() {
   // (allTransactions) karena "belum lunas" bukan kolom status di DB.
   // Settlement entry itu sendiri (pembayaran) dikecualikan — bukan outstanding.
   const unsettledTransactions = useMemo(() => {
-    return allTransactions.filter((t) => {
-      if (isReceivableTransaction(t)) {
-        return !isSettled(t) && !isSettlementEntry(t);
-      }
-      if (isPayableTransaction(t)) {
-        return !isPayableSettled(t) && !isPayableSettlementEntry(t);
-      }
-      if (isDividendDeclaration(t)) {
-        return !isDividendSettled(t);
-      }
-      return false;
-    });
+    return allTransactions.filter(
+      (t) => getSettlementKind(t) !== null && !isSettled(t) && !isSettlementEntry(t)
+    );
   }, [allTransactions]);
 
   const unsettledCount = unsettledTransactions.length;
@@ -1144,12 +1130,8 @@ function TransactionsPageInner() {
         onCreateFollowUp={canManageTransactions ? handleCreateFollowUp : undefined}
         onTransactionUpdated={setDetailTransaction}
         allTags={allTags}
-        onSettleReceivable={canManageTransactions ? handleSettleReceivable : undefined}
-        onPartialSettleReceivable={canManageTransactions ? handlePartialSettleReceivable : undefined}
-        onSettlePayable={canManageTransactions ? handleSettlePayable : undefined}
-        onPartialSettlePayable={canManageTransactions ? handlePartialSettlePayable : undefined}
-        onSettleDividend={canManageTransactions ? handleSettleDividend : undefined}
-        onPartialSettleDividend={canManageTransactions ? handlePartialSettleDividend : undefined}
+        onSettle={canManageTransactions ? handleSettle : undefined}
+        onPartialSettle={canManageTransactions ? handlePartialSettle : undefined}
         settleLoading={saving}
         onShowRelatedTransaction={setDetailTransaction}
         contacts={contacts}

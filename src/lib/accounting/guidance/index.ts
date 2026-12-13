@@ -8,39 +8,36 @@ export {
 export { detectMatchingPrincipleWarning } from './matchingPrincipleWarning';
 export type { MatchingPrincipleWarning } from './matchingPrincipleWarning';
 export {
+  isSettled,
+  isSettlementEntry,
+  getPartialSettlementIds,
+  getSettlementPaymentIds,
+} from './settlementCore';
+export type { SettlementPrefill } from './settlementCore';
+export { SETTLEMENT_KINDS, getSettlementKind } from './settlement';
+export type { SettlementKind, SettlementStrategy } from './settlement';
+export {
   isReceivableTransaction,
   isTradeReceivableTransaction,
-  isSettled,
-  isPartiallySettled,
-  isSettlementEntry,
   buildSettlementPrefill,
   buildPartialSettlementPrefill,
   getOutstandingAmount,
-  getPartialSettlementIds,
 } from './receivableSettlement';
-export type { SettlementPrefill, PartialSettlementPrefill } from './receivableSettlement';
 export {
   isPayableTransaction,
-  isPayableSettled,
-  isPayableSettlementEntry,
   getPayableLineAmount,
   getPayableOutstandingAmount,
-  getPayablePartialSettlementIds,
   buildPayableSettlementPrefill,
   buildPayablePartialSettlementPrefill,
 } from './payableSettlement';
-export type { PayableSettlementPrefill } from './payableSettlement';
 export {
   findDividendPayableAccount,
   isDividendAccount,
   isDividendDeclaration,
-  isDividendSettled,
   getDividendOutstandingAmount,
-  getDividendPartialSettlementIds,
   buildDividendSettlementPrefill,
   buildDividendPartialSettlementPrefill,
 } from './dividendSettlement';
-export type { DividendSettlementPrefill } from './dividendSettlement';
 export {
   isInvoiceable,
   validateSameCustomer,

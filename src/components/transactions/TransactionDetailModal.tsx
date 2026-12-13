@@ -15,30 +15,21 @@ import { getProfileName } from '@/lib/api/profiles';
 import { getRecordAuditHistory, getFieldChanges, formatFieldName, formatAuditValue } from '@/lib/api/audit';
 import {
   detectMatchingPrincipleWarning,
-  isReceivableTransaction,
   isTradeReceivableTransaction,
-  isSettled,
+  getSettlementKind,
   getOutstandingAmount,
-  getPartialSettlementIds,
-  isDividendDeclaration,
-  isDividendSettled,
-  getDividendOutstandingAmount,
-  getDividendPartialSettlementIds,
-  isPayableTransaction,
-  isPayableSettled,
-  getPayableLineAmount,
-  getPayableOutstandingAmount,
-  getPayablePartialSettlementIds,
+  getSettlementPaymentIds,
+  isSettled,
+  type SettlementKind,
 } from '@/lib/accounting/guidance';
+import { SettlementPanel } from '@/components/transactions/SettlementPanel';
 import { useInvoiceFromTransactions } from '@/hooks/useInvoiceFromTransactions';
 import { CreateInvoiceFromTransactionsModal } from '@/components/invoices/CreateInvoiceFromTransactionsModal';
-import { findDefaultCashAccount } from '@/lib/utils/quickTransactionHelper';
 import { isAdvanceReceivableAccount } from '@/lib/accounting/classification';
 import { useBusinessContext } from '@/context/BusinessContext';
-import { AlertTriangle, ArrowRight, Info, X, CheckCircle2, Banknote, FileText, Download, ExternalLink, Link2, ChevronDown, History, Contact as ContactIcon, RotateCcw, ZoomIn, ZoomOut, Receipt, CirclePlus, ChevronLeft, ChevronRight, Maximize2, Loader2, Copy, Printer, Images } from 'lucide-react';
+import { AlertTriangle, ArrowRight, Info, X, CheckCircle2, FileText, Download, ExternalLink, Link2, ChevronDown, History, Contact as ContactIcon, RotateCcw, ZoomIn, ZoomOut, Receipt, CirclePlus, ChevronLeft, ChevronRight, Maximize2, Loader2, Copy, Printer, Images } from 'lucide-react';
 import { useLanguage } from '@/context/LanguageContext';
 import { updateTransaction } from '@/lib/api/transactions';
-import { CurrencyInputWithCalculator } from '@/components/ui/CurrencyInputWithCalculator';
 import { formatFileSize, isImageType } from '@/lib/storage/attachments';
 import { useDeliverableAttachmentUrl, triggerAttachmentDownload } from '@/lib/storage/signedUrl';
 import {
@@ -64,12 +55,8 @@ interface TransactionDetailModalProps {
   onCreateFollowUp?: (prefillData: Partial<TransactionFormData>) => void;
   onTransactionUpdated?: (transaction: Transaction) => void;
   allTags?: string[];
-  onSettleReceivable?: (transaction: Transaction) => void;
-  onPartialSettleReceivable?: (transaction: Transaction, amount: number) => Promise<void>;
-  onSettlePayable?: (transaction: Transaction) => void;
-  onPartialSettlePayable?: (transaction: Transaction, amount: number) => Promise<void>;
-  onSettleDividend?: (transaction: Transaction) => void;
-  onPartialSettleDividend?: (transaction: Transaction, amount: number) => Promise<void>;
+  onSettle?: (kind: SettlementKind, transaction: Transaction) => void;
+  onPartialSettle?: (kind: SettlementKind, transaction: Transaction, amount: number) => Promise<void>;
   settleLoading?: boolean;
   onShowRelatedTransaction?: (transaction: Transaction) => void;
   contacts?: Contact[];
@@ -104,12 +91,8 @@ export function TransactionDetailModal({
   onCreateFollowUp,
   onTransactionUpdated,
   allTags = [],
-  onSettleReceivable,
-  onPartialSettleReceivable,
-  onSettlePayable,
-  onPartialSettlePayable,
-  onSettleDividend,
-  onPartialSettleDividend,
+  onSettle,
+  onPartialSettle,
   settleLoading = false,
   onShowRelatedTransaction,
   contacts,
@@ -180,12 +163,6 @@ export function TransactionDetailModal({
   const [tagInput, setTagInput] = useState('');
   const [savingTag, setSavingTag] = useState(false);
   const [showSuggestions, setShowSuggestions] = useState(false);
-  const [showSettleConfirm, setShowSettleConfirm] = useState(false);
-  const [showPartialInput, setShowPartialInput] = useState(false);
-  const [partialAmount, setPartialAmount] = useState(0);
-  const [partialDisplayAmount, setPartialDisplayAmount] = useState('');
-  const [partialLoading, setPartialLoading] = useState(false);
-  const [partialError, setPartialError] = useState('');
   const [previewAttachment, setPreviewAttachment] = useState<TransactionAttachment | null>(null);
   const [previewScale, setPreviewScale] = useState(1);
   const [printingPdf, setPrintingPdf] = useState(false);
@@ -250,11 +227,6 @@ export function TransactionDetailModal({
   useEffect(() => {
     setTags(transaction?.meta?.tags ?? []);
     setTagInput('');
-    setShowSettleConfirm(false);
-    setShowPartialInput(false);
-    setPartialAmount(0);
-    setPartialDisplayAmount('');
-    setPartialError('');
     setPreviewAttachment(null);
     setPreviewScale(1);
   }, [transaction?.id]);
@@ -464,6 +436,11 @@ export function TransactionDetailModal({
 
   if (!transaction) return null;
 
+  // Invoice hanya dari piutang usaha (bukan talangan) — tombolnya ikut di panel pelunasan.
+  const settlementKind = getSettlementKind(transaction);
+  const canInvoiceFromHere =
+    settlementKind === 'receivable' && canManageInvoices && isTradeReceivableTransaction(transaction);
+
   const isDraft = transaction.status === 'draft';
   const showActions = onEdit || onDelete || onDuplicate || (onPost && isDraft);
 
@@ -472,12 +449,8 @@ export function TransactionDetailModal({
     setPrintingPdf(true);
     try {
       // Kumpulkan pembayaran: partial settlements + pelunasan penuh (bila ada)
-      const partialIds = getPartialSettlementIds(transaction);
       const settled = isSettled(transaction);
-      const finalSettlementId = transaction.meta?.settled_by_transaction_id;
-      const paymentIds = finalSettlementId && !partialIds.includes(finalSettlementId)
-        ? [...partialIds, finalSettlementId]
-        : partialIds;
+      const paymentIds = getSettlementPaymentIds(transaction);
       const paymentTxns = (allTransactions?.filter((t) => paymentIds.includes(t.id)) ?? [])
         .sort((a, b) => a.date.localeCompare(b.date));
       const outstanding = getOutstandingAmount(transaction, paymentTxns);
@@ -1087,711 +1060,44 @@ export function TransactionDetailModal({
           </div>
         )}
 
-        {/* Receivable Settlement Section */}
-        {isReceivableTransaction(transaction) && onSettleReceivable && (() => {
-          const partialIds = getPartialSettlementIds(transaction);
-          const settled = isSettled(transaction);
-          const finalSettlementId = transaction.meta?.settled_by_transaction_id;
-          const paymentIds = finalSettlementId && !partialIds.includes(finalSettlementId)
-            ? [...partialIds, finalSettlementId]
-            : partialIds;
-          const paymentTxns = allTransactions?.filter(t => paymentIds.includes(t.id)) ?? [];
-          const hasPayments = paymentTxns.length > 0;
-          const outstanding = getOutstandingAmount(transaction, paymentTxns);
-
-          return (
-            <div className="border-t border-gray-200 dark:border-gray-700 pt-4 space-y-3">
-
-              {/* Status badge — only for fully settled */}
-              {settled && (
-                <div className="flex items-center gap-2 p-3 bg-emerald-50 dark:bg-emerald-900/20 border border-emerald-200 dark:border-emerald-700 rounded-lg">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-500 dark:text-emerald-400 flex-shrink-0" />
-                  <div>
-                    <p className="text-sm font-semibold text-emerald-600 dark:text-emerald-300">{t.transactionDetail.paidInFull}</p>
-                    <p className="text-xs text-emerald-500 dark:text-emerald-400">
-                      {t.transactionDetail.paidInFullDesc}
-                    </p>
-                  </div>
-                </div>
-              )}
-
-              {/* Payment history — includes partial settlements and final settlement when fully paid */}
-              {hasPayments && (
-                <div className="rounded-lg border border-gray-200 dark:border-gray-700 overflow-hidden">
-                  <div className="px-3 py-2.5 flex items-center justify-between gap-2 bg-gray-50 dark:bg-gray-700/50">
-                    <div className="flex items-center gap-1.5">
-                      <History className="w-3.5 h-3.5 text-gray-500 dark:text-gray-400" />
-                      <span className="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
-                        {t.transactionDetail.paymentHistory}
-                      </span>
-                    </div>
-                    {!settled && (
-                      <span className="text-xs text-gray-500 dark:text-gray-400">
-                        {t.transactionDetail.remaining} <span className="font-semibold text-gray-700 dark:text-gray-200">{formatCurrency(outstanding)}</span>
-                      </span>
-                    )}
-                  </div>
-                  <div className="divide-y divide-gray-100 dark:divide-gray-700">
-                    {paymentTxns
-                      .sort((a, b) => a.date.localeCompare(b.date))
-                      .map((pt) => {
-                        const clickable = !!onShowRelatedTransaction;
-                        const isFinal = settled && pt.id === finalSettlementId;
-                        return (
-                          <div
-                            key={pt.id}
-                            onClick={clickable ? () => onShowRelatedTransaction!(pt) : undefined}
-                            className={`flex items-center justify-between px-3 py-2.5 ${
-                              clickable ? 'cursor-pointer group' : ''
-                            }`}
-                          >
-                            <div>
-                              <p className="text-xs text-gray-500 dark:text-gray-400">{formatDate(pt.date)}</p>
-                              <p className={`text-sm font-medium text-gray-700 dark:text-gray-200 ${
-                                clickable ? 'group-hover:underline' : ''
-                              }`}>
-                                {pt.description || (isFinal ? t.transactionDetail.finalSettlement : t.transactionDetail.partialPayment)}
-                              </p>
-                            </div>
-                            <span className="text-sm font-semibold text-emerald-600 dark:text-emerald-400">
-                              +{formatCurrency(pt.amount)}
-                            </span>
-                          </div>
-                        );
-                      })}
-                    {/* Running total paid */}
-                    <div className="flex items-center justify-between px-3 py-2 bg-gray-50 dark:bg-gray-700/50">
-                      <span className="text-xs font-semibold text-gray-500 dark:text-gray-400">{t.transactionDetail.totalPaid}</span>
-                      <span className="text-sm font-bold text-gray-700 dark:text-gray-200">
-                        {formatCurrency(transaction.amount - outstanding)}
-                      </span>
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              {/* Action buttons — only when not fully settled */}
-              {!settled && !showSettleConfirm && !showPartialInput && (
-                <>
-                {/* 3 aksi dalam 1 baris: Settle (glow) · Partial (ghost) · Invoice (icon-label) */}
-                <div className="flex items-stretch gap-2">
-                  <button
-                    onClick={() => setShowSettleConfirm(true)}
-                    className="flex-[3] flex items-center justify-between gap-1.5 px-4 py-2 text-sm font-semibold rounded-xl border border-gray-300 dark:border-gray-600 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-900/20 transition-colors"
-                  >
-                    {t.transactionDetail.settleShort}
-                    <ChevronRight className="w-4 h-4 shrink-0" />
-                  </button>
-                  {onPartialSettleReceivable && (
-                    <button
-                      onClick={() => setShowPartialInput(true)}
-                      className="btn-ghost flex-[2] flex items-center justify-between gap-1.5"
-                    >
-                      {t.transactionDetail.settlePartialShort}
-                      <ChevronRight className="w-4 h-4 shrink-0" />
-                    </button>
-                  )}
-                  {/* Invoice — icon-label, hanya untuk trade receivable yang belum dijadikan invoice */}
-                  {canManageInvoices &&
-                    isTradeReceivableTransaction(transaction) &&
-                    !linkedTransactionIds.has(transaction.id) && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const err = canInvoiceTransactions([transaction]);
-                          if (err) return; // toast already shown
-                          setShowInvoiceModal(true);
-                        }}
-                        className="shrink-0 flex items-center justify-center gap-1.5 px-3 py-2 text-sm font-medium text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-xl transition-colors"
-                      >
-                        <CirclePlus className="w-4 h-4" />
-                        {t.transactionDetail.invoiceShort}
-                      </button>
-                    )}
-                </div>
-                {/* Invoiced badge — replaces the button if this txn is already linked */}
-                {canManageInvoices &&
-                  isTradeReceivableTransaction(transaction) &&
-                  linkedTransactionIds.has(transaction.id) && (
-                    <div className="flex items-center justify-center gap-2 px-4 py-2 text-xs font-medium text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-900/20 rounded-lg">
-                      <Receipt className="w-3.5 h-3.5" />
-                      {t.transactionDetail.alreadyInvoiced}
-                    </div>
-                  )}
-                </>
-              )}
-
-              {/* Full settle confirm */}
-              {showSettleConfirm && (
-                <div className="rounded-lg border border-emerald-200 dark:border-emerald-700 bg-emerald-50 dark:bg-emerald-900/20 p-4 space-y-3">
-                  <p className="text-sm font-semibold text-emerald-700 dark:text-emerald-300">
-                    {t.transactionDetail.confirmFullSettlement}
-                  </p>
-                  <div className="px-3 py-2 bg-white dark:bg-gray-800 rounded-md font-mono text-xs text-gray-600 dark:text-gray-300 border border-gray-200 dark:border-gray-700">
-                    {(() => {
-                      const cashAcc = findDefaultCashAccount(accounts || []);
-                      return (
-                        <>
-                          Dr {cashAcc?.account_code ?? '1200'} – {cashAcc?.account_name ?? 'Bank'} &nbsp;|&nbsp;
-                          Cr {transaction.debit_account?.account_code} – {transaction.debit_account?.account_name} &nbsp;|&nbsp;
-                          {formatCurrency(outstanding)}
-                        </>
-                      );
-                    })()}
-                  </div>
-                  <div className="flex gap-2">
-                    <button
-                      onClick={() => { setShowSettleConfirm(false); onSettleReceivable(transaction); }}
-                      disabled={settleLoading}
-                      className="btn-emerald-glow flex-1"
-                    >
-                      {settleLoading ? t.transactionDetail.processing : t.transactionDetail.yesSettle}
-                    </button>
-                    <button
-                      onClick={() => setShowSettleConfirm(false)}
-                      disabled={settleLoading}
-                      className="flex-1 px-3 py-2 bg-white dark:bg-gray-700 text-gray-700 dark:text-gray-200 border border-gray-300 dark:border-gray-600 text-sm font-medium rounded-lg hover:bg-gray-50 dark:hover:bg-gray-600 transition-colors disabled:opacity-50"
-                    >
-                      {t.transactionDetail.cancel}
-                    </button>
-                  </div>
-                </div>
-              )}
-
-              {/* Partial settle input */}
-              {showPartialInput && onPartialSettleReceivable && (
-                <div className="rounded-lg border border-indigo-200 dark:border-indigo-700 bg-indigo-50/50 dark:bg-indigo-900/10 p-4 space-y-3">
-                  <p className="text-sm font-semibold text-indigo-700 dark:text-indigo-300">
-                    {t.transactionDetail.partialRemaining.replace('{amount}', formatCurrency(outstanding))}
-                  </p>
-                  <CurrencyInputWithCalculator
-                    label={t.transactionDetail.partialAmountLabel}
-                    displayValue={partialDisplayAmount}
-                    onChange={(num, fmt) => {
-                      setPartialAmount(num);
-                      setPartialDisplayAmount(fmt);
-                      setPartialError('');
-                    }}
-                    colorVariant="default"
-                  />
-                  {partialError && (
-                    <p className="text-xs text-red-500 dark:text-red-400">{partialError}</p>
-                  )}
-                  <div className="flex gap-2">
-                    <button
-                      onClick={async () => {
-                        if (partialAmount <= 0) {
-                          setPartialError(t.transactionDetail.enterPaymentAmount);
-                          return;
-                        }
-                        if (partialAmount >= outstanding) {
-                          setPartialError(t.transactionDetail.mustBeLessThan.replace('{amount}', formatCurrency(outstanding)));
-                          return;
-                        }
-                        setPartialLoading(true);
-                        setPartialError('');
-                        try {
-                          await onPartialSettleReceivable(transaction, partialAmount);
-                          setShowPartialInput(false);
-                          setPartialAmount(0);
-                          setPartialDisplayAmount('');
-                        } catch (err: any) {
-                          setPartialError(err.message || t.transactionDetail.failedRecordPayment);
-                        } finally {
-                          setPartialLoading(false);
-                        }
-                      }}
-                      disabled={partialLoading}
-                      className="btn-primary-glow flex-1"
-                    >
-                      {partialLoading ? t.transactionDetail.processing : t.transactionDetail.recordPayment}
-                    </button>
-                    <button
-                      onClick={() => { setShowPartialInput(false); setPartialError(''); }}
-                      disabled={partialLoading}
-                      className="flex-1 px-3 py-2 bg-white dark:bg-gray-700 text-gray-700 dark:text-gray-200 border border-gray-300 dark:border-gray-600 text-sm font-medium rounded-lg hover:bg-gray-50 dark:hover:bg-gray-600 transition-colors disabled:opacity-50"
-                    >
-                      {t.transactionDetail.cancel}
-                    </button>
-                  </div>
-                </div>
-              )}
-
-            </div>
-          );
-        })()}
-
-        {/* Payable Settlement Section — mirror sisi hutang (AP).
-            Dividend declaration punya section sendiri (di bawah) walau akun
-            kreditnya LIABILITY, jadi dikecualikan di sini. Transaksi piutang
-            juga dikecualikan supaya tidak ada dua panel yang berbagi state
-            showSettleConfirm/showPartialInput. */}
-        {isPayableTransaction(transaction) &&
-          !isDividendDeclaration(transaction) &&
-          !isReceivableTransaction(transaction) &&
-          onSettlePayable && (() => {
-          const partialIds = getPayablePartialSettlementIds(transaction);
-          const settled = isPayableSettled(transaction);
-          const finalSettlementId = transaction.meta?.settled_by_transaction_id;
-          const paymentIds = finalSettlementId && !partialIds.includes(finalSettlementId)
-            ? [...partialIds, finalSettlementId]
-            : partialIds;
-          const paymentTxns = allTransactions?.filter(t => paymentIds.includes(t.id)) ?? [];
-          const hasPayments = paymentTxns.length > 0;
-          const outstanding = getPayableOutstandingAmount(transaction, paymentTxns);
-          const payableTotal = getPayableLineAmount(transaction);
-          // Akun hutang yang akan didebit saat pelunasan — untuk multi-line ambil
-          // baris kredit LIABILITY (credit_account NULL di transaksi multi-line).
-          const payableLine = transaction.is_multi_line && transaction.journal_lines
-            ? transaction.journal_lines.find(
-                (l) => l.credit_amount > 0 && l.account?.account_type === 'LIABILITY'
-              )
-            : null;
-          const payableAccount = payableLine ? payableLine.account : transaction.credit_account;
-          const payableAccountId = payableLine?.account_id ?? transaction.credit_account_id ?? null;
-
-          // Porsi tiap pembayaran yang benar-benar mengurangi hutang ini.
-          // Cicilan pinjaman berisi pokok + bunga/ujrah: header amount-nya lebih
-          // besar dari yang melunasi hutang. Menampilkan header amount membuat
-          // deret pembayaran tidak pernah menjumlah ke "Total dibayar" (yang
-          // memang dihitung dari baris pokok saja).
-          const principalPortionOf = (pt: Transaction): number => {
-            if (!payableAccountId) return pt.amount;
-            if (pt.is_multi_line && pt.journal_lines) {
-              const net = pt.journal_lines
-                .filter((l) => l.account_id === payableAccountId)
-                .reduce((sum, l) => sum + (l.debit_amount - l.credit_amount), 0);
-              return net > 0 ? net : pt.amount;
+        {/* Pelunasan piutang / hutang / dividen */}
+        {settlementKind && onSettle && (
+          <SettlementPanel
+            key={transaction.id}
+            kind={settlementKind}
+            transaction={transaction}
+            allTransactions={allTransactions}
+            accounts={accounts}
+            onSettle={onSettle}
+            onPartialSettle={onPartialSettle}
+            settleLoading={settleLoading}
+            onShowRelatedTransaction={onShowRelatedTransaction}
+            extraActions={
+              canInvoiceFromHere && !linkedTransactionIds.has(transaction.id) ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const err = canInvoiceTransactions([transaction]);
+                    if (err) return; // toast already shown
+                    setShowInvoiceModal(true);
+                  }}
+                  className="shrink-0 flex items-center justify-center gap-1.5 px-3 py-2 text-sm font-medium text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-xl transition-colors"
+                >
+                  <CirclePlus className="w-4 h-4" />
+                  {t.transactionDetail.invoiceShort}
+                </button>
+              ) : undefined
             }
-            return pt.amount;
-          };
-
-          return (
-            <div className="border-t border-gray-200 dark:border-gray-700 pt-4 space-y-3">
-
-              {/* Status badge */}
-              {settled ? (
-                <div className="flex items-center gap-2 p-3 bg-emerald-50 dark:bg-emerald-900/20 border border-emerald-200 dark:border-emerald-700 rounded-lg">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-500 dark:text-emerald-400 flex-shrink-0" />
-                  <div>
-                    <p className="text-sm font-semibold text-emerald-600 dark:text-emerald-300">{t.transactionDetail.payableSettled}</p>
-                    <p className="text-xs text-emerald-500 dark:text-emerald-400">
-                      {t.transactionDetail.payableSettledDesc}
-                    </p>
-                  </div>
+            footer={
+              canInvoiceFromHere && linkedTransactionIds.has(transaction.id) ? (
+                <div className="flex items-center justify-center gap-2 px-4 py-2 text-xs font-medium text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-900/20 rounded-lg">
+                  <Receipt className="w-3.5 h-3.5" />
+                  {t.transactionDetail.alreadyInvoiced}
                 </div>
-              ) : !hasPayments ? (
-                <div className="flex items-center gap-2 p-3 bg-gray-50 dark:bg-gray-700/50 border border-gray-200 dark:border-gray-600 rounded-lg">
-                  <FileText className="w-4 h-4 text-gray-500 dark:text-gray-400 flex-shrink-0" />
-                  <div>
-                    <p className="text-sm font-semibold text-gray-700 dark:text-gray-300">{t.transactionDetail.payableOutstanding}</p>
-                    <p className="text-xs text-gray-500 dark:text-gray-400">
-                      {t.transactionDetail.payableOutstandingDesc}
-                    </p>
-                  </div>
-                </div>
-              ) : null}
-
-              {/* Riwayat pembayaran — partial + pelunasan akhir */}
-              {hasPayments && (
-                <div className="rounded-lg border border-gray-200 dark:border-gray-700 overflow-hidden">
-                  <div className="px-3 py-2.5 flex items-center justify-between gap-2 bg-gray-50 dark:bg-gray-700/50">
-                    <div className="flex items-center gap-1.5">
-                      <History className="w-3.5 h-3.5 text-gray-500 dark:text-gray-400" />
-                      <span className="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
-                        {t.transactionDetail.paymentHistory}
-                      </span>
-                    </div>
-                    {!settled && (
-                      <span className="text-xs text-gray-500 dark:text-gray-400">
-                        {t.transactionDetail.remaining} <span className="font-semibold text-gray-700 dark:text-gray-200">{formatCurrency(outstanding)}</span>
-                      </span>
-                    )}
-                  </div>
-                  <div className="divide-y divide-gray-100 dark:divide-gray-700">
-                    {paymentTxns
-                      .sort((a, b) => a.date.localeCompare(b.date))
-                      .map((pt) => {
-                        const clickable = !!onShowRelatedTransaction;
-                        const isFinal = settled && pt.id === finalSettlementId;
-                        const principal = principalPortionOf(pt);
-                        // Selisih = bunga/ujrah/biaya yang ikut dibayar tapi
-                        // tidak mengurangi pokok hutang.
-                        const hasInterest = Math.abs(pt.amount - principal) > 0.5;
-                        return (
-                          <div
-                            key={pt.id}
-                            onClick={clickable ? () => onShowRelatedTransaction!(pt) : undefined}
-                            className={`flex items-center justify-between gap-3 px-3 py-2.5 ${
-                              clickable ? 'cursor-pointer group' : ''
-                            }`}
-                          >
-                            <div className="min-w-0">
-                              <p className="text-xs text-gray-500 dark:text-gray-400">{formatDate(pt.date)}</p>
-                              <p className={`text-sm font-medium text-gray-700 dark:text-gray-200 truncate ${
-                                clickable ? 'group-hover:underline' : ''
-                              }`}>
-                                {pt.description || (isFinal ? t.transactionDetail.finalSettlement : t.transactionDetail.partialPayment)}
-                              </p>
-                            </div>
-                            <div className="text-right shrink-0">
-                              <span className="text-sm font-semibold text-gray-700 dark:text-gray-200">
-                                −{formatCurrency(principal)}
-                              </span>
-                              {hasInterest && (
-                                <p className="text-[11px] text-gray-400 dark:text-gray-500">
-                                  {t.transactionDetail.ofTotalPaid.replace('{amount}', formatCurrency(pt.amount))}
-                                </p>
-                              )}
-                            </div>
-                          </div>
-                        );
-                      })}
-                    <div className="flex items-center justify-between px-3 py-2 bg-gray-50 dark:bg-gray-700/50">
-                      <span className="text-xs font-semibold text-gray-500 dark:text-gray-400">{t.transactionDetail.totalPaid}</span>
-                      <span className="text-sm font-bold text-gray-700 dark:text-gray-200">
-                        {formatCurrency(payableTotal - outstanding)}
-                      </span>
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              {/* Aksi — hanya saat belum lunas */}
-              {!settled && !showSettleConfirm && !showPartialInput && (
-                <div className="flex items-stretch gap-2">
-                  <button
-                    onClick={() => setShowSettleConfirm(true)}
-                    className="flex-[3] flex items-center justify-between gap-1.5 px-4 py-2 text-sm font-semibold rounded-xl border border-gray-300 dark:border-gray-600 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-900/20 transition-colors"
-                  >
-                    {t.transactionDetail.payDebtFull}
-                    <ChevronRight className="w-4 h-4 shrink-0" />
-                  </button>
-                  {onPartialSettlePayable && (
-                    <button
-                      onClick={() => setShowPartialInput(true)}
-                      className="btn-ghost flex-[2] flex items-center justify-between gap-1.5"
-                    >
-                      {t.transactionDetail.payDebtPartial}
-                      <ChevronRight className="w-4 h-4 shrink-0" />
-                    </button>
-                  )}
-                </div>
-              )}
-
-              {/* Konfirmasi pelunasan penuh */}
-              {showSettleConfirm && (
-                <div className="rounded-lg border border-emerald-200 dark:border-emerald-700 bg-emerald-50 dark:bg-emerald-900/20 p-4 space-y-3">
-                  <p className="text-sm font-semibold text-emerald-700 dark:text-emerald-300">
-                    {t.transactionDetail.confirmFullDebtPayment}
-                  </p>
-                  <div className="px-3 py-2 bg-white dark:bg-gray-800 rounded-md font-mono text-xs text-gray-600 dark:text-gray-300 border border-gray-200 dark:border-gray-700">
-                    {(() => {
-                      const cashAcc = findDefaultCashAccount(accounts || []);
-                      return (
-                        <>
-                          Dr {payableAccount?.account_code} – {payableAccount?.account_name} &nbsp;|&nbsp;
-                          Cr {cashAcc?.account_code ?? '1200'} – {cashAcc?.account_name ?? 'Bank'} &nbsp;|&nbsp;
-                          {formatCurrency(outstanding)}
-                        </>
-                      );
-                    })()}
-                  </div>
-                  <div className="flex gap-2">
-                    <button
-                      onClick={() => { setShowSettleConfirm(false); onSettlePayable(transaction); }}
-                      disabled={settleLoading}
-                      className="btn-emerald-glow flex-1"
-                    >
-                      {settleLoading ? t.transactionDetail.processing : t.transactionDetail.yesPay}
-                    </button>
-                    <button
-                      onClick={() => setShowSettleConfirm(false)}
-                      disabled={settleLoading}
-                      className="flex-1 px-3 py-2 bg-white dark:bg-gray-700 text-gray-700 dark:text-gray-200 border border-gray-300 dark:border-gray-600 text-sm font-medium rounded-lg hover:bg-gray-50 dark:hover:bg-gray-600 transition-colors disabled:opacity-50"
-                    >
-                      {t.transactionDetail.cancel}
-                    </button>
-                  </div>
-                </div>
-              )}
-
-              {/* Input cicilan */}
-              {showPartialInput && onPartialSettlePayable && (
-                <div className="rounded-lg border border-indigo-200 dark:border-indigo-700 bg-indigo-50/50 dark:bg-indigo-900/10 p-4 space-y-3">
-                  <p className="text-sm font-semibold text-indigo-700 dark:text-indigo-300">
-                    {t.transactionDetail.debtRemaining.replace('{amount}', formatCurrency(outstanding))}
-                  </p>
-                  <CurrencyInputWithCalculator
-                    label={t.transactionDetail.partialAmountLabel}
-                    displayValue={partialDisplayAmount}
-                    onChange={(num, fmt) => {
-                      setPartialAmount(num);
-                      setPartialDisplayAmount(fmt);
-                      setPartialError('');
-                    }}
-                    colorVariant="default"
-                  />
-                  {partialError && (
-                    <p className="text-xs text-red-500 dark:text-red-400">{partialError}</p>
-                  )}
-                  <div className="flex gap-2">
-                    <button
-                      onClick={async () => {
-                        if (partialAmount <= 0) {
-                          setPartialError(t.transactionDetail.enterPaymentAmount);
-                          return;
-                        }
-                        if (partialAmount >= outstanding) {
-                          setPartialError(t.transactionDetail.mustBeLessThanDebt.replace('{amount}', formatCurrency(outstanding)));
-                          return;
-                        }
-                        setPartialLoading(true);
-                        setPartialError('');
-                        try {
-                          await onPartialSettlePayable(transaction, partialAmount);
-                          setShowPartialInput(false);
-                          setPartialAmount(0);
-                          setPartialDisplayAmount('');
-                        } catch (err: any) {
-                          setPartialError(err.message || t.transactionDetail.failedRecordPayment);
-                        } finally {
-                          setPartialLoading(false);
-                        }
-                      }}
-                      disabled={partialLoading}
-                      className="btn-primary-glow flex-1"
-                    >
-                      {partialLoading ? t.transactionDetail.processing : t.transactionDetail.recordPayment}
-                    </button>
-                    <button
-                      onClick={() => { setShowPartialInput(false); setPartialError(''); }}
-                      disabled={partialLoading}
-                      className="flex-1 px-3 py-2 bg-white dark:bg-gray-700 text-gray-700 dark:text-gray-200 border border-gray-300 dark:border-gray-600 text-sm font-medium rounded-lg hover:bg-gray-50 dark:hover:bg-gray-600 transition-colors disabled:opacity-50"
-                    >
-                      {t.transactionDetail.cancel}
-                    </button>
-                  </div>
-                </div>
-              )}
-
-            </div>
-          );
-        })()}
-
-        {/* Dividend Settlement Section — mirror of receivable settlement */}
-        {isDividendDeclaration(transaction) && onSettleDividend && (() => {
-          const partialIds = getDividendPartialSettlementIds(transaction);
-          const settled = isDividendSettled(transaction);
-          const finalSettlementId = transaction.meta?.settled_by_transaction_id;
-          const paymentIds = finalSettlementId && !partialIds.includes(finalSettlementId)
-            ? [...partialIds, finalSettlementId]
-            : partialIds;
-          const paymentTxns = allTransactions?.filter(t => paymentIds.includes(t.id)) ?? [];
-          const outstanding = getDividendOutstandingAmount(transaction, paymentTxns);
-          const hasPayments = paymentTxns.length > 0;
-
-          return (
-            <div className="border-t border-gray-200 dark:border-gray-700 pt-4 space-y-3">
-
-              {/* Status badge — for fully settled or undeclared (no partials yet) */}
-              {settled ? (
-                <div className="flex items-center gap-2 p-3 bg-emerald-50 dark:bg-emerald-900/20 border border-emerald-200 dark:border-emerald-700 rounded-lg">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-500 dark:text-emerald-400 flex-shrink-0" />
-                  <div>
-                    <p className="text-sm font-semibold text-emerald-600 dark:text-emerald-300">{t.transactionDetail.dividendPaidInFull}</p>
-                    <p className="text-xs text-emerald-500 dark:text-emerald-400">
-                      {t.transactionDetail.dividendPaidInFullDesc}
-                    </p>
-                  </div>
-                </div>
-              ) : !hasPayments ? (
-                <div className="flex items-center gap-2 p-3 bg-gray-50 dark:bg-gray-700/50 border border-gray-200 dark:border-gray-600 rounded-lg">
-                  <FileText className="w-4 h-4 text-gray-500 dark:text-gray-400 flex-shrink-0" />
-                  <div>
-                    <p className="text-sm font-semibold text-gray-700 dark:text-gray-300">{t.transactionDetail.dividendDeclared}</p>
-                    <p className="text-xs text-gray-500 dark:text-gray-400">
-                      {t.transactionDetail.dividendDeclaredDesc}
-                    </p>
-                  </div>
-                </div>
-              ) : null}
-
-              {/* Payment history — includes partial settlements and final settlement when fully paid */}
-              {hasPayments && (
-                <div className="rounded-lg border border-gray-200 dark:border-gray-700 overflow-hidden">
-                  <div className="px-3 py-2.5 flex items-center justify-between gap-2 bg-gray-50 dark:bg-gray-700/50">
-                    <div className="flex items-center gap-1.5">
-                      <History className="w-3.5 h-3.5 text-gray-500 dark:text-gray-400" />
-                      <span className="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
-                        {t.transactionDetail.paymentHistory}
-                      </span>
-                    </div>
-                    {!settled && (
-                      <span className="text-xs text-gray-500 dark:text-gray-400">
-                        {t.transactionDetail.remaining} <span className="font-semibold text-gray-700 dark:text-gray-200">{formatCurrency(outstanding)}</span>
-                      </span>
-                    )}
-                  </div>
-                  <div className="divide-y divide-gray-100 dark:divide-gray-700">
-                    {paymentTxns
-                      .sort((a, b) => a.date.localeCompare(b.date))
-                      .map((pt) => {
-                        const clickable = !!onShowRelatedTransaction;
-                        const isFinal = settled && pt.id === finalSettlementId;
-                        return (
-                          <div
-                            key={pt.id}
-                            onClick={clickable ? () => onShowRelatedTransaction!(pt) : undefined}
-                            className={`flex items-center justify-between px-3 py-2.5 ${
-                              clickable ? 'cursor-pointer group' : ''
-                            }`}
-                          >
-                            <div>
-                              <p className="text-xs text-gray-500 dark:text-gray-400">{formatDate(pt.date)}</p>
-                              <p className={`text-sm font-medium text-gray-700 dark:text-gray-200 ${
-                                clickable ? 'group-hover:underline' : ''
-                              }`}>
-                                {pt.description || (isFinal ? t.transactionDetail.finalSettlement : t.transactionDetail.partialPaymentGeneric)}
-                              </p>
-                            </div>
-                            <span className="text-sm font-semibold text-emerald-600 dark:text-emerald-400">
-                              +{formatCurrency(pt.amount)}
-                            </span>
-                          </div>
-                        );
-                      })}
-                    <div className="flex items-center justify-between px-3 py-2 bg-gray-50 dark:bg-gray-700/50">
-                      <span className="text-xs font-semibold text-gray-500 dark:text-gray-400">{t.transactionDetail.totalPaidShort}</span>
-                      <span className="text-sm font-bold text-gray-700 dark:text-gray-200">
-                        {formatCurrency(transaction.amount - outstanding)}
-                      </span>
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              {/* Action buttons — only when not fully settled */}
-              {!settled && !showSettleConfirm && !showPartialInput && (
-                <div className="flex gap-2">
-                  <button
-                    onClick={() => setShowSettleConfirm(true)}
-                    className="flex-1 flex items-center justify-center gap-2 px-4 py-2.5 bg-emerald-500 hover:bg-emerald-600 text-white text-sm font-semibold rounded-lg transition-colors"
-                  >
-                    <Banknote className="w-4 h-4" />
-                    {t.transactionDetail.payDividendFull}
-                  </button>
-                  {onPartialSettleDividend && (
-                    <button
-                      onClick={() => setShowPartialInput(true)}
-                      className="flex-1 flex items-center justify-center gap-2 px-4 py-2.5 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-200 text-sm font-semibold rounded-lg hover:bg-indigo-50 dark:hover:bg-indigo-900/20 hover:border-indigo-400 dark:hover:border-indigo-500 hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors"
-                    >
-                      <ChevronDown className="w-4 h-4" />
-                      {t.transactionDetail.payDividendPartial}
-                    </button>
-                  )}
-                </div>
-              )}
-
-              {/* Full settle confirm */}
-              {showSettleConfirm && (
-                <div className="rounded-lg border border-emerald-200 dark:border-emerald-700 bg-emerald-50 dark:bg-emerald-900/20 p-4 space-y-3">
-                  <p className="text-sm font-semibold text-emerald-700 dark:text-emerald-300">
-                    {t.transactionDetail.confirmFullDividendPayment}
-                  </p>
-                  <div className="px-3 py-2 bg-white dark:bg-gray-800 rounded-md font-mono text-xs text-gray-600 dark:text-gray-300 border border-gray-200 dark:border-gray-700">
-                    {(() => {
-                      const cashAcc = findDefaultCashAccount(accounts || []);
-                      return (
-                        <>
-                          Dr {transaction.credit_account?.account_code} – {transaction.credit_account?.account_name} &nbsp;|&nbsp;
-                          Cr {cashAcc?.account_code ?? '1200'} – {cashAcc?.account_name ?? 'Bank'} &nbsp;|&nbsp;
-                          {formatCurrency(outstanding)}
-                        </>
-                      );
-                    })()}
-                  </div>
-                  <div className="flex gap-2">
-                    <button
-                      onClick={() => { setShowSettleConfirm(false); onSettleDividend(transaction); }}
-                      disabled={settleLoading}
-                      className="btn-emerald-glow flex-1"
-                    >
-                      {settleLoading ? t.transactionDetail.processing : t.transactionDetail.yesPay}
-                    </button>
-                    <button
-                      onClick={() => setShowSettleConfirm(false)}
-                      disabled={settleLoading}
-                      className="flex-1 px-3 py-2 bg-white dark:bg-gray-700 text-gray-700 dark:text-gray-200 border border-gray-300 dark:border-gray-600 text-sm font-medium rounded-lg hover:bg-gray-50 dark:hover:bg-gray-600 transition-colors disabled:opacity-50"
-                    >
-                      Batal
-                    </button>
-                  </div>
-                </div>
-              )}
-
-              {/* Partial settle input */}
-              {showPartialInput && onPartialSettleDividend && (
-                <div className="rounded-lg border border-indigo-200 dark:border-indigo-700 bg-indigo-50/50 dark:bg-indigo-900/10 p-4 space-y-3">
-                  <p className="text-sm font-semibold text-indigo-700 dark:text-indigo-300">
-                    {t.transactionDetail.dividendRemaining.replace('{amount}', formatCurrency(outstanding))}
-                  </p>
-                  <CurrencyInputWithCalculator
-                    label={t.transactionDetail.paymentAmountLabel}
-                    displayValue={partialDisplayAmount}
-                    onChange={(num, fmt) => {
-                      setPartialAmount(num);
-                      setPartialDisplayAmount(fmt);
-                      setPartialError('');
-                    }}
-                    colorVariant="default"
-                  />
-                  {partialError && (
-                    <p className="text-xs text-red-500 dark:text-red-400">{partialError}</p>
-                  )}
-                  <div className="flex gap-2">
-                    <button
-                      onClick={async () => {
-                        if (partialAmount <= 0) {
-                          setPartialError(t.transactionDetail.enterPaymentAmount);
-                          return;
-                        }
-                        if (partialAmount >= outstanding) {
-                          setPartialError(t.transactionDetail.dividendMustBeLessThan.replace('{amount}', formatCurrency(outstanding)));
-                          return;
-                        }
-                        setPartialLoading(true);
-                        setPartialError('');
-                        try {
-                          await onPartialSettleDividend(transaction, partialAmount);
-                          setShowPartialInput(false);
-                          setPartialAmount(0);
-                          setPartialDisplayAmount('');
-                        } catch (err: any) {
-                          setPartialError(err.message || t.transactionDetail.failedRecordPayment);
-                        } finally {
-                          setPartialLoading(false);
-                        }
-                      }}
-                      disabled={partialLoading}
-                      className="btn-primary-glow flex-1"
-                    >
-                      {partialLoading ? t.transactionDetail.processing : t.transactionDetail.recordPayment}
-                    </button>
-                    <button
-                      onClick={() => { setShowPartialInput(false); setPartialError(''); }}
-                      disabled={partialLoading}
-                      className="flex-1 px-3 py-2 bg-white dark:bg-gray-700 text-gray-700 dark:text-gray-200 border border-gray-300 dark:border-gray-600 text-sm font-medium rounded-lg hover:bg-gray-50 dark:hover:bg-gray-600 transition-colors disabled:opacity-50"
-                    >
-                      Batal
-                    </button>
-                  </div>
-                </div>
-              )}
-
-            </div>
-          );
-        })()}
+              ) : undefined
+            }
+          />
+        )}
 
         {/* Related Transaction Section */}
         {(() => {
@@ -1800,10 +1106,7 @@ export function TransactionDetailModal({
             : null;
           // Hide "settled by" link when this transaction already shows the final settlement
           // inside its own Payment History (receivable/dividend declarations).
-          const showSettledBy =
-            !isReceivableTransaction(transaction) &&
-            !isDividendDeclaration(transaction) &&
-            !isPayableTransaction(transaction);
+          const showSettledBy = settlementKind === null;
           const settledBy = showSettledBy && transaction.meta?.settled_by_transaction_id
             ? allTransactions?.find(tx => tx.id === transaction.meta!.settled_by_transaction_id)
             : null;
