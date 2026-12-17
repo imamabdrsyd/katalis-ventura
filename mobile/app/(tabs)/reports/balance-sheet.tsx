@@ -17,32 +17,32 @@ export default function BalanceSheetScreen() {
   const endDate = formatDateInput(new Date());
   const startDate = '2000-01-01'; // All time for balance sheet
 
-  const { balanceSheet, isLoading } = useReports(activeBusinessId || '', startDate, endDate);
+  const { balanceSheet, isLoading, error } = useReports(activeBusinessId || '', startDate, endDate);
 
   const assetRows = useMemo(() => {
     if (!balanceSheet) return [];
+    const { assets } = balanceSheet;
     return [
-      { label: 'Kas & Bank', value: balanceSheet.cashAndBank || 0, indent: true },
-      { label: 'Piutang', value: balanceSheet.receivables || 0, indent: true },
-      { label: 'Persediaan', value: balanceSheet.inventory || 0, indent: true },
-      { label: 'Aset Tetap', value: balanceSheet.fixedAssets || 0, indent: true },
-      { label: 'Aset Lainnya', value: balanceSheet.otherAssets || 0, indent: true },
-      { label: 'Total Aset', value: balanceSheet.totalAssets, isTotal: true, isBold: true },
+      { label: 'Kas & Bank', value: assets.cash, indent: true },
+      { label: 'Piutang', value: assets.receivables, indent: true },
+      { label: 'Persediaan', value: assets.inventory, indent: true },
+      { label: 'Aset Lancar Lainnya', value: assets.otherCurrentAssets, indent: true },
+      { label: 'Aset Tetap (Nilai Buku)', value: assets.netFixedAssets, indent: true },
+      { label: 'Total Aset', value: assets.totalAssets, isTotal: true, isBold: true },
     ];
   }, [balanceSheet]);
 
   const liabilityEquityRows = useMemo(() => {
     if (!balanceSheet) return [];
+    const { liabilities, equity } = balanceSheet;
     return [
-      { label: 'Hutang Usaha', value: balanceSheet.accountsPayable || 0, indent: true },
-      { label: 'Hutang Lainnya', value: balanceSheet.otherLiabilities || 0, indent: true },
-      { label: 'Total Liabilitas', value: balanceSheet.totalLiabilities, isBold: true },
-      { label: 'Modal Disetor', value: balanceSheet.paidInCapital || 0, indent: true },
-      { label: 'Laba Ditahan', value: balanceSheet.retainedEarnings || 0, indent: true },
-      { label: 'Total Ekuitas', value: balanceSheet.totalEquity, isBold: true },
+      { label: 'Total Liabilitas', value: liabilities.totalLiabilities, isBold: true },
+      { label: 'Modal Disetor', value: equity.capital, indent: true },
+      { label: 'Laba Ditahan', value: equity.retainedEarnings, indent: true },
+      { label: 'Total Ekuitas', value: equity.totalEquity, isBold: true },
       {
         label: 'Liabilitas + Ekuitas',
-        value: balanceSheet.totalLiabilities + balanceSheet.totalEquity,
+        value: liabilities.totalLiabilities + equity.totalEquity,
         isTotal: true,
         isBold: true,
       },
@@ -50,7 +50,10 @@ export default function BalanceSheetScreen() {
   }, [balanceSheet]);
 
   const isBalanced = balanceSheet
-    ? Math.abs(balanceSheet.totalAssets - (balanceSheet.totalLiabilities + balanceSheet.totalEquity)) < 0.01
+    ? Math.abs(
+        balanceSheet.assets.totalAssets -
+          (balanceSheet.liabilities.totalLiabilities + balanceSheet.equity.totalEquity)
+      ) < 0.01
     : false;
 
   return (
@@ -71,6 +74,10 @@ export default function BalanceSheetScreen() {
       {isLoading ? (
         <View className="flex-1 justify-center items-center">
           <Text className="text-gray-500">Memuat neraca...</Text>
+        </View>
+      ) : error ? (
+        <View className="flex-1 justify-center items-center px-6">
+          <Text className="text-red-600 text-center">{error.message}</Text>
         </View>
       ) : (
         <ScrollView contentContainerStyle={{ paddingBottom: 40 }}>
@@ -105,10 +112,10 @@ export default function BalanceSheetScreen() {
             <View className="px-6 pb-4">
               <View className="flex-row gap-3">
                 <View className="flex-1">
-                  <SummaryCard label="Total Aset" value={balanceSheet.totalAssets} color="blue" />
+                  <SummaryCard label="Total Aset" value={balanceSheet.assets.totalAssets} color="blue" />
                 </View>
                 <View className="flex-1">
-                  <SummaryCard label="Total Ekuitas" value={balanceSheet.totalEquity} color="green" />
+                  <SummaryCard label="Total Ekuitas" value={balanceSheet.equity.totalEquity} color="green" />
                 </View>
               </View>
             </View>

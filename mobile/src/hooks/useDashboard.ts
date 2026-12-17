@@ -1,9 +1,12 @@
 import { useState, useEffect } from 'react';
-import { supabase } from '@/lib/supabase';
+import { fetchReportInputs } from '@/lib/ledger';
+import { formatDateInput } from '@/lib/formatters';
 import {
   calculateFinancialSummary,
   calculateBalanceSheet,
+  calculateInvestedCapital,
   calculateROI,
+  computeSummary,
   filterTransactionsByDateRange,
   calculateCategoryCounts,
 } from '@shared/calculations';
@@ -13,6 +16,8 @@ interface UseDashboardResult {
   transactions: Transaction[];
   summary: FinancialSummary | null;
   roi: number;
+  /** Start of the period the ROI covers (YYYY-MM-DD); not limited to `year`. */
+  roiSince: string | null;
   balanceSheet: BalanceSheetData | null;
   categoryCounts: Record<string, number>;
   isLoading: boolean;
@@ -23,6 +28,7 @@ export function useDashboard(businessId: string, year: number, month?: number): 
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [summary, setSummary] = useState<FinancialSummary | null>(null);
   const [roi, setRoi] = useState(0);
+  const [roiSince, setRoiSince] = useState<string | null>(null);
   const [balanceSheet, setBalanceSheet] = useState<BalanceSheetData | null>(null);
   const [categoryCounts, setCategoryCounts] = useState<Record<string, number>>({});
   const [isLoading, setIsLoading] = useState(true);
@@ -40,49 +46,35 @@ export function useDashboard(businessId: string, year: number, month?: number): 
       try {
         setIsLoading(true);
 
-        // Fetch transactions directly from Supabase
-        const { data, error: fetchError } = await supabase
-          .from('transactions')
-          .select(
-            `*,
-            debit_account:accounts!transactions_debit_account_id_fkey(id, account_code, account_name, account_type),
-            credit_account:accounts!transactions_credit_account_id_fkey(id, account_code, account_name, account_type)`
-          )
-          .eq('business_id', businessId)
-          .is('deleted_at', null)
-          .eq('status', 'posted')
-          .order('date', { ascending: false });
-
-        if (fetchError) throw new Error(fetchError.message);
-
-        const allTxs = (data || []) as Transaction[];
+        const { transactions: allTxs, accounts, capital, operationsStartDate } =
+          await fetchReportInputs(businessId);
 
         // Calculate date range
-        const startDate = new Date(year, month ?? 0, 1).toISOString().split('T')[0];
-        const endDate = month !== undefined
-          ? new Date(year, month + 1, 0).toISOString().split('T')[0]
-          : new Date(year + 1, 0, 0).toISOString().split('T')[0];
+        const startDate = formatDateInput(new Date(year, month ?? 0, 1));
+        const endDate = formatDateInput(
+          month !== undefined ? new Date(year, month + 1, 0) : new Date(year + 1, 0, 0)
+        );
 
         const filtered = filterTransactionsByDateRange(allTxs, startDate, endDate);
 
-        // Fetch business capital
-        const { data: biz } = await supabase
-          .from('businesses')
-          .select('capital_investment')
-          .eq('id', businessId)
-          .single();
-
-        const capital = biz?.capital_investment || 0;
-
         // Calculate metrics
-        const financialSummary = calculateFinancialSummary(filtered);
+        const financialSummary = computeSummary(filtered, allTxs, accounts, startDate, endDate);
         const counts = calculateCategoryCounts(filtered);
-        const roiValue = calculateROI(financialSummary.netProfit, capital);
-        const bs = calculateBalanceSheet(allTxs, capital);
+        const bs = calculateBalanceSheet(allTxs, capital, accounts, new Date());
+
+        // ROI covers the whole operating period, as on the web dashboard
+        const operatingTxs = operationsStartDate
+          ? allTxs.filter((t) => t.date >= operationsStartDate)
+          : allTxs;
+        const roiValue = calculateROI(
+          calculateFinancialSummary(operatingTxs).netProfit,
+          calculateInvestedCapital(allTxs, capital).grossInvestedCapital
+        );
 
         setTransactions(filtered);
         setSummary(financialSummary);
         setRoi(roiValue);
+        setRoiSince(operationsStartDate ?? allTxs.at(-1)?.date ?? null);
         setBalanceSheet(bs);
         setCategoryCounts(counts);
         setError(null);
@@ -100,6 +92,7 @@ export function useDashboard(businessId: string, year: number, month?: number): 
     transactions,
     summary,
     roi,
+    roiSince,
     balanceSheet,
     categoryCounts,
     isLoading,

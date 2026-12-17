@@ -21,7 +21,13 @@ export function SummaryCard({ label, value, percentage, color = 'gray' }: Summar
   return (
     <Card className="p-4">
       <Text className="text-xs font-semibold text-gray-500 uppercase mb-1">{label}</Text>
-      <Text className={`text-xl font-bold ${colorMap[color]}`}>{formatCurrency(value)}</Text>
+      <Text
+        className={`text-xl font-bold ${colorMap[color]}`}
+        numberOfLines={1}
+        adjustsFontSizeToFit
+      >
+        {formatCurrency(value)}
+      </Text>
       {percentage !== undefined && (
         <Text className="text-xs text-gray-500 mt-1">{percentage.toFixed(1)}%</Text>
       )}

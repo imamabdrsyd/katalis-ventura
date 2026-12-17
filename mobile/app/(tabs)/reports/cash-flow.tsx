@@ -21,19 +21,19 @@ export default function CashFlowScreen() {
   const startDate = formatDateInput(new Date(year, month, 1));
   const endDate = formatDateInput(new Date(year, month + 1, 0));
 
-  const { cashFlow, isLoading } = useReports(activeBusinessId || '', startDate, endDate);
+  const { cashFlow, isLoading, error } = useReports(activeBusinessId || '', startDate, endDate);
 
   const operatingRows = useMemo(() => {
     if (!cashFlow) return [];
     return [
-      ...(cashFlow.operatingActivities || []).map((tx: any) => ({
+      ...cashFlow.operatingTransactions.map((tx) => ({
         label: tx.description || tx.name || '-',
         value: tx.amount,
         indent: true,
       })),
       {
         label: 'Total Arus Kas Operasional',
-        value: cashFlow.totalOperating || 0,
+        value: cashFlow.operating,
         isTotal: true,
         isBold: true,
       },
@@ -43,14 +43,14 @@ export default function CashFlowScreen() {
   const investingRows = useMemo(() => {
     if (!cashFlow) return [];
     return [
-      ...(cashFlow.investingActivities || []).map((tx: any) => ({
+      ...cashFlow.investingTransactions.map((tx) => ({
         label: tx.description || tx.name || '-',
         value: tx.amount,
         indent: true,
       })),
       {
         label: 'Total Arus Kas Investasi',
-        value: cashFlow.totalInvesting || 0,
+        value: cashFlow.investing,
         isTotal: true,
         isBold: true,
       },
@@ -60,14 +60,14 @@ export default function CashFlowScreen() {
   const financingRows = useMemo(() => {
     if (!cashFlow) return [];
     return [
-      ...(cashFlow.financingActivities || []).map((tx: any) => ({
+      ...cashFlow.financingTransactions.map((tx) => ({
         label: tx.description || tx.name || '-',
         value: tx.amount,
         indent: true,
       })),
       {
         label: 'Total Arus Kas Pembiayaan',
-        value: cashFlow.totalFinancing || 0,
+        value: cashFlow.financing,
         isTotal: true,
         isBold: true,
       },
@@ -93,6 +93,10 @@ export default function CashFlowScreen() {
         <View className="flex-1 justify-center items-center">
           <Text className="text-gray-500">Memuat arus kas...</Text>
         </View>
+      ) : error ? (
+        <View className="flex-1 justify-center items-center px-6">
+          <Text className="text-red-600 text-center">{error.message}</Text>
+        </View>
       ) : (
         <ScrollView contentContainerStyle={{ paddingBottom: 40 }}>
           {/* Summary */}
@@ -102,22 +106,22 @@ export default function CashFlowScreen() {
                 <View className="flex-1">
                   <SummaryCard
                     label="Saldo Awal"
-                    value={cashFlow.openingBalance || 0}
+                    value={cashFlow.openingBalance}
                     color="gray"
                   />
                 </View>
                 <View className="flex-1">
                   <SummaryCard
                     label="Saldo Akhir"
-                    value={cashFlow.closingBalance || 0}
+                    value={cashFlow.closingBalance}
                     color="blue"
                   />
                 </View>
               </View>
               <SummaryCard
                 label="Perubahan Kas Bersih"
-                value={cashFlow.netCashChange || 0}
-                color={(cashFlow.netCashChange || 0) >= 0 ? 'green' : 'red'}
+                value={cashFlow.netCashFlow}
+                color={cashFlow.netCashFlow >= 0 ? 'green' : 'red'}
               />
             </View>
           )}

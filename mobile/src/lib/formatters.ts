@@ -1,3 +1,5 @@
+import { toLocalDateString } from '@shared/date';
+
 /**
  * Format last sync time as relative time (e.g., "2m ago", "now")
  */
@@ -17,7 +19,7 @@ export function formatLastSync(date: Date): string {
 }
 
 /**
- * Format number as currency (IDR)
+ * Format number as currency (IDR). `+ 0` turns -0 into 0, otherwise it prints "-Rp 0".
  */
 export function formatCurrency(value: number): string {
   return new Intl.NumberFormat('id-ID', {
@@ -25,7 +27,7 @@ export function formatCurrency(value: number): string {
     currency: 'IDR',
     minimumFractionDigits: 0,
     maximumFractionDigits: 0,
-  }).format(value);
+  }).format(value + 0);
 }
 
 /**
@@ -42,9 +44,16 @@ export function formatDate(date: Date | string): string {
 }
 
 /**
- * Format date for input (YYYY-MM-DD)
+ * Format date as month and year (e.g., "Mar 2026")
+ */
+export function formatMonthYear(date: Date | string): string {
+  return new Date(date).toLocaleDateString('id-ID', { month: 'short', year: 'numeric' });
+}
+
+/**
+ * Format date for input (YYYY-MM-DD) in the device's timezone.
+ * Not toISOString(): that is UTC, so in WIB local midnight becomes the day before.
  */
 export function formatDateInput(date: Date | string): string {
-  const d = typeof date === 'string' ? new Date(date) : date;
-  return d.toISOString().split('T')[0];
+  return toLocalDateString(typeof date === 'string' ? new Date(date) : date);
 }

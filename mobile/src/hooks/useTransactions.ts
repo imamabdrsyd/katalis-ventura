@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { supabase } from '@/lib/supabase';
+import { fetchTransactions } from '@/lib/ledger';
 import type { Transaction } from '@shared/types';
 
 interface UseTransactionsResult {
@@ -14,7 +15,7 @@ export function useTransactions(businessId: string): UseTransactionsResult {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<Error | null>(null);
 
-  const fetchTransactions = useCallback(async () => {
+  const loadTransactions = useCallback(async () => {
     if (!businessId) {
       setTransactions([]);
       setIsLoading(false);
@@ -23,19 +24,7 @@ export function useTransactions(businessId: string): UseTransactionsResult {
 
     setIsLoading(true);
     try {
-      const { data, error: fetchError } = await supabase
-        .from('transactions')
-        .select(
-          `*,
-          debit_account:accounts!transactions_debit_account_id_fkey(id, account_code, account_name, account_type),
-          credit_account:accounts!transactions_credit_account_id_fkey(id, account_code, account_name, account_type)`
-        )
-        .eq('business_id', businessId)
-        .is('deleted_at', null)
-        .order('date', { ascending: false });
-
-      if (fetchError) throw new Error(fetchError.message);
-      setTransactions((data || []) as Transaction[]);
+      setTransactions(await fetchTransactions(businessId));
       setError(null);
     } catch (err) {
       setError(err instanceof Error ? err : new Error('Failed to fetch transactions'));
@@ -45,10 +34,10 @@ export function useTransactions(businessId: string): UseTransactionsResult {
   }, [businessId]);
 
   useEffect(() => {
-    fetchTransactions();
-  }, [fetchTransactions]);
+    loadTransactions();
+  }, [loadTransactions]);
 
-  return { transactions, isLoading, error, refetch: fetchTransactions };
+  return { transactions, isLoading, error, refetch: loadTransactions };
 }
 
 export async function createTransaction(

@@ -21,23 +21,24 @@ export default function IncomeStatementScreen() {
   const startDate = formatDateInput(new Date(year, month, 1));
   const endDate = formatDateInput(new Date(year, month + 1, 0));
 
-  const { incomeStatement, isLoading } = useReports(activeBusinessId || '', startDate, endDate);
-  const metrics = incomeStatement.metrics;
+  const { incomeStatement, isLoading, error } = useReports(activeBusinessId || '', startDate, endDate);
+  const { summary, metrics } = incomeStatement;
 
   const rows = useMemo(() => {
-    if (!metrics) return [];
+    if (!summary || !metrics) return [];
     return [
-      { label: 'Pendapatan (Revenue)', value: metrics.revenue, isBold: true },
-      { label: 'Harga Pokok Penjualan (HPP)', value: -(metrics.costOfGoodsSold || 0), indent: true },
-      { label: 'Laba Kotor', value: metrics.grossProfit, isTotal: true, isBold: true },
-      { label: 'Beban Operasional', value: -(metrics.operatingExpenses || 0), indent: true },
+      { label: 'Pendapatan (Revenue)', value: summary.totalEarn, isBold: true },
+      { label: 'Harga Pokok Penjualan (HPP)', value: -summary.totalVar, indent: true },
+      { label: 'Laba Kotor', value: summary.grossProfit, isTotal: true, isBold: true },
+      { label: 'Beban Operasional', value: -summary.totalOpex, indent: true },
+      { label: 'Penyusutan', value: -summary.totalDepreciation, indent: true },
       { label: 'Laba Operasional', value: metrics.operatingIncome, isTotal: true, isBold: true },
-      { label: 'Beban Bunga', value: -(metrics.interestExpense || 0), indent: true },
-      { label: 'Laba Sebelum Pajak (EBT)', value: metrics.earningsBeforeTax, isBold: true },
-      { label: 'Pajak', value: -(metrics.taxExpense || 0), indent: true },
-      { label: 'Laba Bersih', value: metrics.netIncome, isTotal: true, isBold: true },
+      { label: 'Beban Bunga', value: -summary.totalInterest, indent: true },
+      { label: 'Laba Sebelum Pajak (EBT)', value: metrics.ebt, isBold: true },
+      { label: 'Pajak', value: -summary.totalTax, indent: true },
+      { label: 'Laba Bersih', value: summary.netProfit, isTotal: true, isBold: true },
     ];
-  }, [metrics]);
+  }, [summary, metrics]);
 
   return (
     <SafeAreaView className="flex-1 bg-gray-50">
@@ -58,25 +59,29 @@ export default function IncomeStatementScreen() {
         <View className="flex-1 justify-center items-center">
           <Text className="text-gray-500">Memuat laporan...</Text>
         </View>
+      ) : error ? (
+        <View className="flex-1 justify-center items-center px-6">
+          <Text className="text-red-600 text-center">{error.message}</Text>
+        </View>
       ) : (
         <ScrollView contentContainerStyle={{ paddingBottom: 40 }}>
           {/* Summary Cards */}
-          {metrics && (
+          {summary && metrics && (
             <View className="px-6 py-4">
               <View className="flex-row gap-3 mb-4">
                 <View className="flex-1">
                   <SummaryCard
                     label="Revenue"
-                    value={metrics.revenue}
+                    value={summary.totalEarn}
                     color="green"
                   />
                 </View>
                 <View className="flex-1">
                   <SummaryCard
                     label="Net Profit"
-                    value={metrics.netIncome}
-                    percentage={metrics.netProfitMargin}
-                    color={metrics.netIncome >= 0 ? 'green' : 'red'}
+                    value={summary.netProfit}
+                    percentage={metrics.netMargin}
+                    color={summary.netProfit >= 0 ? 'green' : 'red'}
                   />
                 </View>
               </View>
@@ -85,8 +90,8 @@ export default function IncomeStatementScreen() {
                 <View className="flex-1">
                   <SummaryCard
                     label="Gross Margin"
-                    value={metrics.grossProfit}
-                    percentage={metrics.grossProfitMargin}
+                    value={summary.grossProfit}
+                    percentage={metrics.grossMargin}
                     color="blue"
                   />
                 </View>

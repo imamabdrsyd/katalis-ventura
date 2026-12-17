@@ -1,16 +1,24 @@
 import { useState, useEffect } from 'react';
-import { supabase } from '@/lib/supabase';
+import { fetchReportInputs } from '@/lib/ledger';
 import {
   calculateIncomeStatementMetrics,
-  calculateFinancialSummary,
   calculateBalanceSheet,
   calculateCashFlow,
+  computeSummary,
   filterTransactionsByDateRange,
+  filterTransactionsUpToDate,
 } from '@shared/calculations';
-import type { Transaction, IncomeStatementMetrics, BalanceSheetData, CashFlowData } from '@shared/types';
+import type {
+  Transaction,
+  FinancialSummary,
+  IncomeStatementMetrics,
+  BalanceSheetData,
+  CashFlowData,
+} from '@shared/types';
 
 interface UseReportsResult {
   incomeStatement: {
+    summary: FinancialSummary | null;
     metrics: IncomeStatementMetrics | null;
     transactions: Transaction[];
   };
@@ -25,10 +33,8 @@ export function useReports(
   startDate: string,
   endDate: string
 ): UseReportsResult {
-  const [incomeStatement, setIncomeStatement] = useState<{
-    metrics: IncomeStatementMetrics | null;
-    transactions: Transaction[];
-  }>({
+  const [incomeStatement, setIncomeStatement] = useState<UseReportsResult['incomeStatement']>({
+    summary: null,
     metrics: null,
     transactions: [],
   });
@@ -47,46 +53,27 @@ export function useReports(
       try {
         setIsLoading(true);
 
-        // Fetch all transactions from Supabase
-        const { data, error: fetchError } = await supabase
-          .from('transactions')
-          .select(
-            `*,
-            debit_account:accounts!transactions_debit_account_id_fkey(id, account_code, account_name, account_type),
-            credit_account:accounts!transactions_credit_account_id_fkey(id, account_code, account_name, account_type)`
-          )
-          .eq('business_id', businessId)
-          .is('deleted_at', null)
-          .eq('status', 'posted')
-          .order('date', { ascending: false });
-
-        if (fetchError) throw new Error(fetchError.message);
-
-        const allTxs = (data || []) as Transaction[];
-
-        // Fetch business capital
-        const { data: biz } = await supabase
-          .from('businesses')
-          .select('capital_investment')
-          .eq('id', businessId)
-          .single();
-
-        const capital = biz?.capital_investment || 0;
+        const { transactions: allTxs, accounts, capital } = await fetchReportInputs(businessId);
 
         // Filter by date range
         const filtered = filterTransactionsByDateRange(allTxs, startDate, endDate);
 
         // Calculate income statement
-        const summary = calculateFinancialSummary(filtered);
+        const summary = computeSummary(filtered, allTxs, accounts, startDate, endDate);
         const metrics = calculateIncomeStatementMetrics(summary);
 
-        // Calculate balance sheet
-        const bs = calculateBalanceSheet(allTxs, capital);
+        // Calculate balance sheet (cumulative up to endDate)
+        const bs = calculateBalanceSheet(
+          filterTransactionsUpToDate(allTxs, endDate),
+          capital,
+          accounts,
+          new Date(endDate)
+        );
 
         // Calculate cash flow
         const cf = calculateCashFlow(filtered, capital, allTxs, startDate);
 
-        setIncomeStatement({ metrics, transactions: filtered });
+        setIncomeStatement({ summary, metrics, transactions: filtered });
         setBalanceSheet(bs);
         setCashFlow(cf);
         setError(null);

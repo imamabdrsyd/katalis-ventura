@@ -10,7 +10,7 @@ import { Card } from '@/components/ui/Card';
 import { KPICard } from '@/components/dashboard/KPICard';
 import { SyncStatusBanner } from '@/components/ui/SyncStatusBanner';
 import { CategoryBadge } from '@/components/transactions/CategoryBadge';
-import { formatCurrency, formatDate } from '@/lib/formatters';
+import { formatCurrency, formatDate, formatMonthYear } from '@/lib/formatters';
 
 export default function DashboardScreen() {
   const { activeBusiness, activeBusinessId } = useBusiness();
@@ -18,7 +18,7 @@ export default function DashboardScreen() {
   const [selectedYear] = useState(new Date().getFullYear());
   const [selectedMonth] = useState<number | undefined>(undefined);
 
-  const { summary, roi, transactions, isLoading, error } = useDashboard(
+  const { summary, roi, roiSince, transactions, isLoading, error } = useDashboard(
     activeBusinessId || '',
     selectedYear,
     selectedMonth
@@ -33,7 +33,13 @@ export default function DashboardScreen() {
   }
 
   const netProfit = summary?.netProfit || 0;
-  const totalExpenses = (summary?.totalOpex || 0) + (summary?.totalVar || 0) + (summary?.totalTax || 0);
+  const totalExpenses = summary
+    ? summary.totalOpex +
+      summary.totalVar +
+      summary.totalTax +
+      summary.totalInterest +
+      summary.totalDepreciation
+    : 0;
 
   return (
     <SafeAreaView className="flex-1 bg-gray-50">
@@ -99,6 +105,7 @@ export default function DashboardScreen() {
                 <View className="flex-1">
                   <KPICard
                     label="ROI"
+                    subtitle={roiSince ? `Sejak ${formatMonthYear(roiSince)}` : undefined}
                     value={roi}
                     format="percentage"
                     trend={roi > 0 ? 'up' : roi < 0 ? 'down' : 'neutral'}

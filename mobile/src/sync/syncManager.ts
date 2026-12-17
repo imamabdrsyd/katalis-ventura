@@ -1,5 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { supabase } from '@/lib/supabase';
+import { fetchTransactions } from '@/lib/ledger';
 import { getDatabase } from '@/db';
 
 const LAST_SYNC_KEY = 'katalis_last_sync_at';
@@ -31,26 +31,13 @@ export class SyncManager {
     const startTime = Date.now();
 
     try {
-      // Fetch all active transactions from Supabase
-      const { data: remoteTransactions, error } = await supabase
-        .from('transactions')
-        .select(
-          `*,
-          debit_account:accounts!transactions_debit_account_id_fkey(id, account_code, account_name, account_type),
-          credit_account:accounts!transactions_credit_account_id_fkey(id, account_code, account_name, account_type)`
-        )
-        .eq('business_id', businessId)
-        .is('deleted_at', null)
-        .order('date', { ascending: false });
-
-      if (error) {
-        throw new Error(`Supabase fetch failed: ${error.message}`);
-      }
+      // Must be the complete list: local records missing from it are deleted below
+      const remoteTransactions = await fetchTransactions(businessId);
 
       const txCollection = db.collections.get('transactions');
       const localTxs: any[] = await txCollection.query().fetch();
       const localMap = new Map(localTxs.map((tx) => [tx.id, tx]));
-      const remoteMap = new Map((remoteTransactions || []).map((tx) => [tx.id, tx]));
+      const remoteMap = new Map(remoteTransactions.map((tx) => [tx.id, tx]));
 
       let createdCount = 0;
       let updatedCount = 0;
@@ -58,7 +45,7 @@ export class SyncManager {
 
       await db.write(async () => {
         // Create or update remote transactions locally
-        for (const remoteTx of remoteTransactions || []) {
+        for (const remoteTx of remoteTransactions) {
           const localTx = localMap.get(remoteTx.id);
 
           if (!localTx) {
