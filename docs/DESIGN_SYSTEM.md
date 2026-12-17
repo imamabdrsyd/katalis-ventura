@@ -651,6 +651,13 @@ Warna sama dengan garis horizontal antar baris (`gray-200`/`gray-700`) agar grid
 - Tepi atas = `max(top wadah scroll terdekat, tinggi header fixed)`. Wadah dicari dari DOM (ancestor dengan `overflow-y` auto/scroll yang benar-benar overflow), jadi sama-sama jalan di md+ (wadah `max-h-[70vh]`) dan HP (scroll dokumen).
 - Baris ditandai `data-tx-date`; baris teratas dicari dengan binary search atas `getBoundingClientRect()`, di-throttle `requestAnimationFrame`.
 
+**Header kolom sticky + header halaman menyempit saat scroll** (md+, `/transactions`):
+- Scroll horizontal & vertikal harus di **satu** elemen (`overflow-auto` + `max-h`, lewat prop `scrollClassName`). `<thead sticky>` menempel ke wadah overflow terdekat — pembungkus `overflow-x-auto` terpisah di dalam wadah `max-h` membuatnya diam-diam tidak menempel.
+- `<thead>` berlatar solid (`bg-white dark:bg-gray-800`); garis bawahnya pseudo-element `after:`, karena border `<tr>` di tabel `border-collapse` tidak ikut menempel.
+- Saat tabel ter-scroll (`onScrolledChange`): judul `text-3xl` → `text-lg`, aksi sekunder tanpa kotak, CTA utama tinggal tombol plus bulat (`aria-label` tetap, `title` muncul). Kembali ke paling atas = pulih.
+- Wadah tabel meninggi **persis** sebesar ruang yang dilepas header (44px), jadi tinggi halaman tetap. Ubah ukuran header → hitung ulang angka ini.
+- Ambang masuk (24px) ≠ keluar (4px), dan daftar yang nyaris muat diabaikan — tanpa itu status berkedip bolak-balik. Transisi 200ms, `motion-reduce:transition-none`.
+
 ### 3.10 Color Picker (Warna Brand)
 
 Komponen: [`src/components/ui/ColorPickerField.tsx`](../src/components/ui/ColorPickerField.tsx).

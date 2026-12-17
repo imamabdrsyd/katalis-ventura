@@ -45,7 +45,21 @@ interface TransactionListProps {
   contacts?: Contact[];
   hasActiveFilters?: boolean;
   onResetFilters?: () => void;
+  /** Kelas wadah scroll tabel (md+), mis. batas tinggi. Wadah scroll vertikal
+      harus elemen ini — bukan pembungkus di pemanggil — supaya header kolom
+      yang sticky benar-benar menempel. */
+  scrollClassName?: string;
+  /** Dipanggil saat tabel (md+) mulai di-scroll / kembali ke paling atas. */
+  onScrolledChange?: (scrolled: boolean) => void;
 }
+
+// Ambang scroll (px) untuk onScrolledChange. Titik masuk & keluar sengaja beda,
+// dan daftar yang nyaris muat diabaikan: pemanggil boleh meninggikan wadah saat
+// scrolled, dan tanpa jarak ini wadah yang meninggi menghabiskan sisa scroll →
+// scrollTop balik ke 0 → status berkedip bolak-balik.
+const SCROLLED_ENTER = 24;
+const SCROLLED_EXIT = 4;
+const SCROLLED_MIN_RANGE = 96;
 
 const CATEGORIES: TransactionCategory[] = ['EARN', 'OPEX', 'VAR', 'CAPEX', 'TAX', 'FIN'];
 
@@ -327,6 +341,8 @@ export function TransactionList({
   contacts = [],
   hasActiveFilters = false,
   onResetFilters,
+  scrollClassName = '',
+  onScrolledChange,
 }: TransactionListProps) {
   const { t } = useLanguage();
   const CATEGORY_I18N_LABELS: Record<string, string> = {
@@ -365,6 +381,29 @@ export function TransactionList({
   // terdekat yang benar-benar bisa scroll vertikal), bukan di-hardcode.
   const mobileListRef = useRef<HTMLDivElement>(null);
   const desktopListRef = useRef<HTMLDivElement>(null);
+  const desktopScrollRef = useRef<HTMLDivElement>(null);
+  // null = belum pernah lapor, supaya instance baru (pindah tab) selalu
+  // menyamakan status pemanggil dengan posisinya sendiri.
+  const scrolledRef = useRef<boolean | null>(null);
+
+  // Dievaluasi ulang tiap data berubah: wadah di-mount ulang setelah loading,
+  // dan itu tidak memicu event scroll.
+  useEffect(() => {
+    const el = desktopScrollRef.current;
+    if (!el || !onScrolledChange) return;
+    const evaluate = () => {
+      const next = scrolledRef.current
+        ? el.scrollTop > SCROLLED_EXIT
+        : el.scrollTop > SCROLLED_ENTER && el.scrollHeight - el.clientHeight > SCROLLED_MIN_RANGE;
+      if (next === scrolledRef.current) return;
+      scrolledRef.current = next;
+      onScrolledChange(next);
+    };
+    evaluate();
+    el.addEventListener('scroll', evaluate, { passive: true });
+    return () => el.removeEventListener('scroll', evaluate);
+  }, [loading, transactions, onScrolledChange]);
+
   const [scrollMonth, setScrollMonth] = useState<{ label: string; top: number; left: number } | null>(null);
   const [scrollMonthVisible, setScrollMonthVisible] = useState(false);
   const monthNamesRef = useRef(t.dashboard.months);
@@ -410,9 +449,12 @@ export function TransactionList({
       // Baris urut vertikal di DOM → binary search baris pertama yang belum lewat tepi atas.
       let lo = 0;
       let hi = rows.length - 1;
+      // Header kolom yang sticky menutupi bagian atas wadah tabel.
+      const stickyHead = scrollerRect ? root.querySelector('thead') : null;
+      const rowEdge = edge + (stickyHead?.getBoundingClientRect().height ?? 0);
       while (lo < hi) {
         const mid = (lo + hi) >> 1;
-        if (rows[mid].getBoundingClientRect().bottom <= edge) lo = mid + 1;
+        if (rows[mid].getBoundingClientRect().bottom <= rowEdge) lo = mid + 1;
         else hi = mid;
       }
       // Parse string langsung (bukan new Date) supaya tidak bergeser zona waktu.
@@ -420,7 +462,7 @@ export function TransactionList({
       if (!match) return;
       const label = `${monthNamesRef.current[Number(match[2]) - 1] ?? ''} ${match[1]}`;
       const box = scrollerRect ?? rootRect;
-      const top = Math.round(edge + 12);
+      const top = Math.round(rowEdge + 12);
       const left = Math.round(box.left + box.width / 2);
       setScrollMonth((prev) =>
         prev && prev.label === label && prev.top === top && prev.left === left ? prev : { label, top, left },
@@ -1087,10 +1129,13 @@ export function TransactionList({
       </div>
 
       {/* ═══ Tampilan md+ : tabel ═══
-          Tabel membawa overflow-x-auto sendiri, tidak dititipkan ke pemanggil:
+          Tabel membawa wadah scroll sendiri, tidak dititipkan ke pemanggil:
           lebarnya min-w-[800px], jadi pemanggil yang lupa membungkus langsung
-          membuat SELURUH halaman geser menyamping. */}
-      <div ref={desktopListRef} className="hidden md:block overflow-x-auto">
+          membuat SELURUH halaman geser menyamping. Scroll horizontal & vertikal
+          harus di SATU elemen — thead sticky menempel ke wadah overflow terdekat.
+          scroll-pt menjaga scrollIntoView tidak berhenti di balik thead. */}
+      <div ref={desktopScrollRef} className={`hidden md:block overflow-auto scroll-pt-14 ${scrollClassName}`}>
+      <div ref={desktopListRef}>
       {/* Divider vertikal antar kolom sengaja tidak dirender (transparan) —
           kolom tetap bisa di-resize via handle di header (indikator muncul saat hover) */}
       <table className="w-full table-fixed min-w-[800px]">
@@ -1105,8 +1150,10 @@ export function TransactionList({
           <col style={{ width: colWidths.amount }} />
           <col style={{ width: colWidths.cashflow }} />
         </colgroup>
-        <thead className="sticky top-0 z-10 bg-white/90 dark:bg-gray-800/90 backdrop-blur-sm">
-          <tr className="border-b-2 border-gray-300 dark:border-gray-500">
+        {/* Garis bawah pakai pseudo-element: border <tr> di tabel border-collapse
+            tidak ikut menempel bersama thead sticky. */}
+        <thead className="sticky top-0 z-10 bg-white dark:bg-gray-800 after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:bg-gray-300 dark:after:bg-gray-500 after:content-['']">
+          <tr>
             {selectMode && (
               <th className="py-3 px-2 md:py-4">
                 <input
@@ -1573,6 +1620,7 @@ export function TransactionList({
           })}
         </tbody>
       </table>
+      </div>
       </div>
 
       {/* Context menu klik kanan pada baris transaksi */}

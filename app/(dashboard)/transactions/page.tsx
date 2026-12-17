@@ -144,6 +144,7 @@ function TransactionsPageInner() {
 
   // Main view tab: 'transactions' or 'recurring'
   const [activeView, setActiveView] = useState<'transactions' | 'unsettled' | 'recurring'>('transactions');
+  const [listScrolled, setListScrolled] = useState(false);
   const tabLayoutId = useId();
 
   // Multi-line prefill dari OCR scan — kalau ada, modal add render MultiLineJournalForm
@@ -600,15 +601,25 @@ function TransactionsPageInner() {
     );
   }
 
+  // Header menyempit saat tabel di-scroll (md+), dan daftar meninggi persis
+  // sebesar ruang yang dilepas header (pt 16 + mb 22 + tombol 6 = 44px) —
+  // tinggi halaman tetap, jadi paginasi di bawahnya tidak ikut bergeser.
+  const compactHeader = listScrolled && activeView !== 'recurring';
+  const compactTransition = 'md:transition-all md:duration-200 md:ease-out motion-reduce:transition-none';
+  // Saat menyempit: aksi sekunder tanpa kotak, dan CTA utama tinggal tombol plus
+  // supaya tetap jadi satu-satunya yang menonjol.
+  const headerActionClass = `md:duration-200 motion-reduce:transition-none ${compactHeader ? 'md:px-2.5 md:py-1 md:border-transparent md:dark:border-transparent' : ''}`;
+  const listScrollClass = `${compactTransition} ${compactHeader ? 'md:max-h-[calc(70vh+2.75rem)]' : 'md:max-h-[70vh]'}`;
+
   return (
-    <div className="p-4 pb-24 md:p-8">
+    <div className={`p-4 pb-24 md:p-8 ${compactTransition} ${compactHeader ? 'md:pt-4' : ''}`}>
       {/* Header — di HP judul dan baris aksi ditumpuk. Sebelumnya keduanya
           dipaksa satu baris sehingga tombol mendorong lebar halaman dan
           SELURUH halaman bisa digeser menyamping. */}
-      <div className="mb-6 md:mb-8 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+      <div className={`mb-6 flex flex-col gap-3 md:flex-row md:items-center md:justify-between ${compactTransition} ${compactHeader ? 'md:mb-2.5' : 'md:mb-8'}`}>
         <div className="min-w-0">
-          <h1 className="text-2xl md:text-3xl font-bold text-gray-800 dark:text-gray-100 flex items-center gap-2 md:gap-3">
-              <CreditCard className="w-6 h-6 md:w-7 md:h-7 flex-shrink-0 text-indigo-500 dark:text-indigo-400" />
+          <h1 className={`text-2xl font-bold text-gray-800 dark:text-gray-100 flex items-center gap-2 ${compactTransition} ${compactHeader ? 'md:text-lg' : 'md:text-3xl md:gap-3'}`}>
+              <CreditCard className={`w-6 h-6 flex-shrink-0 text-indigo-500 dark:text-indigo-400 ${compactTransition} ${compactHeader ? 'md:w-5 md:h-5' : 'md:w-7 md:h-7'}`} />
               {t.transactions.manageTransactions}
             </h1>
         </div>
@@ -619,7 +630,7 @@ function TransactionsPageInner() {
               dokumen meski tidak boleh mencatat. */}
           <button
             onClick={() => router.push('/transactions/attachments')}
-            className="btn-ghost flex min-h-[44px] items-center justify-center gap-2 px-3 sm:min-h-0 sm:px-4"
+            className={`btn-ghost flex min-h-[44px] items-center justify-center gap-2 px-3 sm:min-h-0 sm:px-4 ${headerActionClass}`}
             title={t.attachmentGallery.navLabel}
             aria-label={t.attachmentGallery.navLabel}
           >
@@ -633,7 +644,7 @@ function TransactionsPageInner() {
             <>
               <button
                 onClick={() => setShowImportModal(true)}
-                className="btn-ghost flex min-h-[44px] items-center justify-center gap-2 px-3 sm:min-h-0 sm:px-4"
+                className={`btn-ghost flex min-h-[44px] items-center justify-center gap-2 px-3 sm:min-h-0 sm:px-4 ${headerActionClass}`}
                 title={t.transactions.importExcel}
                 aria-label={t.transactions.importExcel}
               >
@@ -648,7 +659,7 @@ function TransactionsPageInner() {
                   cukup pilih "untuk apa" + nominal. */}
               <button
                 onClick={() => router.push('/transactions/journal-entry')}
-                className="btn-ghost flex min-h-[44px] items-center justify-center gap-2 whitespace-nowrap px-3 sm:min-h-0 sm:px-4"
+                className={`btn-ghost flex min-h-[44px] items-center justify-center gap-2 whitespace-nowrap px-3 sm:min-h-0 sm:px-4 ${headerActionClass}`}
               >
                 <BookOpen className="h-4 w-4 flex-shrink-0" aria-hidden="true" />
                 {t.transactions.journalEntry}
@@ -656,10 +667,14 @@ function TransactionsPageInner() {
 
               <button
                 onClick={() => window.dispatchEvent(new Event(OPEN_QUICK_ADD_EVENT))}
-                className="btn-primary-glow flex min-h-[44px] flex-1 items-center justify-center gap-2 whitespace-nowrap sm:min-h-0 md:flex-none"
+                className={`btn-primary-glow flex min-h-[44px] flex-1 items-center justify-center whitespace-nowrap sm:min-h-0 md:flex-none md:duration-200 motion-reduce:transition-none ${compactHeader ? 'md:h-8 md:rounded-full md:px-2 md:py-0' : ''}`}
+                title={compactHeader ? t.transactions.addTransaction : undefined}
+                aria-label={t.transactions.addTransaction}
               >
-                <Plus className="h-4 w-4" />
-                {t.transactions.addTransaction}
+                <Plus className="h-4 w-4 flex-shrink-0" />
+                <span className={`ml-2 overflow-hidden ${compactTransition} ${compactHeader ? 'md:ml-0 md:max-w-0 md:opacity-0' : 'md:max-w-[12rem]'}`}>
+                  {t.transactions.addTransaction}
+                </span>
               </button>
             </>
           )}
@@ -806,30 +821,30 @@ function TransactionsPageInner() {
             Filter (Category/Contact/Description/Date) bekerja client-side
             atas subset unsettled — dropdown-nya fungsional, bukan read-only. */}
         {activeView === 'unsettled' && (
-          <div className="md:overflow-auto md:max-h-[70vh]">
-            <TransactionList
-              transactions={filteredUnsettled}
-              loading={loading}
-              onRowClick={setDetailTransaction}
-              onEdit={canManageTransactions ? setEditTransaction : undefined}
-              onDelete={canManageTransactions ? setDeleteTransaction : undefined}
-              highlightAfter={highlightAfter}
-              highlightIds={highlightIds}
-              savedHighlightIds={savedHighlightIds}
-              closedUntilDate={closedUntilDate}
-              contacts={contacts}
-              categoryFilter={unsettledCategoryFilter}
-              onCategoryFilterChange={setUnsettledCategoryFilter}
-              contactFilter={unsettledContactFilter}
-              onContactFilterChange={setUnsettledContactFilter}
-              descriptionSearch={unsettledDescriptionSearch}
-              onDescriptionSearchChange={setUnsettledDescriptionSearch}
-              dateRange={unsettledDateRange}
-              onDateRangeChange={setUnsettledDateRange}
-              hasActiveFilters={hasActiveUnsettledFilters}
-              onResetFilters={resetUnsettledFilters}
-            />
-          </div>
+          <TransactionList
+            scrollClassName={listScrollClass}
+            onScrolledChange={setListScrolled}
+            transactions={filteredUnsettled}
+            loading={loading}
+            onRowClick={setDetailTransaction}
+            onEdit={canManageTransactions ? setEditTransaction : undefined}
+            onDelete={canManageTransactions ? setDeleteTransaction : undefined}
+            highlightAfter={highlightAfter}
+            highlightIds={highlightIds}
+            savedHighlightIds={savedHighlightIds}
+            closedUntilDate={closedUntilDate}
+            contacts={contacts}
+            categoryFilter={unsettledCategoryFilter}
+            onCategoryFilterChange={setUnsettledCategoryFilter}
+            contactFilter={unsettledContactFilter}
+            onContactFilterChange={setUnsettledContactFilter}
+            descriptionSearch={unsettledDescriptionSearch}
+            onDescriptionSearchChange={setUnsettledDescriptionSearch}
+            dateRange={unsettledDateRange}
+            onDateRangeChange={setUnsettledDateRange}
+            hasActiveFilters={hasActiveUnsettledFilters}
+            onResetFilters={resetUnsettledFilters}
+          />
         )}
 
         {/* Transaction List View */}
@@ -916,37 +931,37 @@ function TransactionsPageInner() {
           </div>
         )}
 
-        <div className="md:overflow-auto md:max-h-[70vh]">
-          <TransactionList
-            transactions={tagFilteredTransactions}
-            loading={loading}
-            onRowClick={selectMode ? undefined : setDetailTransaction}
-            onEdit={canManageTransactions && !selectMode ? setEditTransaction : undefined}
-            onDelete={canManageTransactions && !selectMode ? setDeleteTransaction : undefined}
-            selectMode={selectMode}
-            selectedIds={selectedIds}
-            invoicedTransactionIds={invoiceFromTxns.linkedTransactionIds}
-            onToggleSelect={handleToggleSelect}
-            onSelectAll={handleSelectAll}
-            highlightAfter={highlightAfter}
-            highlightIds={highlightIds}
-            savedHighlightIds={savedHighlightIds}
-            categoryFilter={categoryFilter}
-            onCategoryFilterChange={setCategoryFilter}
-            contactFilter={contactFilter}
-            onContactFilterChange={setContactFilter}
-            descriptionSearch={descriptionSearch}
-            onDescriptionSearchChange={setDescriptionSearch}
-            dateRange={dateRange}
-            onDateRangeChange={setDateRange}
-            onEnterSelectMode={canManageTransactions ? handleEnterSelectMode : undefined}
-            closedUntilDate={closedUntilDate}
-            rowOffset={(currentPage - 1) * rowsPerPage}
-            contacts={contacts}
-            hasActiveFilters={hasActiveTransactionFilters}
-            onResetFilters={resetTransactionFilters}
-          />
-        </div>
+        <TransactionList
+          scrollClassName={listScrollClass}
+          onScrolledChange={setListScrolled}
+          transactions={tagFilteredTransactions}
+          loading={loading}
+          onRowClick={selectMode ? undefined : setDetailTransaction}
+          onEdit={canManageTransactions && !selectMode ? setEditTransaction : undefined}
+          onDelete={canManageTransactions && !selectMode ? setDeleteTransaction : undefined}
+          selectMode={selectMode}
+          selectedIds={selectedIds}
+          invoicedTransactionIds={invoiceFromTxns.linkedTransactionIds}
+          onToggleSelect={handleToggleSelect}
+          onSelectAll={handleSelectAll}
+          highlightAfter={highlightAfter}
+          highlightIds={highlightIds}
+          savedHighlightIds={savedHighlightIds}
+          categoryFilter={categoryFilter}
+          onCategoryFilterChange={setCategoryFilter}
+          contactFilter={contactFilter}
+          onContactFilterChange={setContactFilter}
+          descriptionSearch={descriptionSearch}
+          onDescriptionSearchChange={setDescriptionSearch}
+          dateRange={dateRange}
+          onDateRangeChange={setDateRange}
+          onEnterSelectMode={canManageTransactions ? handleEnterSelectMode : undefined}
+          closedUntilDate={closedUntilDate}
+          rowOffset={(currentPage - 1) * rowsPerPage}
+          contacts={contacts}
+          hasActiveFilters={hasActiveTransactionFilters}
+          onResetFilters={resetTransactionFilters}
+        />
 
         {/* Pagination */}
         {!loading && transactions.length > 0 && (
