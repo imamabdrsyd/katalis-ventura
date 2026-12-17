@@ -558,7 +558,7 @@ export default function DashboardPage() {
         {/* Profit / Loss */}
         <motion.div variants={shouldReduceMotion ? undefined : DASHBOARD_ITEM_VARIANTS}>
           <div
-            className="card cursor-pointer flex flex-col group"
+            className="card h-full cursor-pointer flex flex-col group"
             onClick={() => router.push(`/income-statement?startDate=${periodStartStr}&endDate=${periodEndStr}&scrollTo=net-income`)}
           >
             <div className="flex items-start justify-between mb-3">
@@ -593,7 +593,7 @@ export default function DashboardPage() {
               )}
             </div>
             {monthlySeries.netProfit.some((v) => v !== 0) && (
-              <div className={`mt-3 ${summary.netProfit >= 0 ? 'text-emerald-500 dark:text-emerald-400' : 'text-red-500 dark:text-red-400'}`}>
+              <div className={`mt-auto pt-3 ${summary.netProfit >= 0 ? 'text-emerald-500 dark:text-emerald-400' : 'text-red-500 dark:text-red-400'}`}>
                 <Sparkline data={monthlySeries.netProfit} height={28} variant="bar" />
               </div>
             )}
@@ -603,7 +603,7 @@ export default function DashboardPage() {
         {/* Cash Balance */}
         <motion.div variants={shouldReduceMotion ? undefined : DASHBOARD_ITEM_VARIANTS}>
           <div
-            className="card cursor-pointer flex flex-col group"
+            className="card h-full cursor-pointer flex flex-col group"
             onClick={() => router.push('/balance-sheet?focus=cash')}
           >
             <div className="flex items-start justify-between mb-3">
@@ -633,8 +633,9 @@ export default function DashboardPage() {
                 <span className="text-gray-400 dark:text-gray-500"> · {t.dashboard.cashRunway.replace('{n}', String(cashRunwayMonths))}</span>
               )}
             </div>
-            {/* Runway bar: 12 bulan = full */}
-            <div className="mt-3 h-1.5 rounded-full bg-gray-100 dark:bg-gray-700 overflow-hidden">
+            {/* Runway bar: 12 bulan = full — mt-auto agar sejajar bawah dengan kartu lain */}
+            <div className="mt-auto pt-3">
+            <div className="h-1.5 rounded-full bg-gray-100 dark:bg-gray-700 overflow-hidden">
               {!transactionsLoading && cashRunwayMonths !== null && cashRunwayMonths > 0 && (
                 <div
                   className={`h-full rounded-full ${cashRunwayMonths >= 3 ? 'bg-primary-500 dark:bg-primary-400' : 'bg-red-400 dark:bg-red-500'}`}
@@ -642,12 +643,13 @@ export default function DashboardPage() {
                 />
               )}
             </div>
+            </div>
           </div>
         </motion.div>
         {/* Revenue */}
         <motion.div variants={shouldReduceMotion ? undefined : DASHBOARD_ITEM_VARIANTS}>
           <div
-            className="card cursor-pointer flex flex-col group"
+            className="card h-full cursor-pointer flex flex-col group"
             onClick={() => router.push(`/transactions?category=EARN&start=${periodStartStr}&end=${periodEndStr}`)}
           >
             <div className="flex items-start justify-between mb-3">
@@ -685,7 +687,7 @@ export default function DashboardPage() {
               {revenueGrowthData.label && <span className="text-gray-400 dark:text-gray-500"> · {revenueGrowthData.label}</span>}
             </div>
             {monthlySeries.revenue.some((v) => v > 0) && (
-              <div className="mt-3 text-emerald-500 dark:text-emerald-400">
+              <div className="mt-auto pt-3 text-emerald-500 dark:text-emerald-400">
                 <Sparkline data={monthlySeries.revenue} height={28} variant="area" />
               </div>
             )}
@@ -694,7 +696,7 @@ export default function DashboardPage() {
 
         {/* ROI */}
         <motion.div variants={shouldReduceMotion ? undefined : DASHBOARD_ITEM_VARIANTS}>
-          <div className="card flex flex-col group">
+          <div className="card h-full flex flex-col group">
             <div className="flex items-start justify-between mb-3">
               <div className="w-10 h-10 rounded-xl bg-gray-100 dark:bg-gray-700 text-gray-500 dark:text-gray-400 flex items-center justify-center transition-colors duration-200 group-hover:bg-gray-900 group-hover:text-white dark:group-hover:bg-gray-100 dark:group-hover:text-gray-900">
                 <Target className="w-5 h-5" />
@@ -732,7 +734,8 @@ export default function DashboardPage() {
               )}
             </div>
             {/* Progress bar: clamp ke 30% target reference, sebelah kiri zero kalau negatif */}
-            <div className="mt-3 h-1.5 rounded-full bg-gray-100 dark:bg-gray-700 overflow-hidden relative">
+            <div className="mt-auto pt-3">
+            <div className="h-1.5 rounded-full bg-gray-100 dark:bg-gray-700 overflow-hidden relative">
               {!transactionsLoading && (() => {
                 const target = 30; // reference: 30% ROI sebagai full bar
                 const pct = Math.min(100, Math.abs(roi) / target * 100);
@@ -744,6 +747,7 @@ export default function DashboardPage() {
                   />
                 );
               })()}
+            </div>
             </div>
           </div>
         </motion.div>
