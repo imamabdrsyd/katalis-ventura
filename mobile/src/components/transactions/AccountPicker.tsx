@@ -54,10 +54,14 @@ export function AccountPicker({
     EXPENSE: 'Beban',
   };
 
-  const handleSelect = (account: Account) => {
-    onChange(account.id, account.account_code);
+  const close = () => {
     setIsOpen(false);
     setSearch('');
+  };
+
+  const handleSelect = (account: Account) => {
+    onChange(account.id, account.account_code);
+    close();
   };
 
   return (
@@ -88,12 +92,17 @@ export function AccountPicker({
       {error && <Text className="text-xs text-red-600 mt-1">{error}</Text>}
 
       {/* Account Picker Modal */}
-      <Modal visible={isOpen} animationType="slide" presentationStyle="pageSheet">
+      <Modal
+        visible={isOpen}
+        animationType="slide"
+        presentationStyle="pageSheet"
+        onRequestClose={close}
+      >
         <View className="flex-1 bg-white">
           {/* Modal Header */}
           <View className="flex-row items-center justify-between px-6 pt-6 pb-4 border-b border-gray-100">
             <Text className="text-lg font-bold text-gray-900">{label}</Text>
-            <Pressable onPress={() => { setIsOpen(false); setSearch(''); }}>
+            <Pressable onPress={close}>
               <X color="#6b7280" size={24} />
             </Pressable>
           </View>
@@ -117,6 +126,7 @@ export function AccountPicker({
           <FlatList
             data={Object.entries(groupedAccounts)}
             keyExtractor={([type]) => type}
+            keyboardShouldPersistTaps="handled"
             renderItem={({ item: [type, accts] }) => (
               <View className="mb-2">
                 <Text className="px-6 py-2 text-xs font-bold text-gray-500 uppercase bg-gray-50">

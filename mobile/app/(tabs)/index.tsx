@@ -142,7 +142,11 @@ export default function DashboardScreen() {
               renderItem={({ item }) => {
                 const isInflow = item.category === 'EARN';
                 return (
-                  <Pressable onPress={() => router.push(`/(tabs)/transactions/${item.id}`)}>
+                  <Pressable
+                    onPress={() =>
+                      router.push(`/(tabs)/transactions/${item.id}`, { withAnchor: true })
+                    }
+                  >
                     <Card className="p-4 mb-2">
                       <View className="flex-row items-center justify-between">
                         <View className="flex-1 mr-3">
@@ -181,7 +185,7 @@ export default function DashboardScreen() {
       </ScrollView>
 
       {/* FAB - Add Transaction */}
-      <Link href="/(tabs)/transactions/add" asChild>
+      <Link href="/(tabs)/transactions/add" withAnchor asChild>
         <Pressable className="absolute bottom-6 right-6 w-14 h-14 bg-blue-600 rounded-full shadow-lg items-center justify-center">
           <Plus color="white" size={24} />
         </Pressable>

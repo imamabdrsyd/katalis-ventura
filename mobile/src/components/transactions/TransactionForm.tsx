@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/Button';
 import { CurrencyInput } from '@/components/ui/CurrencyInput';
 import { AccountPicker } from './AccountPicker';
 import { formatDateInput } from '@/lib/formatters';
+import { detectCategory } from '@shared/accounting';
 import type { Account, TransactionCategory } from '@shared/types';
 
 interface TransactionFormData {
@@ -41,6 +42,18 @@ const CATEGORIES: { value: TransactionCategory; label: string; desc: string; col
   { value: 'FIN', label: 'Financing', desc: 'Pinjaman, modal', color: 'bg-pink-500' },
 ];
 
+/** The category these accounts stand for, or null when they do not settle it. */
+function categoryOf(debit?: Account, credit?: Account): TransactionCategory | null {
+  if (!debit || !credit) return null;
+  const category = detectCategory(debit.account_code, credit.account_code, debit, credit);
+  // detectCategory also answers OPEX for pairs it does not know, e.g. declaring a dividend
+  const hasExpense = debit.account_type === 'EXPENSE' || credit.account_type === 'EXPENSE';
+  return category === 'OPEX' && !hasExpense ? null : category;
+}
+
+const categoryLabel = (category: TransactionCategory) =>
+  CATEGORIES.find((c) => c.value === category)?.label;
+
 export function TransactionForm({
   accounts,
   initialData,
@@ -64,6 +77,15 @@ export function TransactionForm({
 
   const [errors, setErrors] = useState<Partial<Record<keyof TransactionFormData, string>>>({});
   const [showDatePicker, setShowDatePicker] = useState(false);
+
+  // Profit is calculated from the category, so it follows the accounts, as on the web
+  const accountCategory = categoryOf(
+    accounts.find((a) => a.id === formData.debit_account_id),
+    accounts.find((a) => a.id === formData.credit_account_id)
+  );
+  useEffect(() => {
+    if (accountCategory) setFormData((prev) => ({ ...prev, category: accountCategory }));
+  }, [accountCategory]);
 
   const updateField = <K extends keyof TransactionFormData>(
     key: K,
@@ -98,7 +120,10 @@ export function TransactionForm({
   };
 
   const handleSubmit = async () => {
-    if (!validate()) return;
+    if (!validate()) {
+      Alert.alert('Belum lengkap', 'Cek lagi isian yang bertanda merah.');
+      return;
+    }
 
     try {
       await onSubmit(formData);
@@ -118,7 +143,12 @@ export function TransactionForm({
           : 'Nama Vendor';
 
   return (
-    <ScrollView className="flex-1 bg-white" contentContainerStyle={{ paddingBottom: 40 }}>
+    <ScrollView
+      className="flex-1 bg-white"
+      contentContainerStyle={{ paddingBottom: 40 }}
+      keyboardShouldPersistTaps="handled"
+      automaticallyAdjustKeyboardInsets
+    >
       <View className="px-6 py-6">
         {/* Category Selection */}
         <Text className="text-sm font-semibold text-gray-900 mb-3">Kategori Transaksi</Text>
@@ -152,7 +182,7 @@ export function TransactionForm({
         {/* Date Picker */}
         <Text className="text-sm font-semibold text-gray-900 mb-2">Tanggal</Text>
         <Pressable
-          onPress={() => setShowDatePicker(true)}
+          onPress={() => setShowDatePicker((shown) => !shown)}
           className={`flex-row items-center px-3 py-3 border rounded-lg mb-4 ${
             errors.date ? 'border-red-300' : 'border-gray-300'
           }`}
@@ -168,7 +198,8 @@ export function TransactionForm({
             mode="date"
             display={Platform.OS === 'ios' ? 'spinner' : 'default'}
             onChange={(_, selectedDate) => {
-              setShowDatePicker(Platform.OS !== 'ios');
+              // Android: a dialog that closes itself. iOS: a wheel that stays until the next tap
+              setShowDatePicker(Platform.OS === 'ios');
               if (selectedDate) {
                 updateField('date', formatDateInput(selectedDate));
               }
@@ -228,7 +259,7 @@ export function TransactionForm({
               label="Akun Debit (Dr)"
               accounts={accounts}
               value={formData.debit_account_id}
-              onChange={(id, code) => updateField('debit_account_id', id)}
+              onChange={(id) => updateField('debit_account_id', id)}
               error={errors.debit_account_id}
             />
 
@@ -236,9 +267,21 @@ export function TransactionForm({
               label="Akun Kredit (Cr)"
               accounts={accounts}
               value={formData.credit_account_id}
-              onChange={(id, code) => updateField('credit_account_id', id)}
+              onChange={(id) => updateField('credit_account_id', id)}
               error={errors.credit_account_id}
             />
+
+            {accountCategory && (
+              <Text
+                className={`text-xs mb-4 ${
+                  formData.category === accountCategory ? 'text-gray-500' : 'text-amber-700'
+                }`}
+              >
+                {formData.category === accountCategory
+                  ? `Kategori mengikuti akun: ${categoryLabel(accountCategory)}`
+                  : `Akun ini biasanya masuk ${categoryLabel(accountCategory)}, bukan ${categoryLabel(formData.category)}. Kategori yang salah membuat Laba Rugi ikut salah.`}
+              </Text>
+            )}
           </>
         )}
 
@@ -287,7 +330,7 @@ export function TransactionForm({
           </View>
           <View className="flex-1">
             <Button onPress={handleSubmit} loading={saving}>
-              {isEditing ? 'Simpan Perubahan' : 'Tambah Transaksi'}
+              {isEditing ? 'Simpan Perubahan' : 'Simpan'}
             </Button>
           </View>
         </View>

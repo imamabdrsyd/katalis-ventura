@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { fetchReportInputs } from '@/lib/ledger';
+import { fetchReportInputs, useLedgerRevision } from '@/lib/ledger';
 import { formatDateInput } from '@/lib/formatters';
 import {
   calculateFinancialSummary,
@@ -33,6 +33,7 @@ export function useDashboard(businessId: string, year: number, month?: number): 
   const [categoryCounts, setCategoryCounts] = useState<Record<string, number>>({});
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<Error | null>(null);
+  const revision = useLedgerRevision();
 
   useEffect(() => {
     if (!businessId) {
@@ -42,12 +43,14 @@ export function useDashboard(businessId: string, year: number, month?: number): 
       return;
     }
 
+    let current = true; // false once a newer load has started
     const fetchData = async () => {
       try {
         setIsLoading(true);
 
         const { transactions: allTxs, accounts, capital, operationsStartDate } =
           await fetchReportInputs(businessId);
+        if (!current) return;
 
         // Calculate date range
         const startDate = formatDateInput(new Date(year, month ?? 0, 1));
@@ -79,14 +82,17 @@ export function useDashboard(businessId: string, year: number, month?: number): 
         setCategoryCounts(counts);
         setError(null);
       } catch (err) {
-        setError(err instanceof Error ? err : new Error('Unknown error'));
+        if (current) setError(err instanceof Error ? err : new Error('Unknown error'));
       } finally {
-        setIsLoading(false);
+        if (current) setIsLoading(false);
       }
     };
 
     fetchData();
-  }, [businessId, year, month]);
+    return () => {
+      current = false;
+    };
+  }, [businessId, year, month, revision]);
 
   return {
     transactions,

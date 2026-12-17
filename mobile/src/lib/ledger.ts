@@ -1,3 +1,4 @@
+import { useSyncExternalStore } from 'react';
 import { supabase } from '@/lib/supabase';
 import { fetchAllRows, newestFirst } from '@shared/fetchAllRows';
 import type { Account, Transaction } from '@shared/types';
@@ -48,5 +49,26 @@ export async function fetchReportInputs(businessId: string) {
     accounts: accounts.data as Account[],
     capital: (business.data.capital_investment ?? 0) as number,
     operationsStartDate: business.data.operations_start_date as string | null,
+  };
+}
+
+let revision = 0;
+const listeners = new Set<() => void>();
+
+/** Call after every write: screens stay mounted behind the tabs and would keep old numbers. */
+export function notifyLedgerChanged() {
+  revision += 1;
+  listeners.forEach((listener) => listener());
+}
+
+/** Changes after every write. As an effect dependency it reloads the screen. */
+export function useLedgerRevision(): number {
+  return useSyncExternalStore(subscribe, () => revision);
+}
+
+function subscribe(listener: () => void) {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
   };
 }

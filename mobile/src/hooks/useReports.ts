@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { fetchReportInputs } from '@/lib/ledger';
+import { fetchReportInputs, useLedgerRevision } from '@/lib/ledger';
 import {
   calculateIncomeStatementMetrics,
   calculateBalanceSheet,
@@ -42,6 +42,7 @@ export function useReports(
   const [cashFlow, setCashFlow] = useState<CashFlowData | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<Error | null>(null);
+  const revision = useLedgerRevision();
 
   useEffect(() => {
     if (!businessId || !startDate || !endDate) {
@@ -49,11 +50,13 @@ export function useReports(
       return;
     }
 
+    let current = true; // false once a newer load has started
     const fetchReportData = async () => {
       try {
         setIsLoading(true);
 
         const { transactions: allTxs, accounts, capital } = await fetchReportInputs(businessId);
+        if (!current) return;
 
         // Filter by date range
         const filtered = filterTransactionsByDateRange(allTxs, startDate, endDate);
@@ -78,14 +81,17 @@ export function useReports(
         setCashFlow(cf);
         setError(null);
       } catch (err) {
-        setError(err instanceof Error ? err : new Error('Unknown error'));
+        if (current) setError(err instanceof Error ? err : new Error('Unknown error'));
       } finally {
-        setIsLoading(false);
+        if (current) setIsLoading(false);
       }
     };
 
     fetchReportData();
-  }, [businessId, startDate, endDate]);
+    return () => {
+      current = false;
+    };
+  }, [businessId, startDate, endDate, revision]);
 
   return {
     incomeStatement,
