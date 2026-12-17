@@ -19,6 +19,7 @@
  */
 
 import { createClient } from '@/lib/supabase';
+import { fetchAllRows } from '@/lib/api/fetchAllRows';
 import { accumulateDividendsByOwner, calculateBalanceSheet, calculateCapTable } from '@/lib/calculations';
 import type { Account, Business, CatalogItem, JournalLine, Transaction } from '@/types';
 import type { VentureLedgerEvent, VentureSnapshot } from '@/lib/assetConsole';
@@ -173,25 +174,30 @@ async function loadTargetLedger(
 ): Promise<{ business: Business | null; transactions: Transaction[]; accounts: Account[]; managerName: string }> {
   const supabase = createClient();
 
-  const [businessRes, txRes, accRes] = await Promise.all([
+  const [businessRes, transactions, accRes] = await Promise.all([
     supabase.from('businesses').select('*').eq('id', businessId).maybeSingle(),
-    supabase
-      .from('transactions')
-      .select(
-        `
-        *,
-        debit_account:accounts!transactions_debit_account_id_fkey(*),
-        credit_account:accounts!transactions_credit_account_id_fkey(*),
-        journal_lines(*, account:accounts(*))
-      `
-      )
-      .eq('business_id', businessId)
-      .is('deleted_at', null),
+    fetchAllRows((afterId) =>
+      supabase
+        .from('transactions')
+        .select(
+          `
+          *,
+          debit_account:accounts!transactions_debit_account_id_fkey(*),
+          credit_account:accounts!transactions_credit_account_id_fkey(*),
+          journal_lines(*, account:accounts(*))
+        `,
+          { count: 'exact' }
+        )
+        .eq('business_id', businessId)
+        .is('deleted_at', null)
+        .gt('id', afterId)
+        .order('id')
+        .overrideTypes<Transaction[], { merge: false }>()
+    ),
     supabase.from('accounts').select('*').eq('business_id', businessId),
   ]);
 
   if (businessRes.error) throw new Error(businessRes.error.message);
-  if (txRes.error) throw new Error(txRes.error.message);
   if (accRes.error) throw new Error(accRes.error.message);
 
   const business = (businessRes.data as Business | null) ?? null;
@@ -199,7 +205,7 @@ async function loadTargetLedger(
 
   return {
     business,
-    transactions: (txRes.data ?? []) as Transaction[],
+    transactions,
     accounts: (accRes.data ?? []) as Account[],
     managerName,
   };

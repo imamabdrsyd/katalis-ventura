@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { badRequest, forbidden, unauthorized } from '@/lib/api/server/responses';
 import { canManageBusiness, getAuthenticatedUser, createServerClient } from '@/lib/supabase-server';
 import { assertPeriodOpen } from '@/lib/api/server/periodLock';
+import { fetchAllRows, newestFirst } from '@/lib/api/fetchAllRows';
 import { createTransactionSchema, createMultiLineTransactionSchema, businessIdSchema } from '@/lib/validations';
 import { normalizeCurrencyFields } from '@/lib/currency';
 
@@ -29,25 +30,22 @@ export async function GET(request: NextRequest) {
     const supabase = await createServerClient();
 
     // RLS will enforce that user can only access businesses they belong to
-    const { data, error } = await supabase
-      .from('transactions')
-      .select(`
-        *,
-        debit_account:accounts!transactions_debit_account_id_fkey(*),
-        credit_account:accounts!transactions_credit_account_id_fkey(*),
-        journal_lines(*, account:accounts(*))
-      `)
-      .eq('business_id', parsed.data)
-      .is('deleted_at', null)
-      .order('date', { ascending: false })
-      .order('created_at', { ascending: false });
+    const data = await fetchAllRows((afterId) =>
+      supabase
+        .from('transactions')
+        .select(`
+          *,
+          debit_account:accounts!transactions_debit_account_id_fkey(*),
+          credit_account:accounts!transactions_credit_account_id_fkey(*),
+          journal_lines(*, account:accounts(*))
+        `, { count: 'exact' })
+        .eq('business_id', parsed.data)
+        .is('deleted_at', null)
+        .gt('id', afterId)
+        .order('id')
+    );
 
-    if (error) {
-      console.error('Error fetching transactions:', error);
-      return NextResponse.json({ error: error.message }, { status: 500 });
-    }
-
-    return NextResponse.json({ data });
+    return NextResponse.json({ data: data.sort(newestFirst) });
   } catch (error) {
     console.error('Transactions GET error:', error);
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 });

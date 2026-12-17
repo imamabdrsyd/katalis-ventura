@@ -1,4 +1,6 @@
 import { createAdminClient } from '@/lib/supabase-server';
+import { fetchAllRows } from '@/lib/api/fetchAllRows';
+import { fetchPostedTransactions } from '@/lib/api/server/postedTransactions';
 import { sendMessage, sendChatAction } from './api';
 import {
   formatBalanceSummary,
@@ -10,7 +12,7 @@ import { TelegramUser } from './types';
 import { buildFinancialContext } from '@/lib/ai/financialContext';
 import { generateText } from '@/lib/ai/provider';
 import { CHAT_SYSTEM_PROMPT } from '@/lib/ai/prompts';
-import type { Transaction, Account } from '@/types';
+import type { Account } from '@/types';
 
 export async function handleStartCommand(
   chatId: number,
@@ -131,6 +133,12 @@ export async function handleLinkWithToken(
   );
 }
 
+/** Ledger gagal dibaca penuh → null, supaya bot tidak membalas angka yang tidak lengkap. */
+function logFetchError(err: unknown): null {
+  console.error('[telegram/commands] gagal mengambil transaksi:', err);
+  return null;
+}
+
 export async function handleSaldoCommand(chatId: number): Promise<void> {
   const admin = createAdminClient();
 
@@ -158,12 +166,17 @@ export async function handleSaldoCommand(chatId: number): Promise<void> {
     .single();
 
   // Fetch semua transaksi aktif bisnis ini
-  const { data: transactions } = await admin
-    .from('active_transactions')
-    .select('category, amount')
-    .eq('business_id', conn.default_business_id)
-    // Kolom view selalu nullable di tipe hasil generate; di tabel asalnya NOT NULL.
-    .overrideTypes<{ category: string; amount: number }[], { merge: false }>();
+  const businessId = conn.default_business_id;
+  const transactions = await fetchAllRows((afterId) =>
+    admin
+      .from('active_transactions')
+      .select('id, category, amount', { count: 'exact' })
+      .eq('business_id', businessId)
+      .gt('id', afterId)
+      .order('id')
+      // Kolom view selalu nullable di tipe hasil generate; di tabel asalnya NOT NULL.
+      .overrideTypes<{ id: string; category: string; amount: number }[], { merge: false }>()
+  ).catch(logFetchError);
 
   if (!transactions) {
     await sendMessage(chatId, 'Gagal mengambil data transaksi.');
@@ -297,28 +310,21 @@ export async function handleTanyaCommand(chatId: number, question: string): Prom
   await sendChatAction(chatId, 'typing');
 
   // Fetch business + accounts + transaksi (join relasi, sama dgn /api/ai/chat)
-  const [{ data: business }, { data: accounts }, { data: transactions }] = await Promise.all([
+  const [{ data: business }, { data: accounts }, transactions] = await Promise.all([
     admin.from('businesses').select('business_name, business_sector').eq('id', conn.default_business_id).single(),
     admin.from('accounts').select('*').eq('business_id', conn.default_business_id),
-    admin
-      .from('transactions')
-      .select(`
-        *,
-        debit_account:accounts!transactions_debit_account_id_fkey(*),
-        credit_account:accounts!transactions_credit_account_id_fkey(*),
-        journal_lines(*, account:accounts(*))
-      `)
-      .eq('business_id', conn.default_business_id)
-      .is('deleted_at', null)
-      .or('status.is.null,status.eq.posted')
-      .order('date', { ascending: false })
-      .limit(3000),
+    fetchPostedTransactions(admin, conn.default_business_id).catch(logFetchError),
   ]);
+
+  if (!transactions) {
+    await sendMessage(chatId, 'Gagal mengambil data transaksi.');
+    return;
+  }
 
   const financialContext = buildFinancialContext(
     business?.business_name ?? 'Bisnis',
     business?.business_sector ?? '',
-    (transactions ?? []) as unknown as Transaction[],
+    transactions,
     (accounts ?? []) as unknown as Account[],
     new Date()
   );

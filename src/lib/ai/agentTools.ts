@@ -16,6 +16,8 @@
  */
 
 import { createServerClient } from '@/lib/supabase-server';
+import { fetchAllRows } from '@/lib/api/fetchAllRows';
+import { fetchPostedTransactions } from '@/lib/api/server/postedTransactions';
 import {
   calculateCapTable,
   calculateFinancialSummary,
@@ -356,21 +358,7 @@ async function handleGetFinancialSummary(
   const startDate = args.start_date as string;
   const endDate = args.end_date as string;
 
-  const { data: transactions } = await supabase
-    .from('transactions')
-    .select(`
-      *,
-      debit_account:accounts!transactions_debit_account_id_fkey(*),
-      credit_account:accounts!transactions_credit_account_id_fkey(*),
-      journal_lines(*, account:accounts(*))
-    `)
-    .eq('business_id', businessId)
-    .is('deleted_at', null)
-    .or('status.is.null,status.eq.posted')
-    .gte('date', startDate)
-    .lte('date', endDate);
-
-  const txs = (transactions ?? []) as unknown as Transaction[];
+  const txs = await fetchPostedTransactions(supabase, businessId, { from: startDate, to: endDate });
   const filtered = filterTransactionsByDateRange(txs, startDate, endDate);
   const s = calculateFinancialSummary(filtered);
 
@@ -418,18 +406,22 @@ async function handleGetContacts(
   // Untuk tiap kontak, hitung total transaksi berdasar name match.
   // meta dibutuhkan untuk memisahkan pelunasan piutang (SETTLE) dari nominal lain
   // supaya total per kontak tidak double-count piutang + pelunasannya.
-  const { data: txSummary } = await supabase
-    .from('transactions')
-    .select('name, amount, category, meta')
-    .eq('business_id', businessId)
-    .is('deleted_at', null)
-    .or('status.is.null,status.eq.posted');
+  const txSummary = await fetchAllRows((afterId) =>
+    supabase
+      .from('transactions')
+      .select('id, name, amount, category, meta', { count: 'exact' })
+      .eq('business_id', businessId)
+      .is('deleted_at', null)
+      .or('status.is.null,status.eq.posted')
+      .gt('id', afterId)
+      .order('id')
+  );
 
   const txsByName = new Map<
     string,
     { total: number; settlementTotal: number; count: number; categories: Set<string> }
   >();
-  for (const tx of (txSummary ?? []) as { name: string; amount: number; category: string; meta: unknown }[]) {
+  for (const tx of txSummary) {
     const key = tx.name.toLowerCase();
     const existing =
       txsByName.get(key) ?? { total: 0, settlementTotal: 0, count: 0, categories: new Set() };
@@ -482,7 +474,7 @@ async function handleGetBusinessInfo(businessId: string): Promise<unknown> {
     { data: business, error: businessError },
     { data: roles, error: rolesError },
     { data: equityAccounts, error: accountsError },
-    { data: equityTxs, error: transactionsError },
+    equityTxs,
   ] = await Promise.all([
     supabase
       .from('businesses')
@@ -503,31 +495,34 @@ async function handleGetBusinessInfo(businessId: string): Promise<unknown> {
       .eq('business_id', businessId)
       .eq('account_type', 'EQUITY')
       .order('account_code', { ascending: true }),
-    supabase
-      .from('transactions')
-      .select(`
-        id, date, name, description, notes, amount, category,
-        is_double_entry, is_multi_line, deleted_at,
-        debit_account:accounts!transactions_debit_account_id_fkey(
-          id, account_code, account_name, account_type, is_stock, is_dividend
-        ),
-        credit_account:accounts!transactions_credit_account_id_fkey(
-          id, account_code, account_name, account_type, is_stock, is_dividend
-        ),
-        journal_lines(
-          debit_amount, credit_amount,
-          account:accounts(id, account_code, account_name, account_type, is_stock, is_dividend)
-        )
-      `)
-      .eq('business_id', businessId)
-      .is('deleted_at', null)
-      .or('status.is.null,status.eq.posted'),
+    fetchAllRows((afterId) =>
+      supabase
+        .from('transactions')
+        .select(`
+          id, date, name, description, notes, amount, category,
+          is_double_entry, is_multi_line, deleted_at,
+          debit_account:accounts!transactions_debit_account_id_fkey(
+            id, account_code, account_name, account_type, is_stock, is_dividend
+          ),
+          credit_account:accounts!transactions_credit_account_id_fkey(
+            id, account_code, account_name, account_type, is_stock, is_dividend
+          ),
+          journal_lines(
+            debit_amount, credit_amount,
+            account:accounts(id, account_code, account_name, account_type, is_stock, is_dividend)
+          )
+        `, { count: 'exact' })
+        .eq('business_id', businessId)
+        .is('deleted_at', null)
+        .or('status.is.null,status.eq.posted')
+        .gt('id', afterId)
+        .order('id')
+    ),
   ]);
 
   if (businessError) throw new Error(businessError.message);
   if (rolesError) throw new Error(rolesError.message);
   if (accountsError) throw new Error(accountsError.message);
-  if (transactionsError) throw new Error(transactionsError.message);
 
   type BusinessRoleRow = { user_id: string; role: string; joined_at: string | null };
   type EquityAccountRow = {
@@ -596,7 +591,7 @@ async function handleGetBusinessInfo(businessId: string): Promise<unknown> {
     });
   }
 
-  const transactions = (equityTxs ?? []) as unknown as Transaction[];
+  const transactions = equityTxs as unknown as Transaction[];
   const capTable = calculateCapTable(transactions);
   const investedCapital = calculateInvestedCapital(
     transactions,

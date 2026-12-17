@@ -17,12 +17,13 @@
 import { NextRequest } from 'next/server';
 import { z } from 'zod';
 import { createServerClient, getAuthenticatedUser, getBusinessRoleForUser } from '@/lib/supabase-server';
+import { fetchPostedTransactions } from '@/lib/api/server/postedTransactions';
 import { buildFinancialContext } from '@/lib/ai/financialContext';
 import { buildAgentSystemPrompt, type FinancialPersona } from '@/lib/ai/financialPersonas';
 import { routeIntent } from '@/lib/ai/intent';
 import { TOOL_DEFINITIONS, executeTool, type NavigateAction } from '@/lib/ai/agentTools';
 import { getVertexTokenAndProject } from '@/lib/ai/vertexAuth';
-import type { Transaction, Account } from '@/types';
+import type { Account } from '@/types';
 
 const bodySchema = z.object({
   business_id: z.string().uuid(),
@@ -214,23 +215,16 @@ ATURAN PENTING:
 
   if (route.isFinancial) {
     // Fetch business context (paralel)
-    const [{ data: business }, { data: accounts }, { data: transactions }] = await Promise.all([
+    const [{ data: business }, { data: accounts }, transactions] = await Promise.all([
       supabase.from('businesses').select('business_name, business_sector').eq('id', business_id).single(),
       supabase.from('accounts').select('*').eq('business_id', business_id),
-      supabase
-        .from('transactions')
-        .select(`*, debit_account:accounts!transactions_debit_account_id_fkey(*), credit_account:accounts!transactions_credit_account_id_fkey(*), journal_lines(*, account:accounts(*))`)
-        .eq('business_id', business_id)
-        .is('deleted_at', null)
-        .or('status.is.null,status.eq.posted')
-        .order('date', { ascending: false })
-        .limit(3000),
+      fetchPostedTransactions(supabase, business_id),
     ]);
 
     financialContext = buildFinancialContext(
       business?.business_name ?? 'Bisnis',
       business?.business_sector ?? '',
-      (transactions ?? []) as unknown as Transaction[],
+      transactions,
       (accounts ?? []) as unknown as Account[],
       new Date()
     );

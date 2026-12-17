@@ -7,6 +7,7 @@
  */
 
 import { createClient } from '@/lib/supabase';
+import { fetchAllRows } from '@/lib/api/fetchAllRows';
 import type { CatalogItem, Transaction } from '@/types';
 import { buildAssetHoldings, summarizeHoldings, type AssetConsoleSummary, type AssetHolding } from '@/lib/assetConsole';
 import { getVentureSnapshots } from '@/lib/api/venture';
@@ -48,23 +49,23 @@ export async function getAssetTransactions(
   if (instrumentIds.length === 0) return [];
 
   const supabase = createClient();
-  const { data, error } = await supabase
-    .from('transactions')
-    .select(`
-      *,
-      debit_account:accounts!transactions_debit_account_id_fkey(*),
-      credit_account:accounts!transactions_credit_account_id_fkey(*),
-      journal_lines(*, account:accounts(*))
-    `)
-    .eq('business_id', businessId)
-    .eq('status', 'posted')
-    .is('deleted_at', null)
-    .in('meta->catalog_item->>id', instrumentIds)
-    .order('date', { ascending: true })
-    .order('created_at', { ascending: true });
-
-  if (error) throw new Error(error.message);
-  return (data ?? []) as Transaction[];
+  return fetchAllRows((afterId) =>
+    supabase
+      .from('transactions')
+      .select(`
+        *,
+        debit_account:accounts!transactions_debit_account_id_fkey(*),
+        credit_account:accounts!transactions_credit_account_id_fkey(*),
+        journal_lines(*, account:accounts(*))
+      `, { count: 'exact' })
+      .eq('business_id', businessId)
+      .eq('status', 'posted')
+      .is('deleted_at', null)
+      .in('meta->catalog_item->>id', instrumentIds)
+      .gt('id', afterId)
+      .order('id')
+      .overrideTypes<Transaction[], { merge: false }>()
+  );
 }
 
 /** Satu panggilan untuk seluruh halaman Asset Console. */

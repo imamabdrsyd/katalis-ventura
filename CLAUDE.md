@@ -31,6 +31,7 @@
 - Selalu gunakan `supabase.auth.getUser()` bukan `getSession()` untuk verifikasi auth
 - Ketiga client diberi tipe `Database` dari `src/types/database.types.ts` (hasil generate — jangan disunting manual). **Setelah setiap migrasi, generate ulang** (Supabase MCP `generate_typescript_types`) supaya nama kolom & nullability di insert/update tetap terperiksa
 - Hasil query yang dipetakan ke tipe domain di `src/types/index.ts` (enum lebih sempit, JSON terstruktur, kolom view yang selalu nullable) pakai `.overrideTypes<T, { merge: false }>()`, bukan `as T`
+- Supabase memotong tiap response di 1000 baris **tanpa error**, dan `.limit()` yang lebih besar tidak menaikkannya. Query yang hasilnya dijumlah (laporan, saldo) atau dipakai cek duplikat **wajib** lewat `fetchAllRows()` dari `@/lib/api/fetchAllRows`; ledger posted di server lewat `fetchPostedTransactions()` dari `@/lib/api/server/postedTransactions`
 
 ## Struktur Route
 

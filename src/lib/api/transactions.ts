@@ -1,6 +1,7 @@
 import { createClient } from '@/lib/supabase';
 import type { Transaction, TransactionCategory, TransactionStatus, TransactionMeta, JournalLineInput } from '@/types';
 import { apiFetch } from './_fetchHelper';
+import { fetchAllRows, newestFirst } from './fetchAllRows';
 
 export interface TransactionInsert {
   business_id: string;
@@ -143,10 +144,6 @@ async function resolveCatalogNames(rows: Transaction[]): Promise<Transaction[]> 
   });
 }
 
-// Get all transactions for a business (used by dashboard & reports that need full dataset)
-/** Batas baris per response PostgREST — pengambilan penuh wajib dipaginasi. */
-const EXPORT_PAGE_SIZE = 1000;
-
 export interface TransactionExportFilters {
   /** Inklusif, format YYYY-MM-DD. */
   dateFrom?: string;
@@ -154,18 +151,6 @@ export interface TransactionExportFilters {
   status?: TransactionStatus;
 }
 
-/**
- * Ambil SELURUH transaksi sebuah bisnis untuk keperluan ekspor.
- *
- * Beda dari `getTransactions()`: di sini paginasinya eksplisit. Response
- * PostgREST terpotong di 1000 baris, dan bisnis dengan ribuan transaksi akan
- * menghasilkan file ekspor yang tampak sukses padahal tidak lengkap — persis
- * jenis kegagalan yang paling sulit disadari pada fitur backup.
- *
- * `.order('date')` + `.order('id')` menjaga halaman tetap stabil: tanpa kunci
- * pemecah seri yang unik, dua baris bertanggal sama boleh berpindah urutan
- * antar halaman sehingga ada yang terlewat atau terhitung dua kali.
- */
 /**
  * Hitung transaksi yang cocok dengan filter ekspor, tanpa menarik datanya.
  *
@@ -194,14 +179,14 @@ export async function countTransactionsForExport(
   return count ?? 0;
 }
 
-export async function getTransactionsForExport(
+/** Transaksi lengkap dengan kontak, akun & baris jurnalnya. Hasilnya urut `id`. */
+function fetchTransactions(
   businessId: string,
   filters: TransactionExportFilters = {}
 ): Promise<Transaction[]> {
   const supabase = createClient();
-  const rows: Transaction[] = [];
 
-  for (let offset = 0; ; offset += EXPORT_PAGE_SIZE) {
+  return fetchAllRows((afterId) => {
     let query = supabase
       .from('transactions')
       .select(`
@@ -210,28 +195,32 @@ export async function getTransactionsForExport(
         debit_account:accounts!transactions_debit_account_id_fkey(*),
         credit_account:accounts!transactions_credit_account_id_fkey(*),
         journal_lines(*, account:accounts(*))
-      `)
+      `, { count: 'exact' })
       .eq('business_id', businessId)
-      .is('deleted_at', null);
+      .is('deleted_at', null)
+      .gt('id', afterId);
 
     if (filters.dateFrom) query = query.gte('date', filters.dateFrom);
     if (filters.dateTo) query = query.lte('date', filters.dateTo);
     if (filters.status) query = query.eq('status', filters.status);
 
-    const { data, error } = await query
-      .order('date', { ascending: true })
-      .order('id', { ascending: true })
-      .range(offset, offset + EXPORT_PAGE_SIZE - 1)
-      .overrideTypes<Transaction[], { merge: false }>();
+    return query.order('id').overrideTypes<Transaction[], { merge: false }>();
+  });
+}
 
-    if (error) throw new Error(error.message);
-    if (!data || data.length === 0) break;
+/** Seluruh transaksi sebuah bisnis, terbaru dulu — sumber data dashboard & laporan. */
+export async function getTransactions(businessId: string): Promise<Transaction[]> {
+  const rows = await fetchTransactions(businessId);
+  return resolveCatalogNames(rows.sort(newestFirst));
+}
 
-    rows.push(...data);
-    if (data.length < EXPORT_PAGE_SIZE) break;
-  }
-
-  return resolveCatalogNames(rows);
+/** Seluruh transaksi yang cocok dengan filter ekspor, terlama dulu. */
+export async function getTransactionsForExport(
+  businessId: string,
+  filters: TransactionExportFilters = {}
+): Promise<Transaction[]> {
+  const rows = await fetchTransactions(businessId, filters);
+  return resolveCatalogNames(rows.sort((a, b) => newestFirst(b, a)));
 }
 
 /** Baris ramping untuk Galeri Lampiran — hanya kolom yang dipakai kartu galeri. */
@@ -239,8 +228,6 @@ export type TransactionAttachmentRow = Pick<
   Transaction,
   'id' | 'date' | 'name' | 'description' | 'amount' | 'category' | 'currency_code' | 'meta'
 >;
-
-const ATTACHMENT_PAGE_SIZE = 500;
 
 /**
  * Ambil seluruh transaksi yang PUNYA lampiran, untuk halaman Galeri Lampiran
@@ -255,56 +242,27 @@ const ATTACHMENT_PAGE_SIZE = 500;
  *   PostgREST supaya transaksi tanpa lampiran (mayoritas) tidak pernah ikut
  *   terkirim. Baris dengan `attachments: []` masih lolos filter dan dibuang di
  *   sisi klien — murah, karena jumlahnya kecil.
- * - **Paginasi eksplisit.** Response PostgREST terpotong di 1000 baris; galeri
- *   yang diam-diam kehilangan lampiran lama adalah kegagalan yang sulit
- *   disadari. `date` + `id` dipakai bersama supaya urutan halaman stabil.
+ * - **Lewat `fetchAllRows`.** Response PostgREST terpotong di 1000 baris; galeri
+ *   yang diam-diam kehilangan lampiran lama adalah kegagalan yang sulit disadari.
  */
 export async function getTransactionsWithAttachments(
   businessId: string
 ): Promise<TransactionAttachmentRow[]> {
   const supabase = createClient();
-  const rows: TransactionAttachmentRow[] = [];
 
-  for (let offset = 0; ; offset += ATTACHMENT_PAGE_SIZE) {
-    const { data, error } = await supabase
+  const rows = await fetchAllRows((afterId) =>
+    supabase
       .from('transactions')
-      .select('id, date, name, description, amount, category, currency_code, meta')
+      .select('id, date, name, description, amount, category, currency_code, meta', { count: 'exact' })
       .eq('business_id', businessId)
       .is('deleted_at', null)
       .or('meta->attachments.not.is.null,meta->attachment.not.is.null')
-      .order('date', { ascending: false })
-      .order('id', { ascending: false })
-      .range(offset, offset + ATTACHMENT_PAGE_SIZE - 1);
+      .gt('id', afterId)
+      .order('id')
+      .overrideTypes<TransactionAttachmentRow[], { merge: false }>()
+  );
 
-    if (error) throw new Error(error.message);
-    if (!data || data.length === 0) break;
-
-    rows.push(...(data as TransactionAttachmentRow[]));
-    if (data.length < ATTACHMENT_PAGE_SIZE) break;
-  }
-
-  return rows;
-}
-
-export async function getTransactions(businessId: string): Promise<Transaction[]> {
-  const supabase = createClient();
-  const { data, error } = await supabase
-    .from('transactions')
-    .select(`
-      *,
-      contact:business_contacts!transactions_contact_id_fkey(*),
-      debit_account:accounts!transactions_debit_account_id_fkey(*),
-      credit_account:accounts!transactions_credit_account_id_fkey(*),
-      journal_lines(*, account:accounts(*))
-    `)
-    .eq('business_id', businessId)
-    .is('deleted_at', null)
-    .order('date', { ascending: false })
-    .order('created_at', { ascending: false })
-    .overrideTypes<Transaction[], { merge: false }>();
-
-  if (error) throw new Error(error.message);
-  return resolveCatalogNames(data);
+  return rows.sort(newestFirst);
 }
 
 // Create a multi-line journal entry (routes through POST /api/transactions

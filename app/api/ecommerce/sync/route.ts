@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { badRequest, forbidden, notFound, serverError, unauthorized } from '@/lib/api/server/responses';
 import { canManageBusiness, getAuthenticatedUser, createServerClient } from '@/lib/supabase-server';
+import { fetchAllRows } from '@/lib/api/fetchAllRows';
 import { businessIdSchema } from '@/lib/validations';
 import { getValidToken } from '@/lib/ecommerce/shopee/orders';
 import { fetchOrderList, fetchOrderDetails } from '@/lib/ecommerce/shopee/orders';
@@ -147,14 +148,18 @@ async function handleSyncPost(request: NextRequest) {
 
     // Cek order yang sudah pernah di-sync (deduplikasi)
     const orderSnsToCheck = orderDetails.map((o) => o.order_sn);
-    const { data: existingTxns } = await supabase
-      .from('transactions')
-      .select('meta')
-      .eq('business_id', businessId)
-      .in('meta->>shopee_order_sn', orderSnsToCheck);
+    const existingTxns = await fetchAllRows((afterId) =>
+      supabase
+        .from('transactions')
+        .select('id, meta', { count: 'exact' })
+        .eq('business_id', businessId)
+        .in('meta->>shopee_order_sn', orderSnsToCheck)
+        .gt('id', afterId)
+        .order('id')
+    );
 
     const alreadySynced = new Set(
-      (existingTxns ?? []).map((t) => (t.meta as Record<string, string>)?.shopee_order_sn)
+      existingTxns.map((t) => (t.meta as Record<string, string>)?.shopee_order_sn)
     );
 
     const newOrders = orderDetails.filter((o) => !alreadySynced.has(o.order_sn));

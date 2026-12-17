@@ -14,6 +14,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { badRequest, forbidden, unauthorized } from '@/lib/api/server/responses';
 import { createServerClient, getAuthenticatedUser, getBusinessRoleForUser } from '@/lib/supabase-server';
+import { fetchAllRows } from '@/lib/api/fetchAllRows';
 import { parseAirbnbCSV } from '@/lib/agent/airbnbParser';
 import { parseTikTokTokopediaCSV, type TikTokOrder } from '@/lib/agent/tiktokTokopediaParser';
 import { resolveAirbnbAccounts, resolveMarketplaceAccounts, resolveReceivableAccount, describeResolvedAccounts } from '@/lib/agent/accountResolver';
@@ -428,17 +429,20 @@ async function handleMarketplaceImport(opts: {
   send({ type: 'thinking', message: 'Memeriksa pesanan yang sudah pernah diimpor (anti-duplikat)...' });
   const existingOrderIds = new Set<string>();
   // Query batch via meta->>order_id. Filter di JS untuk menghindari query IN raksasa.
-  const { data: existingRows } = await supabase
-    .from('transactions')
-    .select('meta')
-    .eq('business_id', businessId)
-    .eq('meta->>import_source', 'tiktok_tokopedia_csv')
-    .is('deleted_at', null);
-  if (existingRows) {
-    for (const row of existingRows) {
-      const oid = (row.meta as Record<string, unknown> | null)?.order_id;
-      if (typeof oid === 'string') existingOrderIds.add(oid);
-    }
+  // Wajib lengkap: pesanan lama yang tidak ikut terambil akan diimpor dua kali.
+  const existingRows = await fetchAllRows((afterId) =>
+    supabase
+      .from('transactions')
+      .select('id, meta', { count: 'exact' })
+      .eq('business_id', businessId)
+      .eq('meta->>import_source', 'tiktok_tokopedia_csv')
+      .is('deleted_at', null)
+      .gt('id', afterId)
+      .order('id')
+  );
+  for (const row of existingRows) {
+    const oid = (row.meta as Record<string, unknown> | null)?.order_id;
+    if (typeof oid === 'string') existingOrderIds.add(oid);
   }
 
   // Step 4: Resolve akun

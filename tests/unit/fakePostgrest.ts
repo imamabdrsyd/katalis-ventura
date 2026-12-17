@@ -1,0 +1,113 @@
+import { createClient } from '@supabase/supabase-js';
+
+type Row = Record<string, unknown>;
+
+interface FakePostgrestOptions {
+  /** Setting "Max rows" Supabase: batas baris per response, berapa pun `limit` yang diminta. */
+  maxRows?: number;
+  /** Dijalankan setelah tiap response — untuk meniru data yang berubah di tengah pemuatan. */
+  afterRequest?: (requestNumber: number) => void;
+}
+
+/** Filter yang dipakai query full-ledger. Operator lain sengaja melempar, bukan diabaikan. */
+function matches(row: Row, column: string, condition: string): boolean {
+  const value = row[column] ?? null;
+  const dot = condition.indexOf('.');
+  const operator = condition.slice(0, dot);
+  const operand = condition.slice(dot + 1);
+
+  switch (operator) {
+    case 'eq':
+      return String(value) === operand;
+    case 'is':
+      return operand === 'null' && value === null;
+    case 'gt':
+      return value !== null && String(value) > operand;
+    case 'gte':
+      return value !== null && String(value) >= operand;
+    case 'lte':
+      return value !== null && String(value) <= operand;
+    default:
+      throw new Error(`fakePostgrest: operator "${operator}" belum didukung`);
+  }
+}
+
+/**
+ * Client Supabase ASLI di atas PostgREST tiruan.
+ *
+ * Yang ditiru adalah perilaku yang membuat laporan terpotong diam-diam: response
+ * dibatasi `maxRows` dengan status sukses, dan jumlah sebenarnya hanya terlihat
+ * di `Content-Range` bila diminta lewat `Prefer: count=exact`.
+ */
+export function createFakeSupabase(
+  tables: Record<string, Row[]>,
+  { maxRows = 1000, afterRequest }: FakePostgrestOptions = {}
+) {
+  const requests: URL[] = [];
+
+  const fakeFetch: typeof fetch = async (input, init) => {
+    const url = new URL(input instanceof Request ? input.url : String(input));
+    requests.push(url);
+
+    const table = url.pathname.split('/').pop()!;
+    const params = url.searchParams;
+    let rows = [...(tables[table] ?? [])];
+
+    for (const [key, condition] of params) {
+      if (['select', 'order', 'limit', 'offset'].includes(key)) continue;
+      if (key === 'or') {
+        const alternatives = condition.slice(1, -1).split(',');
+        rows = rows.filter((row) =>
+          alternatives.some((alt) => {
+            const dot = alt.indexOf('.');
+            return matches(row, alt.slice(0, dot), alt.slice(dot + 1));
+          })
+        );
+        continue;
+      }
+      rows = rows.filter((row) => matches(row, key, condition));
+    }
+
+    const order = (params.get('order') ?? '').split(',').filter(Boolean);
+    rows.sort((a, b) => {
+      for (const term of order) {
+        const [column, direction] = term.split('.');
+        const [x, y] = [String(a[column]), String(b[column])];
+        if (x !== y) return (x < y ? -1 : 1) * (direction === 'desc' ? -1 : 1);
+      }
+      return 0;
+    });
+
+    const total = rows.length;
+    const offset = Number(params.get('offset') ?? 0);
+    const limit = Math.min(Number(params.get('limit') ?? Infinity), maxRows);
+    const page = rows.slice(offset, offset + limit);
+
+    const wantsCount = new Headers(init?.headers).get('Prefer')?.includes('count=exact');
+    const range = page.length > 0 ? `${offset}-${offset + page.length - 1}` : '*';
+    const body = JSON.stringify(page);
+
+    afterRequest?.(requests.length);
+
+    return new Response(body, {
+      status: wantsCount && page.length < total ? 206 : 200,
+      headers: {
+        'Content-Type': 'application/json',
+        'Content-Range': `${range}/${wantsCount ? total : '*'}`,
+      },
+    });
+  };
+
+  const client = createClient('http://fake.supabase.test', 'anon-key', {
+    global: { fetch: fakeFetch },
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+
+  return { client, requests };
+}
+
+/** UUID tiruan yang tersebar acak terhadap urutan pembuatan, seperti `gen_random_uuid()`. */
+export function fakeUuid(n: number): string {
+  const hex = ((n * 2654435761) % 2 ** 32).toString(16).padStart(8, '0');
+  return `${hex}-0000-4000-8000-${n.toString(16).padStart(12, '0')}`;
+}

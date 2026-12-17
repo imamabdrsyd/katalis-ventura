@@ -13,6 +13,7 @@
  */
 
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { fetchAllRows } from '@/lib/api/fetchAllRows';
 import type { BookingChannel } from '@/types';
 import { isAccommodationSector } from '@/lib/businessSectors';
 
@@ -68,22 +69,31 @@ export async function reconcileStayTransactions(
   const defaultUnitId = units && units.length === 1 ? (units[0].id as string) : null;
 
   // transaction_id yang sudah punya booking (hindari duplikat).
-  const { data: linkedRows } = await admin
-    .from('bookings')
-    .select('transaction_id')
-    .eq('business_id', businessId)
-    .not('transaction_id', 'is', null)
-    .is('deleted_at', null);
-  const alreadyLinked = new Set((linkedRows ?? []).map((r) => r.transaction_id as string));
+  const linkedRows = await fetchAllRows((afterId) =>
+    admin
+      .from('bookings')
+      .select('id, transaction_id', { count: 'exact' })
+      .eq('business_id', businessId)
+      .not('transaction_id', 'is', null)
+      .is('deleted_at', null)
+      .gt('id', afterId)
+      .order('id')
+  );
+  const alreadyLinked = new Set(linkedRows.map((r) => r.transaction_id as string));
 
-  const { data: txns } = await admin
-    .from('transactions')
-    .select('id, date, name, amount, sales_channel, meta')
-    .eq('business_id', businessId)
-    .eq('category', 'EARN')
-    .is('deleted_at', null);
+  const txns = await fetchAllRows((afterId) =>
+    admin
+      .from('transactions')
+      .select('id, date, name, amount, sales_channel, meta', { count: 'exact' })
+      .eq('business_id', businessId)
+      .eq('category', 'EARN')
+      .is('deleted_at', null)
+      .gt('id', afterId)
+      .order('id')
+      .overrideTypes<TxnRow[], { merge: false }>()
+  );
 
-  for (const t of (txns ?? []) as TxnRow[]) {
+  for (const t of txns) {
     const meta = (t.meta ?? {}) as Record<string, unknown>;
 
     // Skip: sudah ter-link, atau settlement (pelunasan, bukan stay baru).

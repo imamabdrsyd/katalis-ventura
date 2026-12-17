@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { badRequest, forbidden, unauthorized } from '@/lib/api/server/responses';
 import { z } from 'zod';
 import { createServerClient, getAuthenticatedUser, getBusinessRoleForUser } from '@/lib/supabase-server';
+import { fetchPostedTransactions } from '@/lib/api/server/postedTransactions';
 import { buildFinancialContext } from '@/lib/ai/financialContext';
 import { CHAT_SYSTEM_PROMPT } from '@/lib/ai/prompts';
 import { routeIntent } from '@/lib/ai/intent';
@@ -14,7 +15,7 @@ import {
   PROVIDER_LABELS,
   MODEL_LABELS,
 } from '@/lib/ai/provider';
-import type { Transaction, Account } from '@/types';
+import type { Account } from '@/types';
 
 const bodySchema = z.object({
   business_id: z.string().uuid(),
@@ -62,7 +63,7 @@ export async function POST(req: NextRequest) {
   const [
     { data: business },
     { data: accounts },
-    { data: transactions },
+    transactions,
     businessInfoResult,
   ] = await Promise.all([
     supabase
@@ -74,19 +75,7 @@ export async function POST(req: NextRequest) {
       .from('accounts')
       .select('*')
       .eq('business_id', business_id),
-    supabase
-      .from('transactions')
-      .select(`
-        *,
-        debit_account:accounts!transactions_debit_account_id_fkey(*),
-        credit_account:accounts!transactions_credit_account_id_fkey(*),
-        journal_lines(*, account:accounts(*))
-      `)
-      .eq('business_id', business_id)
-      .is('deleted_at', null)
-      .or('status.is.null,status.eq.posted')
-      .order('date', { ascending: false })
-      .limit(3000),
+    fetchPostedTransactions(supabase, business_id),
     route.needsBusinessInfo
       ? executeTool('get_business_info', {}, business_id)
       : Promise.resolve(null),
@@ -95,7 +84,7 @@ export async function POST(req: NextRequest) {
   const financialContext = buildFinancialContext(
     business?.business_name ?? 'Bisnis',
     business?.business_sector ?? '',
-    (transactions ?? []) as unknown as Transaction[],
+    transactions,
     (accounts ?? []) as unknown as Account[],
     new Date()
   );

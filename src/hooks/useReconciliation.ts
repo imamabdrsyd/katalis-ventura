@@ -13,6 +13,7 @@ import {
   getSessionMatchedTransactionIds,
   type ReconciliationSession,
 } from '@/lib/api/reconciliationSessions';
+import { getTransactions } from '@/lib/api/transactions';
 import { isCashAccount } from '@/lib/accounting/classification';
 import type { Transaction } from '@/types';
 import { getErrorMessage } from '@/lib/utils';
@@ -29,29 +30,6 @@ function isCashTransaction(t: Transaction): boolean {
   }
   // Legacy transactions always affect cash
   return true;
-}
-
-/**
- * Fetch posted transactions for a business.
- */
-async function fetchTransactions(businessId: string): Promise<Transaction[]> {
-  const supabase = createClient();
-  const { data, error } = await supabase
-    .from('transactions')
-    .select(`
-      *,
-      debit_account:accounts!transactions_debit_account_id_fkey(*),
-      credit_account:accounts!transactions_credit_account_id_fkey(*),
-      journal_lines(*, account:accounts(*))
-    `)
-    .eq('business_id', businessId)
-    .eq('status', 'posted')
-    .is('deleted_at', null)
-    .order('date', { ascending: false })
-    .overrideTypes<Transaction[], { merge: false }>();
-
-  if (error) throw error;
-  return data ?? [];
 }
 
 export function useReconciliation() {
@@ -78,10 +56,10 @@ export function useReconciliation() {
   const [sessionLoading, setSessionLoading] = useState(false);
   const hasRestoredSession = useRef(false);
 
-  // Fetch transactions
+  // Cache bersama dashboard & laporan (queryKey sama), jadi isinya termasuk draft
   const { data: allTransactions = [], isLoading: loading } = useQuery({
     queryKey: ['transactions', businessId],
-    queryFn: () => fetchTransactions(businessId!),
+    queryFn: () => getTransactions(businessId!),
     enabled: !!businessId,
   });
 
@@ -123,10 +101,10 @@ export function useReconciliation() {
     };
   }, [businessId, dateRange.start, dateRange.end]);
 
-  // Filter: only cash/bank transactions + date range
+  // Filter: only posted cash/bank transactions + date range
   const cashTransactions = useMemo(() => {
     return allTransactions
-      .filter(isCashTransaction)
+      .filter((t) => t.status === 'posted' && isCashTransaction(t))
       .filter((t) => {
         if (dateRange.start && t.date < dateRange.start) return false;
         if (dateRange.end && t.date > dateRange.end) return false;

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getAuthenticatedUser, createServerClient, getBusinessRoleForUser } from '@/lib/supabase-server';
+import { fetchAllRows } from '@/lib/api/fetchAllRows';
 import { badRequest, forbidden, unauthorized } from '@/lib/api/server/responses';
 import { businessIdSchema } from '@/lib/validations';
 
@@ -39,63 +40,57 @@ export async function GET(request: NextRequest) {
     }
 
     // Pull created transactions (created after lastSyncAt and not deleted)
-    const { data: created, error: createdError } = await supabase
-      .from('transactions')
-      .select(
-        `*,
-        debit_account:accounts!transactions_debit_account_id_fkey(*),
-        credit_account:accounts!transactions_credit_account_id_fkey(*)`
-      )
-      .eq('business_id', parsed.data)
-      .gt('created_at', lastSyncDate)
-      .is('deleted_at', null)
-      .order('created_at', { ascending: true });
-
-    if (createdError) {
-      console.error('Error fetching created transactions:', createdError);
-      return NextResponse.json({ error: createdError.message }, { status: 500 });
-    }
+    const created = await fetchAllRows((afterId) =>
+      supabase
+        .from('transactions')
+        .select(
+          `*,
+          debit_account:accounts!transactions_debit_account_id_fkey(*),
+          credit_account:accounts!transactions_credit_account_id_fkey(*)`,
+          { count: 'exact' }
+        )
+        .eq('business_id', parsed.data)
+        .gt('created_at', lastSyncDate)
+        .is('deleted_at', null)
+        .gt('id', afterId)
+        .order('id')
+    );
 
     // Pull updated transactions (updated after lastSyncAt, but not created after)
-    const { data: updated, error: updatedError } = await supabase
-      .from('transactions')
-      .select(
-        `*,
-        debit_account:accounts!transactions_debit_account_id_fkey(*),
-        credit_account:accounts!transactions_credit_account_id_fkey(*)`
-      )
-      .eq('business_id', parsed.data)
-      .gt('updated_at', lastSyncDate)
-      .lte('created_at', lastSyncDate)
-      .is('deleted_at', null)
-      .order('updated_at', { ascending: true });
-
-    if (updatedError) {
-      console.error('Error fetching updated transactions:', updatedError);
-      return NextResponse.json({ error: updatedError.message }, { status: 500 });
-    }
+    const updated = await fetchAllRows((afterId) =>
+      supabase
+        .from('transactions')
+        .select(
+          `*,
+          debit_account:accounts!transactions_debit_account_id_fkey(*),
+          credit_account:accounts!transactions_credit_account_id_fkey(*)`,
+          { count: 'exact' }
+        )
+        .eq('business_id', parsed.data)
+        .gt('updated_at', lastSyncDate)
+        .lte('created_at', lastSyncDate)
+        .is('deleted_at', null)
+        .gt('id', afterId)
+        .order('id')
+    );
 
     // Pull deleted transactions (soft-deleted after lastSyncAt)
-    const { data: deletedRaw, error: deletedError } = await supabase
-      .from('transactions')
-      .select('id')
-      .eq('business_id', parsed.data)
-      .gt('deleted_at', lastSyncDate)
-      .not('deleted_at', 'is', null)
-      .order('deleted_at', { ascending: true });
-
-    if (deletedError) {
-      console.error('Error fetching deleted transactions:', deletedError);
-      return NextResponse.json({ error: deletedError.message }, { status: 500 });
-    }
-
-    const deleted = (deletedRaw || []).map((tx: any) => tx.id);
+    const deletedRows = await fetchAllRows((afterId) =>
+      supabase
+        .from('transactions')
+        .select('id', { count: 'exact' })
+        .eq('business_id', parsed.data)
+        .gt('deleted_at', lastSyncDate)
+        .not('deleted_at', 'is', null)
+        .gt('id', afterId)
+        .order('id')
+    );
 
     return NextResponse.json({
       transactions: {
-        created: created || [],
-        updated: updated || [],
-        deleted,
+        created,
+        updated,
+        deleted: deletedRows.map((tx) => tx.id),
       },
     });
   } catch (error) {
