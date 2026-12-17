@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { badRequest, forbidden, unauthorized } from '@/lib/api/server/responses';
+import { enforceRateLimit } from '@/lib/api/server/rateLimit';
 import { z } from 'zod';
 import {
   createServerClient,
@@ -75,6 +76,9 @@ export async function POST(req: NextRequest) {
     if (!role || !['business_manager', 'both', 'superadmin'].includes(role)) {
       return forbidden('Forbidden — butuh role manager');
     }
+
+    const limited = await enforceRateLimit('ocr', user.id);
+    if (limited) return limited;
 
     const buffer = Buffer.from(await file.arrayBuffer());
     const mimeType = file.type || 'application/octet-stream';

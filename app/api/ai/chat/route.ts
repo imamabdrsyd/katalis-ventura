@@ -3,6 +3,7 @@ import { badRequest, forbidden, unauthorized } from '@/lib/api/server/responses'
 import { z } from 'zod';
 import { createServerClient, getAuthenticatedUser, getBusinessRoleForUser } from '@/lib/supabase-server';
 import { fetchPostedTransactions } from '@/lib/api/server/postedTransactions';
+import { enforceRateLimit } from '@/lib/api/server/rateLimit';
 import { buildFinancialContext } from '@/lib/ai/financialContext';
 import { CHAT_SYSTEM_PROMPT } from '@/lib/ai/prompts';
 import { routeIntent } from '@/lib/ai/intent';
@@ -56,6 +57,9 @@ export async function POST(req: NextRequest) {
   if (!role) {
     return forbidden();
   }
+
+  const limited = await enforceRateLimit('ai-chat', user.id);
+  if (limited) return limited;
 
   // Fetch konteks keuangan dasar + konteks kepemilikan hanya bila pertanyaannya relevan.
   const route = routeIntent(lastUserMsg);

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { badRequest, unauthorized } from '@/lib/api/server/responses';
-import { createServerClient } from '@/lib/supabase-server';
+import { badRequest, forbidden, unauthorized } from '@/lib/api/server/responses';
+import { enforceRateLimit } from '@/lib/api/server/rateLimit';
+import { createServerClient, getBusinessRoleForUser } from '@/lib/supabase-server';
 import { getVertexTokenAndProject } from '@/lib/ai/vertexAuth';
 import { insertKnowledgeChunk } from '@/lib/ai/knowledge';
 import { getErrorMessage } from '@/lib/utils';
@@ -151,6 +152,13 @@ export async function POST(req: NextRequest) {
     if (!file || !businessId) {
       return badRequest('File atau businessId hilang');
     }
+
+    if (!(await getBusinessRoleForUser(supabase, user.id, businessId))) {
+      return forbidden();
+    }
+
+    const limited = await enforceRateLimit('ai-parse', user.id);
+    if (limited) return limited;
 
     const auth = await getVertexTokenAndProject();
     if (!auth) {

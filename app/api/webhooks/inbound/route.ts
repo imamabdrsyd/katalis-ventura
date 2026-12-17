@@ -2,6 +2,7 @@ import { timingSafeEqual } from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { badRequest, unauthorized } from '@/lib/api/server/responses';
 import { createAdminClient } from '@/lib/supabase-server';
+import { hitRateLimit } from '@/lib/api/server/rateLimit';
 import { inboundWebhookSchema } from '@/lib/validations';
 import {
   fetchLeadHistoryForAI,
@@ -95,7 +96,12 @@ async function handleInboundPost(request: NextRequest) {
   // Draft balasan AI — disimpan saja, JANGAN dikirim ke mana pun.
   // Status lead tetap 'new' sampai manager menindaklanjuti.
   let draftCreated = false;
-  if (saved && integration.ai_enabled && integration.ai_mode === 'draft') {
+  if (
+    saved &&
+    integration.ai_enabled &&
+    integration.ai_mode === 'draft' &&
+    (await hitRateLimit('lead-reply', lead.id)) === null
+  ) {
     try {
       const history = await fetchLeadHistoryForAI(supabase, lead.id);
       const result = getAiTier(integration) === 'pro'

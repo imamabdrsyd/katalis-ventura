@@ -54,6 +54,7 @@ const ALL_PUBLIC_TABLES = [
   'ocr_scan_cache',
   'ocr_usage',
   'profiles',
+  'rate_limits',
   'reconciliation_session_matches',
   'reconciliation_sessions',
   'recurring_transactions',

@@ -18,6 +18,7 @@ import { NextRequest } from 'next/server';
 import { z } from 'zod';
 import { createServerClient, getAuthenticatedUser, getBusinessRoleForUser } from '@/lib/supabase-server';
 import { fetchPostedTransactions } from '@/lib/api/server/postedTransactions';
+import { enforceRateLimit } from '@/lib/api/server/rateLimit';
 import { buildFinancialContext } from '@/lib/ai/financialContext';
 import { buildAgentSystemPrompt, type FinancialPersona } from '@/lib/ai/financialPersonas';
 import { routeIntent } from '@/lib/ai/intent';
@@ -210,6 +211,9 @@ ATURAN PENTING:
   const supabase = await createServerClient();
   const role = await getBusinessRoleForUser(supabase, user.id, business_id);
   if (!role) return new Response(JSON.stringify({ error: 'Forbidden' }), { status: 403 });
+
+  const limited = await enforceRateLimit('ai-chat', user.id);
+  if (limited) return limited;
 
   let financialContext = '';
 

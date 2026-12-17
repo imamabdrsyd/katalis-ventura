@@ -20,6 +20,7 @@ import {
   insertLeadMessage,
   upsertLead,
 } from '@/lib/leads';
+import { hitRateLimit } from '@/lib/api/server/rateLimit';
 import { generateLeadReply } from '@/lib/ai/leadAssistant';
 import { generateConciergeReply } from '@/lib/ai/concierge';
 import { getAiTier } from '@/lib/ai/concierge/tier';
@@ -104,6 +105,9 @@ async function processEvent(
 
   // 3. AI — hanya untuk pesan teks INBOUND
   if (!integration.ai_enabled || !message.text) return;
+  // Lead yang membanjiri pesan tetap tersimpan di inbox, cuma tidak dibalas AI
+  // sampai jendelanya lewat.
+  if ((await hitRateLimit('lead-reply', lead.id)) !== null) return;
 
   const history = await fetchLeadHistoryForAI(supabase, lead.id);
   const result = getAiTier(integration) === 'pro'

@@ -126,6 +126,7 @@ export const BACKUP_EXCLUSIONS: BackupExclusion[] = [
   { table: 'ocr_usage', reason: 'cache' },
   { table: 'telegram_link_tokens', reason: 'cache' },
   { table: 'ecommerce_sync_logs', reason: 'cache' },
+  { table: 'rate_limits', reason: 'cache' },
 
   // Milik user, bukan milik bisnis.
   { table: 'google_sheets_recent_files', reason: 'per-user' },

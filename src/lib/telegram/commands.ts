@@ -1,6 +1,7 @@
 import { createAdminClient } from '@/lib/supabase-server';
 import { fetchAllRows } from '@/lib/api/fetchAllRows';
 import { fetchPostedTransactions } from '@/lib/api/server/postedTransactions';
+import { hitRateLimit, rateLimitMessage } from '@/lib/api/server/rateLimit';
 import { sendMessage, sendChatAction } from './api';
 import {
   formatBalanceSummary,
@@ -294,7 +295,7 @@ export async function handleTanyaCommand(chatId: number, question: string): Prom
 
   const { data: conn } = await admin
     .from('telegram_connections')
-    .select('default_business_id')
+    .select('user_id, default_business_id')
     .eq('telegram_chat_id', chatId)
     .single();
 
@@ -304,6 +305,12 @@ export async function handleTanyaCommand(chatId: number, question: string): Prom
   }
   if (!conn.default_business_id) {
     await sendMessage(chatId, 'Belum ada bisnis aktif. Ketik /bisnis untuk memilih bisnis.');
+    return;
+  }
+
+  const retryAfter = await hitRateLimit('ai-chat', conn.user_id);
+  if (retryAfter !== null) {
+    await sendMessage(chatId, rateLimitMessage(retryAfter));
     return;
   }
 

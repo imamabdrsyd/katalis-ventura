@@ -15,6 +15,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { badRequest, forbidden, unauthorized } from '@/lib/api/server/responses';
 import { createServerClient, getAuthenticatedUser, getBusinessRoleForUser } from '@/lib/supabase-server';
 import { fetchAllRows } from '@/lib/api/fetchAllRows';
+import { enforceRateLimit } from '@/lib/api/server/rateLimit';
 import { parseAirbnbCSV } from '@/lib/agent/airbnbParser';
 import { parseTikTokTokopediaCSV, type TikTokOrder } from '@/lib/agent/tiktokTokopediaParser';
 import { resolveAirbnbAccounts, resolveMarketplaceAccounts, resolveReceivableAccount, describeResolvedAccounts } from '@/lib/agent/accountResolver';
@@ -60,6 +61,12 @@ export async function POST(req: NextRequest) {
   const role = await getBusinessRoleForUser(supabase, user.id, businessId);
   if (!role || role === 'investor') {
     return forbidden('Hanya business manager yang dapat mengimpor transaksi');
+  }
+
+  // Hanya instruksi tambahan yang dibaca LLM; impor biasa tidak memakai AI.
+  if (instruction.trim()) {
+    const limited = await enforceRateLimit('ai-parse', user.id);
+    if (limited) return limited;
   }
 
   // Parse file menjadi text di server (max 5MB)

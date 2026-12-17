@@ -17,6 +17,7 @@ import {
   handleSettingCommand,
   handleTanyaCommand,
 } from './commands';
+import { hitRateLimit, rateLimitMessage } from '@/lib/api/server/rateLimit';
 import { extractTransactionFromText } from '@/lib/ai/parseTransaction';
 import { isTransactionCancellation } from './parser';
 import { parseDateFromText, isListTransactionIntent } from './dateParser';
@@ -233,6 +234,12 @@ async function handleTransactionMessage(chatId: number, text: string): Promise<v
   if (pendingValid && pending?._type === 'needs_amount') {
     textForParse = `${pending.name} ${text}`;
     carriedHint = pending.category ?? undefined;
+  }
+
+  const retryAfter = await hitRateLimit('ai-parse', conn.user_id);
+  if (retryAfter !== null) {
+    await sendMessage(chatId, rateLimitMessage(retryAfter));
+    return;
   }
 
   // Ekstrak via AI: Gemini Vertex dulu (lebih cerdas, billing GCP), fallback ke
@@ -526,6 +533,12 @@ async function handlePhotoMessage(message: TelegramMessage): Promise<void> {
   const photos = message.photo ?? [];
   const largest = photos[photos.length - 1];
   if (!largest) return;
+
+  const retryAfter = await hitRateLimit('ocr', conn.user_id);
+  if (retryAfter !== null) {
+    await sendMessage(chatId, rateLimitMessage(retryAfter));
+    return;
+  }
 
   await sendChatAction(chatId, 'typing');
 

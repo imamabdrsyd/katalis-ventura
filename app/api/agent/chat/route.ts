@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { badRequest, unauthorized } from '@/lib/api/server/responses';
+import { enforceRateLimit } from '@/lib/api/server/rateLimit';
 import { z } from 'zod';
 import { getAuthenticatedUser } from '@/lib/supabase-server';
 import {
@@ -73,6 +74,9 @@ export async function POST(req: NextRequest) {
   if (!parsed.success) {
     return NextResponse.json({ error: 'Invalid request', details: parsed.error.flatten() }, { status: 400 });
   }
+
+  const limited = await enforceRateLimit('ai-chat', user.id);
+  if (limited) return limited;
 
   const aiMessages = parsed.data.messages.map(m => ({ role: m.role, content: m.content })) as AIMessage[];
 

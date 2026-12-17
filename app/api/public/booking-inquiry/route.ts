@@ -8,12 +8,14 @@
  * meng-update status manual. Best-effort: kegagalan TIDAK memblokir alur WA di
  * client — booking cuma catatan lead untuk owner.
  *
- * Anti-spam ringan: tolak rentang tak valid / terlalu panjang, dan lewati bila
- * sudah ada tentatif website identik (unit+tanggal+nama) yang belum lewat.
+ * Anti-spam: rate limit per IP dan per bisnis, tolak rentang tak valid / terlalu
+ * panjang, dan lewati bila sudah ada tentatif website identik (unit+tanggal+nama)
+ * yang belum lewat.
  */
 
 import { NextRequest, NextResponse } from 'next/server';
 import { badRequest, notFound } from '@/lib/api/server/responses';
+import { clientIp, enforceRateLimit } from '@/lib/api/server/rateLimit';
 import { createAdminClient } from '@/lib/supabase-server';
 import { isAccommodationSector } from '@/lib/businessSectors';
 import { buildUnitBaseRates, quoteStayV2, type RateOverride } from '@/lib/rates';
@@ -47,6 +49,9 @@ export async function POST(req: NextRequest) {
   if (nights < 1 || nights > MAX_NIGHTS) {
     return badRequest('Rentang tanggal tidak valid');
   }
+
+  const ipLimited = await enforceRateLimit('booking-ip', clientIp(req));
+  if (ipLimited) return ipLimited;
 
   const admin = createAdminClient();
 
@@ -99,6 +104,9 @@ export async function POST(req: NextRequest) {
     .is('deleted_at', null)
     .maybeSingle();
   if (dup) return NextResponse.json({ ok: true, created: false, duplicate: true });
+
+  const businessLimited = await enforceRateLimit('booking-business', businessId);
+  if (businessLimited) return businessLimited;
 
   // Harga = quote model baru (migr 124): base weekday/weekend by hari + override
   // per tanggal; rentang > 27 malam pakai rate bulanan bila ada.

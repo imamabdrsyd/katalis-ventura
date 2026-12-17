@@ -2582,6 +2582,25 @@ export type Database = {
         }
         Relationships: []
       }
+      rate_limits: {
+        Row: {
+          hits: number
+          key: string
+          reset_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          hits: number
+          key: string
+          reset_at: string
+        }
+        Update: {
+          hits?: number
+          key?: string
+          reset_at?: string
+        }
+        Relationships: []
+      }
       reconciliation_session_matches: {
         Row: {
           id: string
@@ -3669,6 +3688,13 @@ export type Database = {
         Returns: {
           business_id: string
           total_assets: number
+        }[]
+      }
+      hit_rate_limit: {
+        Args: { p_key: string; p_window_seconds: number }
+        Returns: {
+          hit_count: number
+          retry_after: number
         }[]
       }
       increment_catalog_stock: {

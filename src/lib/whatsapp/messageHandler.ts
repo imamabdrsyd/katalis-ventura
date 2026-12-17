@@ -14,6 +14,7 @@
  */
 
 import { createAdminClient } from '@/lib/supabase-server';
+import { hitRateLimit } from '@/lib/api/server/rateLimit';
 import {
   fetchLeadHistoryForAI,
   findActiveIntegration,
@@ -95,8 +96,11 @@ export async function handleWhatsAppMessage(value: WhatsAppWebhookValue): Promis
       });
       if (!saved) continue;
 
-      // 4. AI — hanya untuk pesan teks
+      // 4. AI — hanya untuk pesan teks. Lead yang membanjiri pesan tetap tersimpan
+      //    di inbox, cuma tidak dibalas AI sampai jendelanya lewat.
       if (integration.ai_enabled && msg.type === 'text') {
+        if ((await hitRateLimit('lead-reply', lead.id)) !== null) continue;
+
         const history = await fetchLeadHistoryForAI(supabase, lead.id);
         const result = getAiTier(integration) === 'pro'
           ? await generateConciergeReply(supabase, integration, lead, history)

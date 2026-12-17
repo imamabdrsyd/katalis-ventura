@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { badRequest, forbidden, unauthorized } from '@/lib/api/server/responses';
+import { enforceRateLimit } from '@/lib/api/server/rateLimit';
 import { z } from 'zod';
 import {
   createServerClient,
@@ -58,6 +59,9 @@ export async function POST(req: NextRequest) {
     if (!user) {
       return unauthorized();
     }
+
+    const limited = await enforceRateLimit('ocr', user.id);
+    if (limited) return limited;
 
     const contentType = req.headers.get('content-type') ?? '';
     const isMultipart = contentType.includes('multipart/form-data');

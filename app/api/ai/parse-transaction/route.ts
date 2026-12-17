@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { badRequest, forbidden, unauthorized } from '@/lib/api/server/responses';
+import { enforceRateLimit } from '@/lib/api/server/rateLimit';
 import { z } from 'zod';
 import { createServerClient, getAuthenticatedUser, getBusinessRoleForUser } from '@/lib/supabase-server';
 import { isManagerRole } from '@/lib/roles';
@@ -63,6 +64,9 @@ export async function POST(req: NextRequest) {
   if (!isManagerRole(role)) {
     return forbidden('Hanya manager yang bisa input transaksi');
   }
+
+  const limited = await enforceRateLimit('ai-parse', user.id);
+  if (limited) return limited;
 
   const { data: accountsData } = await supabase
     .from('accounts')

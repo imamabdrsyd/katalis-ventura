@@ -13,6 +13,7 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 import { badRequest, notFound } from '@/lib/api/server/responses';
+import { clientIp, enforceRateLimit } from '@/lib/api/server/rateLimit';
 import { revalidateTag } from 'next/cache';
 import { createAdminClient } from '@/lib/supabase-server';
 import { normalizeEventContact } from '@/lib/events/contact';
@@ -58,6 +59,9 @@ export async function POST(req: NextRequest) {
     return badRequest('Avatar tidak valid');
   }
   const avatarKey = avatarKeyRaw || null;
+
+  const limited = await enforceRateLimit('event-ip', clientIp(req));
+  if (limited) return limited;
 
   const admin = createAdminClient();
 

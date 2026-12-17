@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { badRequest, forbidden, unauthorized } from '@/lib/api/server/responses';
+import { enforceRateLimit } from '@/lib/api/server/rateLimit';
 import { z } from 'zod';
 import { createServerClient, getAuthenticatedUser, getBusinessRoleForUser } from '@/lib/supabase-server';
 import { isManagerRole } from '@/lib/roles';
@@ -48,6 +49,9 @@ export async function POST(req: NextRequest) {
   if (!role || !isManagerRole(role)) {
     return forbidden();
   }
+
+  const limited = await enforceRateLimit('ai-parse', user.id);
+  if (limited) return limited;
 
   const payload = {
     headers,
