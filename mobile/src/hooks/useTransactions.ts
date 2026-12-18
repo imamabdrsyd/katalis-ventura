@@ -60,19 +60,11 @@ export async function createTransaction(
   if (!parsed.success) throw new Error(parsed.error.issues[0].message);
   const transaction = parsed.data;
 
-  const { data: business, error: businessError } = await supabase
-    .from('businesses')
-    .select('closed_until_date')
-    .eq('id', transaction.business_id)
-    .single();
-  if (businessError) throw new Error(businessError.message);
-
-  const closedUntil: string | null = business.closed_until_date;
-  if (closedUntil && transaction.date <= closedUntil) {
-    throw new Error(
-      `Periode hingga ${closedUntil} sudah dikunci. Tidak dapat membuat transaksi di periode ini.`
-    );
-  }
+  await assertPeriodOpen(
+    transaction.business_id,
+    transaction.date,
+    'Tidak dapat membuat transaksi di periode ini.'
+  );
 
   const { error } = await supabase.from('transactions').insert({
     ...transaction,
@@ -108,10 +100,29 @@ export async function updateTransaction(
   return result as Transaction;
 }
 
-export async function deleteTransaction(id: string): Promise<void> {
+/** The database function checks the role but not the closed period, so that is checked here. */
+export async function deleteTransaction(
+  transaction: Pick<Transaction, 'id' | 'business_id' | 'date'>
+): Promise<void> {
+  await assertPeriodOpen(transaction.business_id, transaction.date, 'Transaksi tidak dapat dihapus.');
   const { error } = await supabase.rpc('soft_delete_transaction', {
-    transaction_id: id,
+    transaction_id: transaction.id,
   });
   if (error) throw new Error(error.message);
   notifyLedgerChanged();
+}
+
+/** Same rule and message as assertPeriodOpen on the web: dates up to closed_until_date are locked. */
+async function assertPeriodOpen(businessId: string, date: string, action: string): Promise<void> {
+  const { data, error } = await supabase
+    .from('businesses')
+    .select('closed_until_date')
+    .eq('id', businessId)
+    .single();
+  if (error) throw new Error(error.message);
+
+  const closedUntil: string | null = data.closed_until_date;
+  if (closedUntil && date <= closedUntil) {
+    throw new Error(`Periode hingga ${closedUntil} sudah dikunci. ${action}`);
+  }
 }

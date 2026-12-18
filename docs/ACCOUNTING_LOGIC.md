@@ -1976,7 +1976,7 @@ Layer 3: Database (PostgreSQL Constraints & Triggers)
 | **POST** `/api/transactions/[id]/settle` | tanggal **pelunasan** saja. Transaksi asal boleh berada di periode terkunci, karena RPC hanya memperbarui meta-nya; entri jurnalnya adalah transaksi pelunasan. |
 | `/api/sync/push` | aturan yang sama per item; pelanggaran menjadi `conflicts`, bukan 423 |
 | Mobile: Tambah Transaksi | `date` transaksi baru, dicek di aplikasi oleh `createTransaction()` (Issue #53) |
-| Mobile: Hapus | **belum dicek** — memanggil RPC `soft_delete_transaction` langsung |
+| Mobile: Hapus | `date` transaksi, dicek di aplikasi sebelum RPC `soft_delete_transaction` (Issue #53) |
 
 - HTTP response status: **423 Locked**
 - Error message: "Periode hingga {date} sudah dikunci. {aksi}"
@@ -2333,7 +2333,9 @@ Dr EQUITY / Cr Kas  → Financing (-)  — prive keluar
 4. Daftar transaksi selalu berada di bawah form dan detail: `anchor` di `transactions/_layout.tsx` dan `withAnchor` di Dashboard.
 5. Pemilih akun hanya menawarkan sub-akun aktif milik bisnis yang sedang dibuka, dan pilihannya kosong lagi saat bisnis diganti.
 
-**Belum diubah.** Tombol Hapus di mobile belum mengecek kunci periode (per 17 Des 2026 belum ada bisnis yang menutup periodenya). Draft hanya bisa di-posting dari web.
+6. Tombol Hapus juga mengecek kunci periode sebelum memanggil `soft_delete_transaction` (18 Des 2026). Sebelumnya transaksi di periode tertutup bisa dihapus dari HP.
+
+**Belum diubah.** Draft hanya bisa di-posting dari web.
 
 **Verifikasi.** Form diisi lewat layar di browser dengan Supabase tiruan yang memakai kolom, constraint, dan aturan RLS `transactions` hasil query produksi: 56 dari 56 pengecekan benar, termasuk periode terkunci, jaringan putus, ketuk ganda, pindah bisnis, dan user yang hanya investor. Form lama ditolak di pengujian yang sama. Isi kiriman form baru juga dicocokkan dengan tipe dan constraint database produksi lewat SELECT, tanpa menyimpan. Bundel iOS dan Android berhasil dibuat. Belum dicoba di perangkat atau simulator.
 

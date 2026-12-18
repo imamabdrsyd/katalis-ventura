@@ -58,10 +58,10 @@ export default function TransactionDetailScreen() {
           style: 'destructive',
           onPress: async () => {
             try {
-              await deleteTransaction(id!);
+              await deleteTransaction(transaction!);
               router.back();
             } catch (err) {
-              Alert.alert('Error', 'Gagal menghapus transaksi');
+              Alert.alert('Error', err instanceof Error ? err.message : 'Gagal menghapus transaksi');
             }
           },
         },
