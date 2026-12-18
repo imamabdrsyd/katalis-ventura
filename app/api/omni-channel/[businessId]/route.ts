@@ -1,6 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { revalidateTag } from 'next/cache';
-import { canManageBusiness, getAuthenticatedUser, createAdminClient, createServerClient } from '@/lib/supabase-server';
+import {
+  canManageBusiness,
+  getAuthenticatedUser,
+  getBusinessRoleForUser,
+  createAdminClient,
+  createServerClient,
+} from '@/lib/supabase-server';
 import { isReservedSlug, isValidSlugFormat } from '@/lib/utils/slugUtils';
 import { publicSlugCacheTag } from '@/lib/publicPageCache';
 import { z } from 'zod';
@@ -77,6 +83,12 @@ export async function GET(
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
   const { businessId } = await params;
+  // Sama dengan RLS "Members can view": admin client melewati RLS, jadi cek di sini.
+  // Tanpa cek ini user login mana pun bisa membaca draft halaman bisnis lain.
+  if (!(await getBusinessRoleForUser(await createServerClient(), user.id, businessId))) {
+    return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+  }
+
   const supabase = createAdminClient();
   const { data, error } = await supabase
     .from('business_omni_channels')

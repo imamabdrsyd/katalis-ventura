@@ -99,6 +99,17 @@ export function createFakeSupabase(
     const limit = Math.min(Number(params.get('limit') ?? Infinity), maxRows);
     const page = rows.slice(offset, offset + limit);
 
+    // `.single()`: PostgREST mengembalikan satu objek, atau 406 bila barisnya tidak tepat satu
+    if (new Headers(init?.headers).get('Accept')?.includes('vnd.pgrst.object')) {
+      const [only] = page;
+      return page.length === 1
+        ? new Response(JSON.stringify(only), { status: 200, headers: { 'Content-Type': 'application/json' } })
+        : new Response(
+            JSON.stringify({ code: 'PGRST116', details: `The result contains ${page.length} rows`, hint: null, message: 'JSON object requested, multiple (or no) rows returned' }),
+            { status: 406, headers: { 'Content-Type': 'application/json' } }
+          );
+    }
+
     const wantsCount = new Headers(init?.headers).get('Prefer')?.includes('count=exact');
     const range = page.length > 0 ? `${offset}-${offset + page.length - 1}` : '*';
     const body = JSON.stringify(page);
