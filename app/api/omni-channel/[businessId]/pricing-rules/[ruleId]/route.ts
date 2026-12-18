@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { forbidden, unauthorized } from '@/lib/api/server/responses';
+import { forbidden, notFound, unauthorized } from '@/lib/api/server/responses';
 import { z } from 'zod';
 import { canManageBusiness, getAuthenticatedUser, createAdminClient, createServerClient } from '@/lib/supabase-server';
 
@@ -13,6 +13,20 @@ const patchSchema = z.object({
 async function verifyManager(userId: string, businessId: string) {
   const supabase = await createServerClient();
   return canManageBusiness(supabase, userId, businessId);
+}
+
+/**
+ * Halaman publik bisnis ini. Aturan harga WAJIB dicari lewat ini, bukan lewat
+ * `ruleId` saja: id aturan tampil di halaman publik, dan siapa pun bisa menjadi
+ * manager bisnisnya sendiri — tanpa filter ini ia bisa mengubah harga bisnis lain.
+ */
+async function getOmniChannelId(businessId: string): Promise<string | null> {
+  const { data } = await createAdminClient()
+    .from('business_omni_channels')
+    .select('id')
+    .eq('business_id', businessId)
+    .maybeSingle();
+  return data?.id ?? null;
 }
 
 export async function PATCH(
@@ -33,15 +47,20 @@ export async function PATCH(
     return NextResponse.json({ error: 'Validation failed', details: parsed.error.issues }, { status: 400 });
   }
 
+  const omniChannelId = await getOmniChannelId(businessId);
+  if (!omniChannelId) return notFound('Aturan harga tidak ditemukan');
+
   const supabase = createAdminClient();
   const { data, error } = await supabase
     .from('business_pricing_rules')
     .update(parsed.data)
     .eq('id', ruleId)
+    .eq('omni_channel_id', omniChannelId)
     .select()
-    .single();
+    .maybeSingle();
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  if (!data) return notFound('Aturan harga tidak ditemukan');
   return NextResponse.json({ data });
 }
 
@@ -57,12 +76,18 @@ export async function DELETE(
     return forbidden();
   }
 
+  const omniChannelId = await getOmniChannelId(businessId);
+  if (!omniChannelId) return notFound('Aturan harga tidak ditemukan');
+
   const supabase = createAdminClient();
-  const { error } = await supabase
+  const { data, error } = await supabase
     .from('business_pricing_rules')
     .delete()
-    .eq('id', ruleId);
+    .eq('id', ruleId)
+    .eq('omni_channel_id', omniChannelId)
+    .select('id');
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  if (!data?.length) return notFound('Aturan harga tidak ditemukan');
   return NextResponse.json({ ok: true });
 }

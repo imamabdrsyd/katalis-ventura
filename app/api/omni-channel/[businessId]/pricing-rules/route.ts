@@ -1,7 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { badRequest, forbidden, unauthorized } from '@/lib/api/server/responses';
 import { z } from 'zod';
-import { canManageBusiness, getAuthenticatedUser, createAdminClient, createServerClient } from '@/lib/supabase-server';
+import {
+  canManageBusiness,
+  getAuthenticatedUser,
+  getBusinessRoleForUser,
+  createAdminClient,
+  createServerClient,
+} from '@/lib/supabase-server';
 
 const ruleSchema = z.object({
   date_from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Format YYYY-MM-DD'),
@@ -36,6 +42,11 @@ export async function GET(
   if (!user) return unauthorized();
 
   const { businessId } = await params;
+  // Anggota bisnis saja (investor boleh membaca); pengunjung membaca harga lewat halaman publik
+  if (!(await getBusinessRoleForUser(await createServerClient(), user.id, businessId))) {
+    return forbidden();
+  }
+
   const omniChannelId = await getOmniChannelId(businessId);
   if (!omniChannelId) return NextResponse.json({ data: [] });
 

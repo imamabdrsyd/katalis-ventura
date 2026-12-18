@@ -68,6 +68,22 @@ export function createFakeSupabase(
       rows = rows.filter((row) => matches(row, key, condition));
     }
 
+    // UPDATE/DELETE hanya mengenai baris yang lolos filter — persis yang diuji oleh
+    // tes otorisasi (filter pemilik yang lupa = baris bisnis lain ikut berubah).
+    const method = init?.method ?? 'GET';
+    if (method === 'PATCH' || method === 'DELETE') {
+      if (method === 'PATCH') {
+        const values = JSON.parse(String(init?.body ?? '{}')) as Row;
+        rows.forEach((row) => Object.assign(row, values));
+      } else {
+        tables[table] = (tables[table] ?? []).filter((row) => !rows.includes(row));
+      }
+      const wantsRows = new Headers(init?.headers).get('Prefer')?.includes('return=representation');
+      return wantsRows
+        ? new Response(JSON.stringify(rows), { status: 200, headers: { 'Content-Type': 'application/json' } })
+        : new Response(null, { status: 204 });
+    }
+
     const order = (params.get('order') ?? '').split(',').filter(Boolean);
     rows.sort((a, b) => {
       for (const term of order) {

@@ -3,6 +3,7 @@ import { fetchAllRows } from '@/lib/api/fetchAllRows';
 import { fetchPostedTransactions } from '@/lib/api/server/postedTransactions';
 import { hitRateLimit, rateLimitMessage } from '@/lib/api/server/rateLimit';
 import { sendMessage, sendChatAction } from './api';
+import { canReadBusiness, NO_LONGER_MEMBER_MESSAGE } from './access';
 import {
   formatBalanceSummary,
   formatBusinessList,
@@ -158,6 +159,10 @@ export async function handleSaldoCommand(chatId: number): Promise<void> {
     await sendMessage(chatId, 'Belum ada bisnis aktif. Ketik /bisnis untuk memilih bisnis.');
     return;
   }
+  if (!(await canReadBusiness(admin, conn.user_id, conn.default_business_id))) {
+    await sendMessage(chatId, NO_LONGER_MEMBER_MESSAGE);
+    return;
+  }
 
   // Fetch business name
   const { data: biz } = await admin
@@ -305,6 +310,10 @@ export async function handleTanyaCommand(chatId: number, question: string): Prom
   }
   if (!conn.default_business_id) {
     await sendMessage(chatId, 'Belum ada bisnis aktif. Ketik /bisnis untuk memilih bisnis.');
+    return;
+  }
+  if (!(await canReadBusiness(admin, conn.user_id, conn.default_business_id))) {
+    await sendMessage(chatId, NO_LONGER_MEMBER_MESSAGE);
     return;
   }
 

@@ -20,6 +20,7 @@ import {
 import { hitRateLimit, rateLimitMessage } from '@/lib/api/server/rateLimit';
 import { extractTransactionFromText } from '@/lib/ai/parseTransaction';
 import { isTransactionCancellation } from './parser';
+import { canReadBusiness, NO_LONGER_MEMBER_MESSAGE } from './access';
 import { parseDateFromText, isListTransactionIntent } from './dateParser';
 import { parsePeriodFromText, detectReportType, ReportType } from './periodParser';
 import { smartResolveTransaction } from '@/lib/import/smartResolver';
@@ -193,6 +194,12 @@ async function handleTransactionMessage(chatId: number, text: string): Promise<v
 
   if (!conn.default_business_id) {
     await sendMessage(chatId, 'Belum ada bisnis aktif. Ketik /bisnis untuk memilih bisnis.');
+    return;
+  }
+
+  // Semua langkah di bawah membaca data bisnis lewat admin client (laporan, daftar, akun)
+  if (!(await canReadBusiness(admin, conn.user_id, conn.default_business_id))) {
+    await sendMessage(chatId, NO_LONGER_MEMBER_MESSAGE);
     return;
   }
 
@@ -526,6 +533,10 @@ async function handlePhotoMessage(message: TelegramMessage): Promise<void> {
 
   if (!conn.default_business_id) {
     await sendMessage(chatId, 'Belum ada bisnis aktif. Ketik /bisnis untuk memilih bisnis.');
+    return;
+  }
+  if (!(await canReadBusiness(admin, conn.user_id, conn.default_business_id))) {
+    await sendMessage(chatId, NO_LONGER_MEMBER_MESSAGE);
     return;
   }
 
