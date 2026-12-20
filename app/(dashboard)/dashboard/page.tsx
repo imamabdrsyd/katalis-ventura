@@ -12,8 +12,9 @@ import { calculateDepreciationSummary } from '@/lib/accounting/depreciation';
 import { formatCurrency, formatPercentage, formatDateShort } from '@/lib/utils';
 import { CategoryBadge } from '@/components/ui/CategoryBadge';
 import { Sparkline } from '@/components/ui/Sparkline';
-import { AnimatedNumber } from '@/components/ui/AnimatedNumber';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { KpiCard } from '@/components/dashboard/KpiCard';
+import { CashBreakdown, ProfitBreakdown, RevenueBreakdown, RoiBreakdown } from '@/components/dashboard/KpiBreakdown';
 import { FxMiniWidget } from '@/components/market/FxMiniWidget';
 import { TransactionDetailModal } from '@/components/transactions/TransactionDetailModal';
 import { isTradeReceivableTransaction, isSettled, isSettlementEntry, getOutstandingAmount } from '@/lib/accounting/guidance/receivableSettlement';
@@ -54,8 +55,6 @@ const DASHBOARD_STAGGER_VARIANTS: Variants = {
   },
 };
 
-const formatAnimatedCurrency = (value: number) => formatCurrency(value);
-
 /** Badge perubahan nominal (▲ hijau naik / ▼ merah turun) di pojok kartu KPI. */
 function DeltaBadge({ value, title }: { value: number; title: string }) {
   const tone = value === 0
@@ -78,7 +77,6 @@ function DeltaBadge({ value, title }: { value: number; title: string }) {
     </div>
   );
 }
-const formatAnimatedPercentage = (value: number) => formatPercentage(value);
 
 function formatRelativeTime(createdAt: string, txDate: string): string {
   const now = new Date();
@@ -159,6 +157,8 @@ export default function DashboardPage() {
   const selectedPeriodLabel = selectedMonth === null
     ? `${t.dashboard.yearly} ${selectedYear}`
     : `${MONTH_LABELS[selectedMonth]} ${selectedYear}`;
+  // Untuk di tengah kalimat ("… di 2026"), tanpa kata "Tahunan".
+  const periodName = selectedMonth === null ? String(selectedYear) : selectedPeriodLabel;
 
   const availableYears = useMemo(() => {
     const years = new Set<number>();
@@ -403,12 +403,16 @@ export default function DashboardPage() {
   // (holding period return). Penyebut (invested capital) tetap all-time karena
   // modal investor sudah masuk sejak hari pertama, terlepas dari kapan bisnis
   // mulai beroperasi.
-  const roiNetProfit = (() => {
-    if (!business?.operations_start_date) return allTimeSummary.netProfit;
+  const roiSummary = (() => {
+    if (!business?.operations_start_date) return allTimeSummary;
     const opStart = new Date(business.operations_start_date);
     const operatingTxns = transactions.filter((t) => new Date(t.date) >= opStart);
-    return calculateFinancialSummary(operatingTxns).netProfit;
+    return calculateFinancialSummary(operatingTxns);
   })();
+  const roiNetProfit = roiSummary.netProfit;
+  const roiScope = roiPeriod?.basis === 'operations_start'
+    ? t.dashboard.roiPeriodSince.replace('{date}', roiPeriod.sinceLabel)
+    : t.dashboard.allTime;
 
   const roi = investedCapital.grossInvestedCapital > 0
     ? (roiNetProfit / investedCapital.grossInvestedCapital) * 100
@@ -547,7 +551,7 @@ export default function DashboardPage() {
         <FxMiniWidget className="hidden xl:flex flex-shrink-0" />
       </div>
 
-      {/* Stats Cards */}
+      {/* Stats Cards — diklik, kartunya berputar jadi popup asal angkanya */}
       <motion.div
         className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-6"
         initial={false}
@@ -555,203 +559,195 @@ export default function DashboardPage() {
         variants={shouldReduceMotion ? undefined : DASHBOARD_STAGGER_VARIANTS}
       >
         {/* Urutan untuk pemilik usaha: untung/rugi → uang di mana → omzet → ROI (metrik investor). */}
-        {/* Profit / Loss */}
         <motion.div variants={shouldReduceMotion ? undefined : DASHBOARD_ITEM_VARIANTS}>
-          <div
-            className="card h-full cursor-pointer flex flex-col group"
-            onClick={() => router.push(`/income-statement?startDate=${periodStartStr}&endDate=${periodEndStr}&scrollTo=net-income`)}
-          >
-            <div className="flex items-start justify-between mb-3">
-              <div className="w-10 h-10 rounded-xl bg-gray-100 dark:bg-gray-700 text-gray-500 dark:text-gray-400 flex items-center justify-center transition-colors duration-200 group-hover:bg-gray-900 group-hover:text-white dark:group-hover:bg-gray-100 dark:group-hover:text-gray-900">
-                <BarChart3 className="w-5 h-5" />
-              </div>
-              {!transactionsLoading && previousPeriod.hasData && (
-                <DeltaBadge
-                  value={profitDelta}
-                  title={t.dashboard.profitChangeVs.replace('{period}', previousPeriod.label)}
-                />
-              )}
-            </div>
-            <div className="text-[11px] font-semibold text-gray-400 dark:text-gray-500 uppercase tracking-wider mb-1 transition-colors duration-200 group-hover:text-gray-900 dark:group-hover:text-gray-100">{t.dashboard.profitLoss}</div>
-            <div className={`text-xl md:text-2xl font-bold break-all tabular-nums ${summary.netProfit === 0 ? 'text-gray-500 dark:text-gray-400' : summary.netProfit > 0 ? 'text-emerald-500 dark:text-emerald-400' : 'text-red-500 dark:text-red-400'}`}>
-              {transactionsLoading ? '...' : (
-                <AnimatedNumber
-                  value={summary.netProfit}
-                  formatter={formatAnimatedCurrency}
-                  replayKey={dashboardAnimationKey}
-                />
-              )}
-            </div>
-            <div className="text-xs text-gray-500 dark:text-gray-400 mt-1">
-              {transactionsLoading
-                ? '...'
-                : netMargin !== null
-                  ? t.dashboard.margin.replace('{n}', netMargin.toFixed(1))
-                  : '—'}
-              {!transactionsLoading && previousPeriod.hasData && (
-                <span className="text-gray-400 dark:text-gray-500"> · {t.dashboard.vsMonth.replace('{month}', previousPeriod.label)}</span>
-              )}
-            </div>
-            {monthlySeries.netProfit.some((v) => v !== 0) && (
-              <div className={`mt-auto pt-3 ${summary.netProfit >= 0 ? 'text-emerald-500 dark:text-emerald-400' : 'text-red-500 dark:text-red-400'}`}>
-                <Sparkline data={monthlySeries.netProfit} height={28} variant="bar" />
-              </div>
+          <KpiCard
+            icon={BarChart3}
+            label={t.dashboard.profitLoss}
+            value={summary.netProfit}
+            format={formatCurrency}
+            signed
+            replayKey={dashboardAnimationKey}
+            scope={selectedPeriodLabel}
+            badge={previousPeriod.hasData && (
+              <DeltaBadge
+                value={profitDelta}
+                title={t.dashboard.profitChangeVs.replace('{period}', previousPeriod.label)}
+              />
             )}
-          </div>
+            caption={
+              <>
+                {netMargin !== null ? t.dashboard.margin.replace('{n}', netMargin.toFixed(1)) : '—'}
+                {previousPeriod.hasData && (
+                  <span className="text-gray-400 dark:text-gray-500"> · {t.dashboard.vsMonth.replace('{month}', previousPeriod.label)}</span>
+                )}
+              </>
+            }
+            chart={monthlySeries.netProfit.some((v) => v !== 0) && (
+              <Sparkline data={monthlySeries.netProfit} height={28} variant="bar" />
+            )}
+            breakdown={
+              <ProfitBreakdown
+                summary={summary}
+                transactions={filteredTransactions}
+                period={periodName}
+                margin={netMargin}
+                previous={previousPeriod.hasData ? { label: previousPeriod.label, netProfit: previousPeriod.summary.netProfit } : null}
+              />
+            }
+            report={{
+              href: `/income-statement?startDate=${periodStartStr}&endDate=${periodEndStr}&scrollTo=net-income`,
+              label: t.dashboard.breakdown.openIncomeStatement,
+            }}
+          />
         </motion.div>
 
-        {/* Cash Balance */}
         <motion.div variants={shouldReduceMotion ? undefined : DASHBOARD_ITEM_VARIANTS}>
-          <div
-            className="card h-full cursor-pointer flex flex-col group"
-            onClick={() => router.push('/balance-sheet?focus=cash')}
-          >
-            <div className="flex items-start justify-between mb-3">
-              <div className="w-10 h-10 rounded-xl bg-gray-100 dark:bg-gray-700 text-gray-500 dark:text-gray-400 flex items-center justify-center transition-colors duration-200 group-hover:bg-gray-900 group-hover:text-white dark:group-hover:bg-gray-100 dark:group-hover:text-gray-900">
-                <Wallet className="w-5 h-5" />
-              </div>
-              {!transactionsLoading && periodCashChange !== 0 && (
-                <DeltaBadge
-                  value={periodCashChange}
-                  title={t.dashboard.cashChangeInPeriod.replace('{period}', selectedPeriodLabel)}
-                />
-              )}
-            </div>
-            <div className="text-[11px] font-semibold text-gray-400 dark:text-gray-500 uppercase tracking-wider mb-1 transition-colors duration-200 group-hover:text-gray-900 dark:group-hover:text-gray-100">{t.dashboard.cashBalance}</div>
-            <div className="text-xl md:text-2xl font-bold text-gray-900 dark:text-gray-100 break-all tabular-nums">
-              {transactionsLoading ? '...' : (
-                <AnimatedNumber
-                  value={balanceSheet.assets.cash}
-                  formatter={formatAnimatedCurrency}
-                  replayKey={dashboardAnimationKey}
-                />
-              )}
-            </div>
-            <div className="text-xs text-gray-500 dark:text-gray-400 mt-1">
-              {t.dashboard.cashAndBank}
-              {cashRunwayMonths !== null && cashRunwayMonths > 0 && (
-                <span className="text-gray-400 dark:text-gray-500"> · {t.dashboard.cashRunway.replace('{n}', String(cashRunwayMonths))}</span>
-              )}
-            </div>
-            {/* Runway bar: 12 bulan = full — mt-auto agar sejajar bawah dengan kartu lain */}
-            <div className="mt-auto pt-3">
-            <div className="h-1.5 rounded-full bg-gray-100 dark:bg-gray-700 overflow-hidden">
-              {!transactionsLoading && cashRunwayMonths !== null && cashRunwayMonths > 0 && (
-                <div
-                  className={`h-full rounded-full ${cashRunwayMonths >= 3 ? 'bg-primary-500 dark:bg-primary-400' : 'bg-red-400 dark:bg-red-500'}`}
-                  style={{ width: `${Math.min(100, (cashRunwayMonths / 12) * 100)}%` }}
-                />
-              )}
-            </div>
-            </div>
-          </div>
-        </motion.div>
-        {/* Revenue */}
-        <motion.div variants={shouldReduceMotion ? undefined : DASHBOARD_ITEM_VARIANTS}>
-          <div
-            className="card h-full cursor-pointer flex flex-col group"
-            onClick={() => router.push(`/transactions?category=EARN&start=${periodStartStr}&end=${periodEndStr}`)}
-          >
-            <div className="flex items-start justify-between mb-3">
-              <div className="w-10 h-10 rounded-xl bg-gray-100 dark:bg-gray-700 text-gray-500 dark:text-gray-400 flex items-center justify-center transition-colors duration-200 group-hover:bg-gray-900 group-hover:text-white dark:group-hover:bg-gray-100 dark:group-hover:text-gray-900">
-                <TrendingUp className="w-5 h-5" />
-              </div>
-              {!transactionsLoading && revenueGrowthData.growth !== null && (
-                <div className={`inline-flex items-center gap-0.5 text-[11px] font-semibold px-2 py-0.5 rounded-full ${revenueGrowthData.growth === 0 ? 'bg-gray-100 dark:bg-gray-700 text-gray-500 dark:text-gray-400' : revenueGrowthData.growth > 0 ? 'bg-emerald-50 dark:bg-emerald-900/30 text-emerald-600 dark:text-emerald-400' : 'bg-red-50 dark:bg-red-900/30 text-red-500 dark:text-red-400'}`}>
-                  {revenueGrowthData.growth >= 0 ? (
-                    <ArrowUpRight className="w-3 h-3" strokeWidth={2.5} />
-                  ) : (
-                    <ArrowDownLeft className="w-3 h-3" strokeWidth={2.5} />
-                  )}
-                  <span>{Math.abs(revenueGrowthData.growth).toFixed(1)}%</span>
-                </div>
-              )}
-              {!transactionsLoading && revenueGrowthData.growth === null && revenueGrowthData.isNew && (
-                <div className="text-[11px] text-gray-500 dark:text-gray-400">
-                  {t.dashboard.noComparisonData}
-                </div>
-              )}
-            </div>
-            <div className="text-[11px] font-semibold text-gray-400 dark:text-gray-500 uppercase tracking-wider mb-1 transition-colors duration-200 group-hover:text-gray-900 dark:group-hover:text-gray-100">{t.dashboard.revenue}</div>
-            <div className="text-xl md:text-2xl font-bold text-gray-900 dark:text-gray-100 break-all tabular-nums">
-              {transactionsLoading ? '...' : (
-                <AnimatedNumber
-                  value={summary.totalEarn}
-                  formatter={formatAnimatedCurrency}
-                  replayKey={dashboardAnimationKey}
-                />
-              )}
-            </div>
-            <div className="text-xs text-gray-500 dark:text-gray-400 mt-1">
-              {transactionsLoading ? '...' : t.dashboard.transactionsIn.replace('{n}', String(categoryCounts.EARN))}
-              {revenueGrowthData.label && <span className="text-gray-400 dark:text-gray-500"> · {revenueGrowthData.label}</span>}
-            </div>
-            {monthlySeries.revenue.some((v) => v > 0) && (
-              <div className="mt-auto pt-3 text-emerald-500 dark:text-emerald-400">
-                <Sparkline data={monthlySeries.revenue} height={28} variant="area" />
-              </div>
+          <KpiCard
+            icon={Wallet}
+            label={t.dashboard.cashBalance}
+            value={balanceSheet.assets.cash}
+            format={formatCurrency}
+            replayKey={dashboardAnimationKey}
+            scope={t.dashboard.cashAndBank}
+            badge={periodCashChange !== 0 && (
+              <DeltaBadge
+                value={periodCashChange}
+                title={t.dashboard.cashChangeInPeriod.replace('{period}', selectedPeriodLabel)}
+              />
             )}
-          </div>
-        </motion.div>
-
-        {/* ROI */}
-        <motion.div variants={shouldReduceMotion ? undefined : DASHBOARD_ITEM_VARIANTS}>
-          <div className="card h-full flex flex-col group">
-            <div className="flex items-start justify-between mb-3">
-              <div className="w-10 h-10 rounded-xl bg-gray-100 dark:bg-gray-700 text-gray-500 dark:text-gray-400 flex items-center justify-center transition-colors duration-200 group-hover:bg-gray-900 group-hover:text-white dark:group-hover:bg-gray-100 dark:group-hover:text-gray-900">
-                <Target className="w-5 h-5" />
-              </div>
-              {!transactionsLoading && investedCapital.remainingInvestedCapital > 0 && (
-                <div
-                  className="text-[11px] font-semibold"
-                  title={t.dashboard.remainingCapitalRoiTooltip}
-                >
-                  <span className="text-gray-500 dark:text-gray-400">
-                    {t.dashboard.remainingCapitalRoi.replace('{n}', '').trim()}{' '}
-                  </span>
-                  <span className={remainingCapitalRoi === 0 ? 'text-gray-500 dark:text-gray-400' : remainingCapitalRoi > 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-500 dark:text-red-400'}>
-                    {formatPercentage(remainingCapitalRoi)}
-                  </span>
-                </div>
-              )}
-            </div>
-            <div className="text-[11px] font-semibold text-gray-400 dark:text-gray-500 uppercase tracking-wider mb-1 transition-colors duration-200 group-hover:text-gray-900 dark:group-hover:text-gray-100">{t.dashboard.roi}</div>
-            <div className={`text-xl md:text-2xl font-bold tabular-nums ${roi === 0 ? 'text-gray-500 dark:text-gray-400' : roi > 0 ? 'text-emerald-500 dark:text-emerald-400' : 'text-red-500 dark:text-red-400'}`}>
-              {transactionsLoading ? '...' : (
-                <AnimatedNumber
-                  value={roi}
-                  formatter={formatAnimatedPercentage}
-                  replayKey={dashboardAnimationKey}
-                />
-              )}
-            </div>
-            <div className="text-xs text-gray-500 dark:text-gray-400 mt-1">
-              {roiPeriod?.basis === 'operations_start'
-                ? t.dashboard.roiPeriodSince.replace('{date}', roiPeriod.sinceLabel)
-                : t.dashboard.allTime}
-              {roiPeriod && (
-                <span className="text-gray-400 dark:text-gray-500"> · {t.dashboard.roiPeriodMonths.replace('{n}', String(roiPeriod.months))}</span>
-              )}
-            </div>
-            {/* Progress bar: clamp ke 30% target reference, sebelah kiri zero kalau negatif */}
-            <div className="mt-auto pt-3">
-            <div className="h-1.5 rounded-full bg-gray-100 dark:bg-gray-700 overflow-hidden relative">
-              {!transactionsLoading && (() => {
-                const target = 30; // reference: 30% ROI sebagai full bar
-                const pct = Math.min(100, Math.abs(roi) / target * 100);
-                const isNeg = roi < 0;
-                return (
+            caption={
+              <>
+                {t.dashboard.cashAndBank}
+                {cashRunwayMonths !== null && cashRunwayMonths > 0 && (
+                  <span className="text-gray-400 dark:text-gray-500"> · {t.dashboard.cashRunway.replace('{n}', String(cashRunwayMonths))}</span>
+                )}
+              </>
+            }
+            chart={
+              // Runway bar: 12 bulan = full
+              <div className="h-1.5 rounded-full bg-gray-100 dark:bg-gray-700 overflow-hidden">
+                {cashRunwayMonths !== null && cashRunwayMonths > 0 && (
                   <div
-                    className={`h-full rounded-full ${isNeg ? 'bg-red-400 dark:bg-red-500' : roi === 0 ? 'bg-gray-300 dark:bg-gray-600' : 'bg-primary-500 dark:bg-primary-400'}`}
-                    style={{ width: `${pct}%` }}
+                    className={`h-full rounded-full ${cashRunwayMonths >= 3 ? 'bg-primary-500 dark:bg-primary-400' : 'bg-red-400 dark:bg-red-500'}`}
+                    style={{ width: `${Math.min(100, (cashRunwayMonths / 12) * 100)}%` }}
                   />
-                );
-              })()}
-            </div>
-            </div>
-          </div>
+                )}
+              </div>
+            }
+            breakdown={
+              <CashBreakdown
+                transactions={transactions}
+                balance={balanceSheet.assets.cash}
+                settingsCapital={business?.capital_investment ?? 0}
+                period={periodName}
+                periodChange={periodCashChange}
+                runwayMonths={cashRunwayMonths}
+                monthlyCost={avgMonthlyExpense}
+              />
+            }
+            report={{ href: '/balance-sheet?focus=cash', label: t.dashboard.breakdown.openBalanceSheet }}
+          />
         </motion.div>
 
+        <motion.div variants={shouldReduceMotion ? undefined : DASHBOARD_ITEM_VARIANTS}>
+          <KpiCard
+            icon={TrendingUp}
+            label={t.dashboard.revenue}
+            value={summary.totalEarn}
+            format={formatCurrency}
+            replayKey={dashboardAnimationKey}
+            scope={selectedPeriodLabel}
+            badge={revenueGrowthData.growth !== null ? (
+              <div className={`inline-flex items-center gap-0.5 text-[11px] font-semibold px-2 py-0.5 rounded-full ${revenueGrowthData.growth === 0 ? 'bg-gray-100 dark:bg-gray-700 text-gray-500 dark:text-gray-400' : revenueGrowthData.growth > 0 ? 'bg-emerald-50 dark:bg-emerald-900/30 text-emerald-600 dark:text-emerald-400' : 'bg-red-50 dark:bg-red-900/30 text-red-500 dark:text-red-400'}`}>
+                {revenueGrowthData.growth >= 0 ? (
+                  <ArrowUpRight className="w-3 h-3" strokeWidth={2.5} />
+                ) : (
+                  <ArrowDownLeft className="w-3 h-3" strokeWidth={2.5} />
+                )}
+                <span>{Math.abs(revenueGrowthData.growth).toFixed(1)}%</span>
+              </div>
+            ) : revenueGrowthData.isNew && (
+              <div className="text-[11px] text-gray-500 dark:text-gray-400">
+                {t.dashboard.noComparisonData}
+              </div>
+            )}
+            caption={
+              <>
+                {t.dashboard.transactionsIn.replace('{n}', String(categoryCounts.EARN))}
+                {revenueGrowthData.label && <span className="text-gray-400 dark:text-gray-500"> · {revenueGrowthData.label}</span>}
+              </>
+            }
+            chart={monthlySeries.revenue.some((v) => v > 0) && (
+              <Sparkline data={monthlySeries.revenue} height={28} variant="area" />
+            )}
+            breakdown={
+              <RevenueBreakdown
+                transactions={filteredTransactions}
+                total={summary.totalEarn}
+                period={periodName}
+                incomingCount={categoryCounts.EARN}
+                growth={revenueGrowthData.growth}
+                previous={{ label: previousPeriod.label, revenue: previousPeriod.summary.totalEarn }}
+              />
+            }
+            report={{
+              href: `/transactions?category=EARN&start=${periodStartStr}&end=${periodEndStr}`,
+              label: t.dashboard.breakdown.openTransactions,
+            }}
+          />
+        </motion.div>
+
+        <motion.div variants={shouldReduceMotion ? undefined : DASHBOARD_ITEM_VARIANTS}>
+          <KpiCard
+            icon={Target}
+            label={t.dashboard.roi}
+            value={roi}
+            format={formatPercentage}
+            signed
+            replayKey={dashboardAnimationKey}
+            scope={roiScope}
+            badge={investedCapital.remainingInvestedCapital > 0 && (
+              <div
+                className="text-[11px] font-semibold"
+                title={t.dashboard.remainingCapitalRoiTooltip}
+              >
+                <span className="text-gray-500 dark:text-gray-400">
+                  {t.dashboard.remainingCapitalRoi.replace('{n}', '').trim()}{' '}
+                </span>
+                <span className={remainingCapitalRoi === 0 ? 'text-gray-500 dark:text-gray-400' : remainingCapitalRoi > 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-500 dark:text-red-400'}>
+                  {formatPercentage(remainingCapitalRoi)}
+                </span>
+              </div>
+            )}
+            caption={
+              <>
+                {roiScope}
+                {roiPeriod && (
+                  <span className="text-gray-400 dark:text-gray-500"> · {t.dashboard.roiPeriodMonths.replace('{n}', String(roiPeriod.months))}</span>
+                )}
+              </>
+            }
+            chart={
+              // ROI 30% = bar penuh; warna merah kalau negatif
+              <div className="h-1.5 rounded-full bg-gray-100 dark:bg-gray-700 overflow-hidden">
+                <div
+                  className={`h-full rounded-full ${roi < 0 ? 'bg-red-400 dark:bg-red-500' : roi === 0 ? 'bg-gray-300 dark:bg-gray-600' : 'bg-primary-500 dark:bg-primary-400'}`}
+                  style={{ width: `${Math.min(100, (Math.abs(roi) / 30) * 100)}%` }}
+                />
+              </div>
+            }
+            breakdown={
+              <RoiBreakdown
+                roi={roi}
+                remainingRoi={remainingCapitalRoi}
+                summary={roiSummary}
+                capital={investedCapital}
+                period={roiPeriod}
+                hasDepreciation={balanceSheet.assets.accumulatedDepreciation > 0}
+              />
+            }
+          />
+        </motion.div>
       </motion.div>
 
       {/* Monitoring Chart + Expense Breakdown */}

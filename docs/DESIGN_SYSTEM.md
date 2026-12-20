@@ -3,7 +3,7 @@
 > **Live document** — setiap perubahan pada token, komponen kanonik, atau pattern UI wajib update dokumen ini di sesi yang sama.
 > Source of truth untuk semua keputusan visual di Katalis Ventura (branding: **AXION**).
 >
-> Terakhir diupdate: 5 Desember 2026 (§1.11 pengecualian kedua: kartu lipat `SectionCard` beranimasi tinggi 0↔auto; §8.6 pola landing Portofolio — motion sinematik + serif display, pengecualian terdokumentasi dari §8.5.6; sebelumnya 4 Desember 2026: §1.4a palet tipe akun kini satu modul `accountTypeColors.ts`, §3.1 warna track toggle, §4.3 reduced-motion global, §7.1 anti-slop +5 pola; sebelumnya §5 famili neutral tunggal, §6 ambang tap target, §1.12 avatar, §4.6 kartu KPI hero, §8.5.5 varian panel gelap)
+> Terakhir diupdate: 21 Desember 2026 (§3.12 `FlipCard` — kartu KPI dashboard berputar jadi popup asal angka, sekaligus pengecualian ketiga di §1.11; sebelumnya 5 Desember 2026: §1.11 pengecualian kedua: kartu lipat `SectionCard` beranimasi tinggi 0↔auto; §8.6 pola landing Portofolio — motion sinematik + serif display, pengecualian terdokumentasi dari §8.5.6; sebelumnya 4 Desember 2026: §1.4a palet tipe akun kini satu modul `accountTypeColors.ts`, §3.1 warna track toggle, §4.3 reduced-motion global, §7.1 anti-slop +5 pola; sebelumnya §5 famili neutral tunggal, §6 ambang tap target, §1.12 avatar, §4.6 kartu KPI hero, §8.5.5 varian panel gelap)
 
 ---
 
@@ -236,7 +236,7 @@ Ikut skala Tailwind default. Padding kanonik per komponen:
 
 ### 1.11 Transition
 
-Default: `transition-colors` untuk perubahan warna, `transition-all` untuk kombinasi color + shadow + transform. Durasi default Tailwind (150ms). **Jangan** pakai animasi custom kecuali untuk dua hal berikut:
+Default: `transition-colors` untuk perubahan warna, `transition-all` untuk kombinasi color + shadow + transform. Durasi default Tailwind (150ms). **Jangan** pakai animasi custom kecuali untuk tiga hal berikut:
 
 1. **Modal** — `animate-in fade-in zoom-in-95 duration-200`.
 2. **Panel lipat (collapse/expand)** — isi panel yang muncul/hilang tanpa animasi
@@ -247,6 +247,8 @@ Default: `transition-colors` untuk perubahan warna, `transition-all` untuk kombi
    - Tutup: tinggi `0.26s`, opasitas `0.12s` (isi hilang duluan)
    - Kurva `[0.22, 1, 0.36, 1]`; chevron `transition-transform duration-300 ease-out`
    - `useReducedMotion()` → `duration: 0` (framer tidak ikut aturan reduced-motion global CSS)
+3. **Kartu berputar jadi popup** — `FlipCard` (§3.12). Putarannya membawa arti: sisi
+   belakang kartu adalah penjelasan sisi depannya. Jangan dipakai sebagai hiasan.
 
 ---
 
@@ -451,6 +453,7 @@ Pakai `.card` (dengan hover) atau `.card-static` (tanpa hover).
 
 - **`.card`** — clickable card, list item yang bisa di-klik (Business card, invoice row). Hover: `shadow-card-hover` + lift `-translate-y-1`
 - **`.card-static`** — KPI card, chart wrapper, info panel di halaman detail
+- **`<KpiCard>`** ([`src/components/dashboard/KpiCard.tsx`](../src/components/dashboard/KpiCard.tsx)) — empat kartu KPI di `/dashboard`. Bisa diklik: berputar jadi popup asal angkanya (§3.12)
 
 Anatomi (Airbnb-style, lihat §1.8): `bg-white dark:bg-gray-800 rounded-2xl shadow-card border border-transparent dark:border-gray-700 p-6` — **tanpa border terlihat di light mode**, separasi dari shadow diffuse.
 
@@ -745,6 +748,61 @@ Aturan:
   seluler; puluhan KB JS untuk transisi 260ms tidak sepadan. Framer tetap dipakai
   di dashboard (Tabs, SegmentedToggle) yang bundle-nya memang sudah memuatnya.
 
+### 3.12 Flip Card — kartu yang berputar jadi popup
+
+Komponen: [`src/components/ui/FlipCard.tsx`](../src/components/ui/FlipCard.tsx). Diklik,
+kartunya terangkat dari halaman, berputar 180°, dan membesar jadi popup di tengah layar.
+Ditutup (X, Escape, klik di luar), ia berputar balik ke tempatnya.
+
+**Pakai untuk:** kartu ringkas yang punya penjelasan lebih panjang tentang isi kartu itu
+sendiri. Satu-satunya pemakai sekarang: `<KpiCard>` di dashboard. Untuk form, konfirmasi,
+atau detail objek lain tetap `<Modal>` (§3.6).
+
+```tsx
+<FlipCard
+  hint="Lihat asal angka ini"            // tooltip kartu
+  panelClassName="max-w-xl"              // lebar popup, default max-w-lg
+  back={({ titleId, close }) => (
+    <div className="p-6">
+      <h2 id={titleId}>Laba/Rugi</h2>    {/* wajib: nama dialog untuk screen reader */}
+      <button onClick={close} aria-label={t.common.close}>…</button>
+      …
+    </div>
+  )}
+>
+  {/* sisi depan: isi kartu */}
+</FlipCard>
+```
+
+| Hal | Nilai |
+|-----|-------|
+| Buka | spring `visualDuration 0.5`, `bounce 0.14` |
+| Tutup | `0.42s`, `cubic-bezier(0.4, 0, 0.2, 1)` |
+| Latar | `bg-black/50`, sama dengan `<Modal>` |
+| Reduced motion | tanpa putaran, popup memudar masuk `0.15s` |
+| Aksesibilitas | `useDialogA11y` yang sama dengan `<Modal>`; kartunya `role="button"`, bisa dibuka dengan Enter/Spasi |
+
+**Aturan:**
+
+- Animasi isi popup baru mulai setelah sisi belakang menghadap ke depan (±0,32 detik),
+  supaya tidak habis diputar selagi tidak terlihat.
+- Sisi depan yang berputar adalah **salinan DOM** kartu, bukan render ulang: render ulang
+  memutar lagi animasi masuknya (`AnimatedNumber` menghitung dari nol).
+- Kedua sisi ditukar lewat `opacity` tepat di sudut 90°, bukan `backface-visibility`.
+  Ukurannya berubah dengan cara berbeda (depan: lebar/tinggi asli supaya isinya tidak
+  gepeng, belakang: `scale`), jadi keduanya tidak bisa berbagi satu pembungkus yang diputar.
+- Klik di latar diabaikan selama popup masih membuka. Tanpa ini, klik kedua dari klik
+  ganda langsung menutup popup yang baru terbuka.
+
+**Ilustrasi asal angka** ([`KpiBreakdown.tsx`](../src/components/dashboard/KpiBreakdown.tsx)):
+batang air terjun memakai satu hue, `primary-500` untuk yang menambah dan `primary-300`
+untuk yang mengurangi (sama dengan batang minus di sparkline kartunya). Batang penutup
+mengikuti warna angka di kartu: hijau/merah untuk laba, hitam untuk kas dan pendapatan.
+
+> Foto layar Playwright di WebKit salah menggambar `perspective()` (sisi depan tampak
+> seperti cermin). Di layar Safari hasilnya benar. Untuk memeriksa putaran di WebKit,
+> rekam video, jangan pakai `page.screenshot()`.
+
 ---
 
 ---
@@ -931,7 +989,7 @@ OcrResultPreviewModal, /cek-bisnis, journal-entry) sudah dipindah ke `gray-*`.
 - **Error form wajib tertaut ke input-nya.** Border merah saja tidak terbaca screen reader maupun pengguna buta warna. Jangan render `<p>` error lepas di call site — kirim lewat prop `error` (`FloatingField`, `FloatingSelect`, `AccountDropdown`, `CurrencyInputWithCalculator`, `ContactAutocomplete`), yang memasang `aria-invalid` + `aria-describedby` sekaligus. Pesan tingkat form (gagal simpan, debit≠kredit) bukan error field: beri `role="alert"`, dan untuk error submit di form panjang pindahkan fokus ke sana.
 - **State memuat = skeleton, bukan spinner.** Spinner hanya untuk indikator di dalam tombol atau ikon refresh. Untuk halaman/panel/daftar pakai varian di [`PageSkeleton.tsx`](../src/components/ui/PageSkeleton.tsx) — `PageSkeleton`, `TableSkeleton`, `ReportSkeleton`, `FormSkeleton`, `CardFormSkeleton`, `CardGridSkeleton`, `ListSkeleton`. Semuanya sudah membawa `role="status"` + `aria-busy` dan `motion-reduce`. Tiap route dashboard juga punya `loading.tsx` yang me-render varian yang cocok (kecuali stub hub statis & route redirect).
 - **State kosong = `<EmptyState>`.** Jangan bikin ikon + `<p>` abu-abu sendiri; komponennya ada di [`EmptyState.tsx`](../src/components/ui/EmptyState.tsx) dengan `variant` (`neutral`/`accent`), `size` (`sm`/`md`), dan slot `action` untuk tombol/link jalan keluar.
-- **Dialog:** selalu lewat `<Modal>` atau `<AnimatedDialog>` — keduanya sudah membawa kontrak fokus & ARIA di §3.6. Jangan bikin `fixed inset-0` sendiri.
+- **Dialog:** selalu lewat `<Modal>`, `<AnimatedDialog>`, atau `<FlipCard>` (§3.12) — ketiganya sudah membawa kontrak fokus & ARIA di §3.6. Jangan bikin `fixed inset-0` sendiri.
 - **Jangan pakai dialog native.** `window.confirm()` diganti `useConfirm()` (§3.6); `alert()` diganti `toast.error()` dari sonner. Keduanya sudah nol pemakaian di repo — kalau muncul lagi, itu regresi.
 - **Kegagalan yang dipicu user wajib terlihat.** `catch` yang cuma `console.error` di alur submit/hapus/simpan = kegagalan senyap. Kalau kegagalannya memang tidak perlu diumumkan (aksi utamanya sudah berhasil, sisanya cuma pembersihan), tulis alasannya di komentar — supaya pembaca berikutnya tahu itu keputusan, bukan kelalaian.
 - **Umpan balik dinamis:** konten yang berubah tanpa navigasi (jumlah hasil pencarian, progress) wajib diumumkan ke screen reader. Toast pakai `sonner` — sudah punya live region internal. Untuk region kustom (mis. hasil ⌘K), bungkus status dengan `<div className="sr-only" role="status" aria-live="polite">`.
