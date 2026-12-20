@@ -4,7 +4,7 @@ import { useEffect, useMemo } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useBusinessContext } from '@/context/BusinessContext';
 import { isManagerRole } from '@/lib/roles';
-import { calculateFinancialSummary, calculateBalanceSheet, calculateInvestedCapital } from '@/lib/calculations';
+import { calculateFinancialSummary, calculateBalanceSheet, calculateInvestedCapital, calculateRoiSummary } from '@/lib/calculations';
 import * as transactionsApi from '@/lib/api/transactions';
 import * as accountsApi from '@/lib/api/accounts';
 import { generateDueRecurringTransactions } from '@/lib/api/recurring';
@@ -79,16 +79,18 @@ export function useDashboard() {
   // runway calc & ROI all-time. Numbers per year/month dihitung di page
   // dari `transactions` yang sudah ter-load.
   const capital = business?.capital_investment ?? 0;
+  const operationsStartDate = business?.operations_start_date;
   // `accounts` + reportDate WAJIB diteruskan: tanpa keduanya calculateBalanceSheet
   // melewati perhitungan depresiasi, sehingga aset tetap & ekuitas di dashboard
   // overstated dan berbeda dari halaman /balance-sheet yang memang mengirimkannya.
-  const { summary, balanceSheet, investedCapital } = useMemo(
+  const { summary, balanceSheet, investedCapital, roiSummary } = useMemo(
     () => ({
       summary: calculateFinancialSummary(transactions),
       balanceSheet: calculateBalanceSheet(transactions, capital, accounts, new Date()),
       investedCapital: calculateInvestedCapital(transactions, capital),
+      roiSummary: calculateRoiSummary(transactions, accounts, operationsStartDate),
     }),
-    [transactions, capital, accounts]
+    [transactions, capital, accounts, operationsStartDate]
   );
 
   // Write-through cache: simpan hasil kalkulasi ke DB setelah compute selesai.
@@ -146,6 +148,7 @@ export function useDashboard() {
     summary: effectiveSummary,
     balanceSheet: effectiveBalanceSheet,
     investedCapital: effectiveInvestedCapital,
+    roiSummary,
     // Indikator "data dari cache" untuk UI (misalnya menampilkan "cached X menit lalu")
     isHydratedFromCache: transactionsLoading && !!dashboardCache?.payload,
     cacheComputedAt: dashboardCache?.computed_at ?? null,

@@ -251,10 +251,9 @@ interface RoiBreakdownProps {
   summary: FinancialSummary;
   capital: InvestedCapitalMetrics;
   period: { months: number; sinceLabel: string; basis: 'operations_start' | 'first_transaction' } | null;
-  hasDepreciation: boolean;
 }
 
-export function RoiBreakdown({ roi, remainingRoi, summary, capital, period, hasDepreciation }: RoiBreakdownProps) {
+export function RoiBreakdown({ roi, remainingRoi, summary, capital, period }: RoiBreakdownProps) {
   const { t } = useLanguage();
   const b = t.dashboard.breakdown;
 
@@ -296,9 +295,11 @@ export function RoiBreakdown({ roi, remainingRoi, summary, capital, period, hasD
         <dl className="min-w-0 flex-1 space-y-3">
           <FormulaRow
             label={t.incomeStatement.netIncome}
-            note={b.roiProfitNote
-              .replace('{revenue}', formatCurrency(summary.totalEarn))
-              .replace('{costs}', formatCurrency(summary.totalEarn - summary.netProfit))}
+            note={b.roiProfitNote(
+              formatCurrency(summary.totalEarn),
+              formatCurrency(summary.totalEarn - summary.totalDepreciation - summary.netProfit),
+              summary.totalDepreciation > 0 ? formatCurrency(summary.totalDepreciation) : undefined
+            )}
             value={formatCurrency(summary.netProfit)}
           />
           <FormulaRow
@@ -326,7 +327,6 @@ export function RoiBreakdown({ roi, remainingRoi, summary, capital, period, hasD
             (period.basis === 'operations_start' ? b.roiSinceOperations : b.roiSinceFirst)
               .replace('{date}', period.sinceLabel),
           ],
-          hasDepreciation && [b.roiDepreciation, b.roiDepreciationNote],
         ]}
       />
     </>

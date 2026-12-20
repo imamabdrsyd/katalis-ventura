@@ -1594,6 +1594,31 @@ export const __test__ = {
   calculateOpeningBalance,
 };
 
+/**
+ * Laba yang jadi pembilang ROI: sejak `operationsStartDate` bila diisi, selain itu
+ * sejak transaksi pertama. Penyusutan di rentang yang sama sudah dikurangkan, jadi
+ * labanya sejalan dengan Laba Rugi dan Neraca. Dipakai dashboard web dan mobile.
+ */
+export function calculateRoiSummary(
+  transactions: Transaction[],
+  accounts: Account[],
+  operationsStartDate?: string | null,
+  asOf: Date = new Date()
+): FinancialSummary {
+  const counted = operationsStartDate
+    ? transactions.filter((t) => t.date >= operationsStartDate)
+    : transactions;
+  // Harga perolehan dari SEMUA transaksi: aset biasanya dibeli sebelum mulai operasi.
+  const fixedAssetCosts = buildFixedAssetCostMap(transactions);
+  const { periodDepreciation } = calculateDepreciationSummary(
+    accounts,
+    (accountId) => fixedAssetCosts.get(accountId) ?? 0,
+    asOf,
+    operationsStartDate ? new Date(operationsStartDate) : undefined
+  );
+  return applyDepreciationToSummary(calculateFinancialSummary(counted), periodDepreciation);
+}
+
 // Calculate ROI
 export function calculateROI(netProfit: number, capital: number): number {
   if (capital === 0) return 0;

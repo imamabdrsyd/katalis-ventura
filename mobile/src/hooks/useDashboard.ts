@@ -2,10 +2,10 @@ import { useState, useEffect } from 'react';
 import { fetchReportInputs, useLedgerRevision } from '@/lib/ledger';
 import { formatDateInput } from '@/lib/formatters';
 import {
-  calculateFinancialSummary,
   calculateBalanceSheet,
   calculateInvestedCapital,
   calculateROI,
+  calculateRoiSummary,
   computeSummary,
   filterTransactionsByDateRange,
   calculateCategoryCounts,
@@ -66,11 +66,8 @@ export function useDashboard(businessId: string, year: number, month?: number): 
         const bs = calculateBalanceSheet(allTxs, capital, accounts, new Date());
 
         // ROI covers the whole operating period, as on the web dashboard
-        const operatingTxs = operationsStartDate
-          ? allTxs.filter((t) => t.date >= operationsStartDate)
-          : allTxs;
         const roiValue = calculateROI(
-          calculateFinancialSummary(operatingTxs).netProfit,
+          calculateRoiSummary(allTxs, accounts, operationsStartDate).netProfit,
           calculateInvestedCapital(allTxs, capital).grossInvestedCapital
         );
 

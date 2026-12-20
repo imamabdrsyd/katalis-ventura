@@ -417,7 +417,8 @@ export const en: Translations = {
       roiEmpty: 'ROI cannot be calculated because no capital has been recorded yet. Record a capital contribution to an owner capital account and it will appear here.',
       roiLegend: 'All squares are the capital. The colored ones are the profit.',
       roiLegendLoss: 'All squares are the capital. The colored ones are the loss.',
-      roiProfitNote: 'revenue {revenue} − costs {costs}',
+      roiProfitNote: (revenue, costs, depreciation) =>
+        `revenue ${revenue} − costs ${costs}${depreciation ? ` − depreciation ${depreciation}` : ''}`,
       roiCapital: 'Capital invested',
       roiCapitalNote: 'all owner capital contributions',
       roiCapitalSettingsNote: 'starting capital from business settings',
@@ -425,8 +426,6 @@ export const en: Translations = {
       roiRemainingNote: 'profit divided by capital still invested, {amount}, after {withdrawn} was withdrawn',
       roiSinceOperations: 'counted from the operations start date, {date}',
       roiSinceFirst: 'counted from the first transaction, {date}',
-      roiDepreciation: 'Depreciation',
-      roiDepreciationNote: 'not yet deducted from the profit in this ROI',
     },
   },
 

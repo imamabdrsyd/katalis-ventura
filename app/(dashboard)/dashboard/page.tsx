@@ -107,6 +107,7 @@ export default function DashboardPage() {
     balanceSheet,
     summary: allTimeSummary,
     investedCapital,
+    roiSummary,
   } = useDashboard();
 
   const router = useRouter();
@@ -397,18 +398,10 @@ export default function DashboardPage() {
       : null;
 
 
-  // --- ROI: Net Profit / invested capital ---
-  // Jika operations_start_date di-set, hitung net profit hanya dari transaksi
-  // sejak tanggal tsb (operating ROI). Jika tidak, pakai net profit all-time
-  // (holding period return). Penyebut (invested capital) tetap all-time karena
+  // --- ROI: laba (calculateRoiSummary) / modal ditanam ---
+  // Penyebut tetap all-time walau labanya dihitung sejak operations_start_date:
   // modal investor sudah masuk sejak hari pertama, terlepas dari kapan bisnis
   // mulai beroperasi.
-  const roiSummary = (() => {
-    if (!business?.operations_start_date) return allTimeSummary;
-    const opStart = new Date(business.operations_start_date);
-    const operatingTxns = transactions.filter((t) => new Date(t.date) >= opStart);
-    return calculateFinancialSummary(operatingTxns);
-  })();
   const roiNetProfit = roiSummary.netProfit;
   const roiScope = roiPeriod?.basis === 'operations_start'
     ? t.dashboard.roiPeriodSince.replace('{date}', roiPeriod.sinceLabel)
@@ -743,7 +736,6 @@ export default function DashboardPage() {
                 summary={roiSummary}
                 capital={investedCapital}
                 period={roiPeriod}
-                hasDepreciation={balanceSheet.assets.accumulatedDepreciation > 0}
               />
             }
           />

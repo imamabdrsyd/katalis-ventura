@@ -425,7 +425,8 @@ export const id = {
       roiEmpty: 'ROI belum bisa dihitung karena belum ada modal yang dicatat. Catat setoran modal ke akun modal pemilik, lalu angkanya muncul di sini.',
       roiLegend: 'Semua kotak adalah modal. Yang berwarna adalah labanya.',
       roiLegendLoss: 'Semua kotak adalah modal. Yang berwarna adalah ruginya.',
-      roiProfitNote: 'pendapatan {revenue} − biaya {costs}',
+      roiProfitNote: (revenue: string, costs: string, depreciation?: string) =>
+        `pendapatan ${revenue} − biaya ${costs}${depreciation ? ` − penyusutan ${depreciation}` : ''}`,
       roiCapital: 'Modal ditanam',
       roiCapitalNote: 'semua setoran modal pemilik',
       roiCapitalSettingsNote: 'modal awal dari pengaturan bisnis',
@@ -433,8 +434,6 @@ export const id = {
       roiRemainingNote: 'laba dibagi modal yang masih tertanam, {amount}, setelah ditarik {withdrawn}',
       roiSinceOperations: 'dihitung sejak tanggal mulai operasi, {date}',
       roiSinceFirst: 'dihitung sejak transaksi pertama, {date}',
-      roiDepreciation: 'Penyusutan',
-      roiDepreciationNote: 'belum ikut dikurangkan dari laba di ROI ini',
     },
   },
 
