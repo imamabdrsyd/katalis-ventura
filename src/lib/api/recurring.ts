@@ -160,20 +160,64 @@ export async function deleteRecurringTransaction(id: string): Promise<void> {
 // ============================================
 
 /**
+ * Putaran generator yang sedang berjalan, per bisnis. Dashboard dan halaman
+ * Transaksi sama-sama memanggil generator saat dibuka; tanpa ini keduanya bisa
+ * berjalan bersamaan di satu tab (lihat Issue #54 di docs/ACCOUNTING_LOGIC.md).
+ */
+const inFlightRuns = new Map<string, Promise<number>>();
+
+/**
+ * Apakah transaksi aktif dari template ini untuk tanggal jatuh tempo itu sudah ada.
+ * Dipakai setelah insert gagal: bila sudah ada, kegagalan itu berasal dari index unik
+ * `uq_transactions_recurring_template_date` (putaran lain sudah membuatnya), bukan error sungguhan.
+ */
+async function generatedTransactionExists(templateId: string, dueDate: string): Promise<boolean> {
+  const supabase = createClient();
+  const { data, error } = await supabase
+    .from('transactions')
+    .select('id')
+    .contains('meta', { recurring_template_id: templateId })
+    .eq('date', dueDate)
+    .is('deleted_at', null)
+    .limit(1);
+
+  if (error) throw new Error(error.message);
+  return Array.isArray(data) && data.length > 0;
+}
+
+/**
  * Generate draft transactions for all active recurring templates that are due.
  *
  * Design decisions:
  * - Only generates ONE draft per template (the most recent due date), not backfill.
  *   This avoids flooding users who haven't logged in for a while.
- * - Uses `last_generated_date` guard to prevent duplicate generation.
+ * - Satu template hanya boleh punya satu transaksi aktif per tanggal jatuh tempo.
+ *   Penjaga utamanya index unik `uq_transactions_recurring_template_date` (migr 158):
+ *   bila dua putaran tetap berjalan bersamaan (dua tab, dua perangkat), insert
+ *   kedua ditolak database. Pemajuan `next_due_date` memakai optimistic concurrency.
+ * - Bila transaksinya ternyata sudah ada (insert ditolak, atau putaran sebelumnya
+ *   terhenti sebelum memajukan template), template tetap dimajukan supaya tidak
+ *   macet di tanggal yang sama.
  * - Advances `next_due_date` after generation; if past `end_date`, sets status to 'stopped'.
+ * - Pemanggilan bersamaan untuk bisnis yang sama di satu tab memakai putaran yang sama.
  *
  * @returns Number of drafts created.
  */
-export async function generateDueRecurringTransactions(
+export function generateDueRecurringTransactions(
   businessId: string,
   userId: string
 ): Promise<number> {
+  const running = inFlightRuns.get(businessId);
+  if (running) return running;
+
+  const run = runGeneration(businessId, userId).finally(() => {
+    inFlightRuns.delete(businessId);
+  });
+  inFlightRuns.set(businessId, run);
+  return run;
+}
+
+async function runGeneration(businessId: string, userId: string): Promise<number> {
   const supabase = createClient();
   const today = new Date().toISOString().split('T')[0];
 
@@ -198,26 +242,36 @@ export async function generateDueRecurringTransactions(
     }
 
     try {
-      // Create draft transaction from template
-      await createTransaction({
-        business_id: template.business_id,
-        date: template.next_due_date,
-        category: template.category,
-        name: template.name,
-        description: template.description,
-        amount: template.amount,
-        account: template.account || '',
-        debit_account_id: template.debit_account_id,
-        credit_account_id: template.credit_account_id,
-        is_double_entry: template.is_double_entry ?? false,
-        notes: template.notes,
-        meta: {
-          ...(template.meta as Record<string, unknown> || {}),
-          recurring_template_id: template.id,
-        },
-        created_by: userId,
-        status: 'draft',
-      });
+      let created = false;
+      try {
+        // Create draft transaction from template
+        await createTransaction({
+          business_id: template.business_id,
+          date: template.next_due_date,
+          category: template.category,
+          name: template.name,
+          description: template.description,
+          amount: template.amount,
+          account: template.account || '',
+          debit_account_id: template.debit_account_id,
+          credit_account_id: template.credit_account_id,
+          is_double_entry: template.is_double_entry ?? false,
+          notes: template.notes,
+          meta: {
+            ...(template.meta as Record<string, unknown> || {}),
+            recurring_template_id: template.id,
+          },
+          created_by: userId,
+          status: 'draft',
+        });
+        created = true;
+      } catch (createErr) {
+        // Insert ditolak karena transaksinya sudah ada → lanjut memajukan template.
+        // Error lain → biarkan template di tanggal ini supaya dicoba lagi nanti.
+        if (!(await generatedTransactionExists(template.id, template.next_due_date))) {
+          throw createErr;
+        }
+      }
 
       // Compute next due date
       const nextDue = computeNextDueDate(
@@ -229,8 +283,9 @@ export async function generateDueRecurringTransactions(
       // Check if next due date exceeds end_date
       const shouldStop = template.end_date && nextDue > template.end_date;
 
-      // Update template: advance next_due_date, update counters
-      await supabase
+      // Update template: advance next_due_date, update counters.
+      // Optimistic concurrency: hanya berlaku bila belum dimajukan putaran lain.
+      const { error: updateError } = await supabase
         .from('recurring_transactions')
         .update({
           next_due_date: nextDue,
@@ -239,9 +294,11 @@ export async function generateDueRecurringTransactions(
           ...(shouldStop ? { status: 'stopped' } : {}),
         })
         .eq('id', template.id)
-        .eq('next_due_date', template.next_due_date); // Optimistic concurrency
+        .eq('next_due_date', template.next_due_date);
 
-      generated++;
+      if (updateError) throw new Error(updateError.message);
+
+      if (created) generated++;
     } catch (err) {
       console.error(`[Recurring] Failed to generate for template ${template.id}:`, err);
     }
