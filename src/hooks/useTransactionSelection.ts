@@ -17,7 +17,7 @@ export interface BulkDeleteProgressState {
 }
 
 interface Options {
-  /** Baris yang sedang tampil — dasar "pilih semua". */
+  /** Halaman yang sedang dimuat — bisa sudah ada selagi daftar penuh belum selesai. */
   visibleTransactions: Transaction[];
   /** Daftar penuh: pilihan bisa berasal dari halaman lain atau dari Timeline. */
   allTransactions: Transaction[];
@@ -48,14 +48,10 @@ export function useTransactionSelection({
     });
   }, []);
 
-  /** Pilih semua baris yang tampil; bila semuanya sudah terpilih, kosongkan. */
-  const handleSelectAll = useCallback(() => {
-    setSelectedIds((prev) =>
-      visibleTransactions.every((t) => prev.has(t.id))
-        ? new Set()
-        : new Set(visibleTransactions.map((t) => t.id))
-    );
-  }, [visibleTransactions]);
+  /** Pilih tepat baris-baris ini; bila semuanya sudah terpilih, kosongkan. */
+  const handleSelectAll = useCallback((ids: string[]) => {
+    setSelectedIds((prev) => (ids.every((id) => prev.has(id)) ? new Set() : new Set(ids)));
+  }, []);
 
   /** Pilih / lepas sekelompok baris sekaligus, mis. satu bulan di Timeline. */
   const handleSelectMany = useCallback((ids: string[], selected: boolean) => {

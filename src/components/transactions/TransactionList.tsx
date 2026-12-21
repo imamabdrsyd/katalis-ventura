@@ -25,7 +25,9 @@ interface TransactionListProps {
   selectMode?: boolean;
   selectedIds?: Set<string>;
   onToggleSelect?: (id: string) => void;
-  onSelectAll?: () => void;
+  /** Dikirimi id baris yang TAMPIL di sini. Pemanggil bisa punya baris lain yang
+      sedang disembunyikan filter, dan itu tidak boleh ikut terpilih. */
+  onSelectAll?: (ids: string[]) => void;
   /** IDs of transactions already linked to an invoice — for the INV badge. */
   invoicedTransactionIds?: Set<string>;
   highlightAfter?: string | null;
@@ -954,7 +956,7 @@ export function TransactionList({
             <input
               type="checkbox"
               checked={!!allSelected}
-              onChange={() => onSelectAll?.()}
+              onChange={() => onSelectAll?.(transactions.map(({ id }) => id))}
               className="h-4 w-4 rounded border-gray-300 dark:border-gray-600 accent-gray-900 dark:accent-gray-100 focus:ring-gray-500"
             />
             {t.transactions.selectAll}
@@ -1167,7 +1169,7 @@ export function TransactionList({
                 <input
                   type="checkbox"
                   checked={allSelected}
-                  onChange={() => onSelectAll?.()}
+                  onChange={() => onSelectAll?.(transactions.map(({ id }) => id))}
                   className="w-4 h-4 rounded border-gray-300 dark:border-gray-600 accent-gray-900 dark:accent-gray-100 focus:ring-gray-500"
                 />
               </th>
