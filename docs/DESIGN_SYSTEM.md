@@ -3,7 +3,7 @@
 > **Live document** — setiap perubahan pada token, komponen kanonik, atau pattern UI wajib update dokumen ini di sesi yang sama.
 > Source of truth untuk semua keputusan visual di Katalis Ventura (branding: **AXION**).
 >
-> Terakhir diupdate: 21 Desember 2026 (§3.12 `FlipCard` — kartu KPI dashboard berputar jadi popup asal angka, sekaligus pengecualian ketiga di §1.11; sebelumnya 5 Desember 2026: §1.11 pengecualian kedua: kartu lipat `SectionCard` beranimasi tinggi 0↔auto; §8.6 pola landing Portofolio — motion sinematik + serif display, pengecualian terdokumentasi dari §8.5.6; sebelumnya 4 Desember 2026: §1.4a palet tipe akun kini satu modul `accountTypeColors.ts`, §3.1 warna track toggle, §4.3 reduced-motion global, §7.1 anti-slop +5 pola; sebelumnya §5 famili neutral tunggal, §6 ambang tap target, §1.12 avatar, §4.6 kartu KPI hero, §8.5.5 varian panel gelap)
+> Terakhir diupdate: 21 Desember 2026 (§3.13 Timeline transaksi, tampilan kedua di `/transactions`; hari yang sama: §3.12 `FlipCard` — kartu KPI dashboard berputar jadi popup asal angka, sekaligus pengecualian ketiga di §1.11; sebelumnya 5 Desember 2026: §1.11 pengecualian kedua: kartu lipat `SectionCard` beranimasi tinggi 0↔auto; §8.6 pola landing Portofolio — motion sinematik + serif display, pengecualian terdokumentasi dari §8.5.6; sebelumnya 4 Desember 2026: §1.4a palet tipe akun kini satu modul `accountTypeColors.ts`, §3.1 warna track toggle, §4.3 reduced-motion global, §7.1 anti-slop +5 pola; sebelumnya §5 famili neutral tunggal, §6 ambang tap target, §1.12 avatar, §4.6 kartu KPI hero, §8.5.5 varian panel gelap)
 
 ---
 
@@ -803,6 +803,46 @@ mengikuti warna angka di kartu: hijau/merah untuk laba, hitam untuk kas dan pend
 > seperti cermin). Di layar Safari hasilnya benar. Untuk memeriksa putaran di WebKit,
 > rekam video, jangan pakai `page.screenshot()`.
 
+### 3.13 Timeline Transaksi
+
+Komponen: [`TransactionTimeline.tsx`](../src/components/transactions/TransactionTimeline.tsx),
+dirender oleh `<TransactionList view="timeline">`. Data disusun
+[`transactionTimeline.ts`](../src/lib/transactionTimeline.ts) (aturan angkanya:
+`ACCOUNTING_LOGIC.md` §8.2).
+
+**Pakai untuk:** mengingat kembali ("hari Minggu itu ngapain saja"). Daftar (§3.9) untuk
+mencari dan membandingkan. Karena itu yang menonjol di sini hari, siapa, dan untuk apa;
+bukan kolom. Untuk riwayat perubahan satu data pakai §4.5.
+
+| Bagian | Isi |
+|--------|-----|
+| Judul bulan | Nama bulan, jumlah transaksi, uang masuk & keluar. Judulnya sekaligus pemilih bulan (`<select>` native transparan di atasnya) |
+| Kolom tanggal | Angka besar + nama hari; "Hari ini" memakai `primary`. Menempel selama harinya masih terlihat. Di HP jadi satu baris: "Minggu, 20 Desember" |
+| Simpul 28px di garis | Arah uang, sama dengan daftar transaksi kontak: hijau masuk, merah keluar, abu bila kas tidak bergerak. Di mode pilih jadi checkbox |
+| Isi | Nama + badge kategori, lalu keterangan (maks. 2 baris) |
+| Kanan | Nominal, lalu keterangan pendek: "ke Bank", "Belum lunas", "Lunas 20 Des" |
+
+**Aturan:**
+
+- **Satu kolom ke bawah, bukan zig-zag kiri-kanan.** Mata turun lurus, bentuknya sama di
+  HP dan desktop, dan urutan DOM = urutan waktu.
+- **Bahasa sehari-hari.** Label kategori lengkap (`<RowBadges showLabel>`), bukan kode OPEX/VAR.
+- **Jeda ≥ 3 hari ditandai garis putus-putus** ("5 hari tanpa transaksi"), hanya saat daftar
+  tidak difilter. Dengan filter aktif kalimat itu tidak benar.
+- **Satu hari tidak pernah terpotong.** Dirender ±60 transaksi, dibulatkan ke akhir hari,
+  lalu tombol "Tampilkan yang lebih lama". Bukan infinite scroll.
+- **Lompat bulan tanpa animasi.** Gulir halus melewati ribuan piksel makan lebih dari sedetik.
+- **Judul bulan hanya sticky di md+.** Di HP yang bergulir dokumennya, sedangkan `<main>`
+  ber-`overflow-auto`, jadi `sticky` tidak menempel; di sana dipakai pill bulan (§3.9).
+- **Seluruh baris bisa diklik lewat tombol judulnya** (`after:absolute after:inset-0`), bukan
+  `role="button"` di pembungkus. Dengan begitu ikon ubah/hapus tidak bersarang di dalam tombol.
+- Lebar isi `TIMELINE_WIDTH` (`max-w-4xl` mulai 1400px) supaya nama dan nominal masih terbaca
+  sebagai satu baris.
+
+**Tombol ganti tampilan** memakai `<SegmentedToggle>`: di baris tab untuk md+, di sebelah
+tombol Filter untuk HP. Ikon saja di bawah 1400px (`ariaLabel` wajib). Pilihan disimpan per
+perangkat (`katalis_tx_view`), bawaannya daftar.
+
 ---
 
 ---
@@ -923,6 +963,7 @@ const surface =
 ### 4.5 Timeline Riwayat (audit / diff)
 
 Untuk daftar kejadian berurutan waktu — riwayat perubahan transaksi, jejak audit.
+Untuk menampilkan transaksinya sendiri menurut waktu, lihat §3.13.
 Referensi: bagian *Riwayat Perubahan* di [`TransactionDetailModal.tsx`](../src/components/transactions/TransactionDetailModal.tsx).
 
 ```tsx

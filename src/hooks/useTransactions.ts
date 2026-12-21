@@ -13,6 +13,7 @@ import { showTransactionSavedToast, showTransactionDeletedToast } from '@/lib/tr
 import { findCogsAccount } from '@/lib/utils/inventoryHelper';
 import { isPostableDraft } from '@/lib/api/server/postableDraft';
 import { useTransactionFilters } from '@/hooks/useTransactionFilters';
+import { useTransactionView } from '@/hooks/useTransactionView';
 import { useTransactionCache } from '@/hooks/useTransactionCache';
 import { useTransactionSelection } from '@/hooks/useTransactionSelection';
 import { useSettlementActions } from '@/hooks/useSettlementActions';
@@ -60,6 +61,7 @@ export function useTransactions() {
   const canManageTransactions = isManagerRole(userRole);
   const filterState = useTransactionFilters();
   const { filters, currentPage, rowsPerPage } = filterState;
+  const { view, setView } = useTransactionView();
   const { invalidateTransactions, removeTransactionsFromCache, invalidateRecurring } = useTransactionCache(businessId);
 
   // Modal state
@@ -90,25 +92,31 @@ export function useTransactions() {
   }, [savedHighlightIds]);
 
   // Daftar per halaman — filter & paginasi dikerjakan Supabase
-  const {
-    data: paginatedResult,
-    isLoading: loading,
-    error: queryError,
-  } = useQuery({
+  const pageQuery = useQuery({
     queryKey: ['transactions-paginated', businessId, currentPage, rowsPerPage, filters],
     queryFn: () => transactionsApi.getTransactionsPaginated(businessId!, currentPage, rowsPerPage, filters),
-    enabled: !!businessId,
+    enabled: !!businessId && view === 'list',
     placeholderData: (prev) => prev, // pertahankan data lama selama fetch (paginasi mulus)
   });
+  const paginatedResult = pageQuery.data;
 
-  // Daftar penuh (cache bersama dashboard/laporan) — badge draft, pelunasan, konversi HPP
-  const { data: allTransactions = [] } = useQuery({
+  // Daftar penuh (cache bersama dashboard/laporan) — badge draft, pelunasan, konversi HPP, timeline
+  const fullQuery = useQuery({
     queryKey: ['transactions', businessId],
     queryFn: () => transactionsApi.getTransactions(businessId!),
     enabled: !!businessId,
   });
+  const allTransactions = useMemo(() => fullQuery.data ?? [], [fullQuery.data]);
 
-  const visibleTransactions = useMemo(() => paginatedResult?.data ?? [], [paginatedResult]);
+  // Baris yang sedang ditampilkan. Timeline memakai daftar penuh: potongan per
+  // halaman akan membelah satu hari dan membuat total bulannya tidak lengkap.
+  const visibleTransactions = useMemo(
+    () => view === 'timeline'
+      ? allTransactions.filter((t) => transactionsApi.matchesTransactionFilters(t, filters))
+      : paginatedResult?.data ?? [],
+    [view, allTransactions, filters, paginatedResult]
+  );
+  const { isLoading: loading, error: queryError } = view === 'timeline' ? fullQuery : pageQuery;
   const totalPages = paginatedResult?.totalPages ?? 0;
   const error = queryError?.message ?? null;
   const draftCount = useMemo(() => allTransactions.filter((t) => t.status === 'draft').length, [allTransactions]);
@@ -346,6 +354,7 @@ export function useTransactions() {
 
   const selection = useTransactionSelection({
     visibleTransactions,
+    allTransactions,
     invalidateTransactions,
     convertPendingSoldStock,
     setSaving,
@@ -402,6 +411,9 @@ export function useTransactions() {
     businessError,
     canManageTransactions,
     closedUntilDate: activeBusiness?.closed_until_date ?? null,
+    // Tampilan daftar / timeline
+    view,
+    setView,
     // Filter & paginasi
     ...filterState,
     draftCount,

@@ -17,8 +17,10 @@ export interface BulkDeleteProgressState {
 }
 
 interface Options {
-  /** Baris yang sedang tampil — dasar "pilih semua" & penyaring draft. */
+  /** Baris yang sedang tampil — dasar "pilih semua". */
   visibleTransactions: Transaction[];
+  /** Daftar penuh: pilihan bisa berasal dari halaman lain atau dari Timeline. */
+  allTransactions: Transaction[];
   invalidateTransactions: () => void;
   /** Konversi Persediaan→HPP tertunda, dijalankan sebelum draft diposting. */
   convertPendingSoldStock: (draftIds: string[]) => Promise<void>;
@@ -28,6 +30,7 @@ interface Options {
 /** Mode pilih baris + aksi massal (hapus & posting) di daftar transaksi. */
 export function useTransactionSelection({
   visibleTransactions,
+  allTransactions,
   invalidateTransactions,
   convertPendingSoldStock,
   setSaving,
@@ -53,6 +56,15 @@ export function useTransactionSelection({
         : new Set(visibleTransactions.map((t) => t.id))
     );
   }, [visibleTransactions]);
+
+  /** Pilih / lepas sekelompok baris sekaligus, mis. satu bulan di Timeline. */
+  const handleSelectMany = useCallback((ids: string[], selected: boolean) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      ids.forEach((id) => (selected ? next.add(id) : next.delete(id)));
+      return next;
+    });
+  }, []);
 
   /** Masuk mode pilih — opsional langsung memilih baris pemicunya. */
   const handleEnterSelectMode = useCallback((id?: string) => {
@@ -152,7 +164,7 @@ export function useTransactionSelection({
   const handleBulkPost = useCallback(async () => {
     if (selectedIds.size === 0) return;
     const draftIds = [...selectedIds].filter((id) => {
-      const tx = visibleTransactions.find((t) => t.id === id);
+      const tx = visibleTransactions.find((t) => t.id === id) ?? allTransactions.find((t) => t.id === id);
       return tx?.status === 'draft';
     });
     if (draftIds.length === 0) {
@@ -188,13 +200,14 @@ export function useTransactionSelection({
     } finally {
       setSaving(false);
     }
-  }, [selectedIds, visibleTransactions, convertPendingSoldStock, invalidateTransactions, handleExitSelectMode, setSaving]);
+  }, [selectedIds, visibleTransactions, allTransactions, convertPendingSoldStock, invalidateTransactions, handleExitSelectMode, setSaving]);
 
   return {
     selectMode,
     selectedIds,
     handleToggleSelect,
     handleSelectAll,
+    handleSelectMany,
     handleEnterSelectMode,
     handleExitSelectMode,
     handleBulkDelete,

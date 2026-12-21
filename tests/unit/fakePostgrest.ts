@@ -9,9 +9,14 @@ interface FakePostgrestOptions {
   afterRequest?: (requestNumber: number) => void;
 }
 
-/** Filter yang dipakai query full-ledger. Operator lain sengaja melempar, bukan diabaikan. */
+/** Kolom biasa, kolom tabel ter-embed (`debit_account.account_type`), atau kunci JSON (`meta->>x`). */
+function valueAt(row: Row, column: string): unknown {
+  return column.split(/->>|\./).reduce<unknown>((value, key) => (value as Row | null | undefined)?.[key], row) ?? null;
+}
+
+/** Filter yang dipakai query transaksi. Operator lain sengaja melempar, bukan diabaikan. */
 function matches(row: Row, column: string, condition: string): boolean {
-  const value = row[column] ?? null;
+  const value = valueAt(row, column);
   const dot = condition.indexOf('.');
   const operator = condition.slice(0, dot);
   const operand = condition.slice(dot + 1);
@@ -27,6 +32,12 @@ function matches(row: Row, column: string, condition: string): boolean {
       return value !== null && String(value) >= operand;
     case 'lte':
       return value !== null && String(value) <= operand;
+    case 'not':
+      return !matches(row, column, operand);
+    case 'ilike': {
+      const pattern = operand.split('%').map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('.*');
+      return value !== null && new RegExp(`^${pattern}$`, 'is').test(String(value));
+    }
     default:
       throw new Error(`fakePostgrest: operator "${operator}" belum didukung`);
   }
@@ -55,12 +66,14 @@ export function createFakeSupabase(
 
     for (const [key, condition] of params) {
       if (['select', 'order', 'limit', 'offset'].includes(key)) continue;
-      if (key === 'or') {
+      // `or=(…)`, atau `debit_account.or=(…)` untuk kolom milik tabel ter-embed
+      if (key === 'or' || key.endsWith('.or')) {
+        const embed = key.slice(0, -2);
         const alternatives = condition.slice(1, -1).split(',');
         rows = rows.filter((row) =>
           alternatives.some((alt) => {
             const dot = alt.indexOf('.');
-            return matches(row, alt.slice(0, dot), alt.slice(dot + 1));
+            return matches(row, embed + alt.slice(0, dot), alt.slice(dot + 1));
           })
         );
         continue;

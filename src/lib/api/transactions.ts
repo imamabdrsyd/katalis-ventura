@@ -1,5 +1,7 @@
 import { createClient } from '@/lib/supabase';
 import type { Transaction, TransactionCategory, TransactionStatus, TransactionMeta, JournalLineInput } from '@/types';
+import { isSettlementEntry } from '@/lib/accounting/guidance/settlementCore';
+import { isStockTransaction } from '@/lib/utils/inventoryHelper';
 import { apiFetch } from './_fetchHelper';
 import { fetchAllRows, newestFirst } from './fetchAllRows';
 
@@ -374,6 +376,26 @@ export interface TransactionFilters {
   endDate?: string;
   contact?: string;
   description?: string;
+}
+
+/**
+ * Cermin sisi klien dari filter di `getTransactionsPaginated()`, untuk tampilan
+ * Timeline yang bekerja di atas daftar penuh. Ubah salah satu = ubah keduanya;
+ * `tests/unit/transactionTimeline.test.ts` membandingkan hasil keduanya.
+ */
+export function matchesTransactionFilters(t: Transaction, filters: TransactionFilters): boolean {
+  const { status, category, contact, description, startDate, endDate } = filters;
+  if (status && status !== 'all' && t.status !== status) return false;
+  if (category === 'SETTLE') {
+    if (!isSettlementEntry(t)) return false;
+  } else if (category === 'STOCK') {
+    if (!isStockTransaction(t)) return false;
+  } else if (category && t.category !== category) return false;
+  if (contact && t.name !== contact) return false;
+  if (description && !(t.description ?? '').toLowerCase().includes(description.toLowerCase())) return false;
+  if (startDate && t.date < startDate) return false;
+  if (endDate && t.date > endDate) return false;
+  return true;
 }
 
 export async function getTransactionsPaginated(

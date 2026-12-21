@@ -82,6 +82,25 @@ export function getCashDirection(txn: Transaction): CashDirection {
   return txn.category === 'EARN' || txn.category === 'FIN' ? 'in' : 'out';
 }
 
+/**
+ * Perubahan kas bersih (Rp) akibat satu transaksi: + masuk, − keluar. Nol bila
+ * tidak menyentuh kas, atau hanya memindahkan uang antar rekening kas sendiri.
+ *
+ * Pakai ini untuk MENJUMLAH uang masuk/keluar, bukan `amount`: penjualan OTA
+ * yang dipotong komisi mencatat `amount` bruto, padahal kas yang diterima neto.
+ * Hasilnya selalu sama dengan `calculateCashFlow()` untuk transaksi yang sama.
+ */
+export function getNetCashChange(txn: Transaction): number {
+  const lines = txn.journal_lines ?? [];
+  if (lines.length > 0) {
+    return lines.reduce(
+      (net, line) => (isCashAccount(line.account) ? net + line.debit_amount - line.credit_amount : net),
+      0
+    );
+  }
+  return (isCashAccount(txn.debit_account) ? txn.amount : 0) - (isCashAccount(txn.credit_account) ? txn.amount : 0);
+}
+
 // ─────────────────── Patterns (single source of truth) ───────────────────
 
 const TRADE_RECEIVABLE_NAME_PATTERN =

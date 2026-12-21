@@ -17,7 +17,7 @@ import type { TransactionCategory, Transaction } from '@/types';
 import { RecurringList } from '@/components/transactions/RecurringList';
 import { useRecurringTransactions } from '@/hooks/useRecurringTransactions';
 import { OPEN_QUICK_ADD_EVENT } from '@/components/transactions/FloatingQuickAdd';
-import { Plus, X, Trash2, BookOpen, CreditCard, CheckCircle2, Calculator, RefreshCw, Printer, Loader2, Contact as ContactIcon, Receipt, ArrowDownUp, Paperclip } from 'lucide-react';
+import { Plus, X, Trash2, BookOpen, CreditCard, CheckCircle2, Calculator, RefreshCw, Printer, Loader2, Contact as ContactIcon, Receipt, ArrowDownUp, Paperclip, List, GitCommitVertical } from 'lucide-react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useState, useEffect, useCallback, Suspense, useMemo, useId } from 'react';
 import { motion } from 'framer-motion';
@@ -30,6 +30,7 @@ import { AgentProgressToast, type AgentStep } from '@/components/agent/AgentProg
 import { AGENT_IMPORT_SESSION_EVENT, isAgentImportSessionRunning, readAgentImportSession } from '@/lib/agent/importSession';
 import { BulkDeleteProgressToast } from '@/components/transactions/BulkDeleteProgressToast';
 import { TableSkeleton } from '@/components/ui/PageSkeleton';
+import { SegmentedToggle } from '@/components/ui/SegmentedToggle';
 import { todayLocal } from '@/lib/utils/date';
 import Link from 'next/link';
 
@@ -54,7 +55,11 @@ function TransactionsPageInner() {
     businessError,
     canManageTransactions,
     closedUntilDate,
+    // Tampilan daftar / timeline
+    view,
+    setView,
     // Filter state
+    filters,
     statusFilter,
     setStatusFilter,
     draftCount,
@@ -100,6 +105,7 @@ function TransactionsPageInner() {
     selectedIds,
     handleToggleSelect,
     handleSelectAll,
+    handleSelectMany,
     handleEnterSelectMode,
     handleExitSelectMode,
     handleBulkDelete,
@@ -611,6 +617,31 @@ function TransactionsPageInner() {
   const headerActionClass = `md:duration-200 motion-reduce:transition-none ${compactHeader ? 'md:px-2.5 md:py-1 md:border-transparent md:dark:border-transparent' : ''}`;
   const listScrollClass = `${compactTransition} ${compactHeader ? 'md:max-h-[calc(70vh+2.75rem)]' : 'md:max-h-[70vh]'}`;
 
+  // Daftar ↔ timeline. Di md+ duduk di baris tab; di HP baris itu sudah penuh,
+  // jadi ditaruh TransactionList di sebelah tombol Filter.
+  const viewToggle = (
+    <SegmentedToggle
+      value={view}
+      onChange={setView}
+      ariaLabel={t.transactions.viewLabel}
+      className="min-h-[44px] md:min-h-0"
+      options={[
+        {
+          value: 'list',
+          icon: <List className="h-4 w-4" />,
+          label: <span className="hidden min-[1400px]:inline">{t.transactions.viewList}</span>,
+          ariaLabel: t.transactions.viewList,
+        },
+        {
+          value: 'timeline',
+          icon: <GitCommitVertical className="h-4 w-4" />,
+          label: <span className="hidden min-[1400px]:inline">{t.transactions.viewTimeline}</span>,
+          ariaLabel: t.transactions.viewTimeline,
+        },
+      ]}
+    />
+  );
+
   return (
     <div className={`p-4 pb-24 md:p-8 ${compactTransition} ${compactHeader ? 'md:pt-4' : ''}`}>
       {/* Header — di HP judul dan baris aksi ditumpuk. Sebelumnya keduanya
@@ -773,9 +804,10 @@ function TransactionsPageInner() {
             })()}
           </div>
 
-          {/* Tag Filter — scrollable chips ujung kanan */}
+          {/* Tag Filter — scrollable chips ujung kanan; di bawah lg turun ke baris
+              sendiri supaya tab tidak terdesak tombol ganti tampilan */}
           {allTags.length > 0 && (
-            <div className="flex w-full order-last items-center gap-1.5 overflow-x-auto scrollbar-hide pb-2 pt-1 md:order-none md:w-auto md:max-w-xs md:flex-shrink-0 md:pb-px md:pt-0 md:pl-2">
+            <div className="flex w-full order-last items-center gap-1.5 overflow-x-auto scrollbar-hide pb-2 pt-1 lg:order-none lg:w-auto lg:max-w-xs lg:flex-shrink-0 lg:pb-px lg:pt-0 lg:pl-2">
               {allTags.map((tag) => (
                 <button
                   key={tag}
@@ -790,6 +822,11 @@ function TransactionsPageInner() {
                 </button>
               ))}
             </div>
+          )}
+
+          {/* Template berulang bukan kejadian bertanggal, jadi tidak punya timeline */}
+          {activeView !== 'recurring' && (
+            <div className="-mt-0.5 mb-1 ml-2 hidden flex-shrink-0 md:block">{viewToggle}</div>
           )}
 
           {/* Contact management shortcut */}
@@ -844,6 +881,10 @@ function TransactionsPageInner() {
             onDateRangeChange={setUnsettledDateRange}
             hasActiveFilters={hasActiveUnsettledFilters}
             onResetFilters={resetUnsettledFilters}
+            view={view}
+            viewToggle={viewToggle}
+            allTransactions={allTransactions}
+            resetKey={JSON.stringify([unsettledCategoryFilter, unsettledContactFilter, unsettledDescriptionSearch, unsettledDateRange, activeTagFilters])}
           />
         )}
 
@@ -961,10 +1002,16 @@ function TransactionsPageInner() {
           contacts={contacts}
           hasActiveFilters={hasActiveTransactionFilters}
           onResetFilters={resetTransactionFilters}
+          view={view}
+          viewToggle={viewToggle}
+          allTransactions={allTransactions}
+          showEmptyDays={!hasActiveTransactionFilters}
+          onSelectMany={handleSelectMany}
+          resetKey={JSON.stringify([filters, activeTagFilters])}
         />
 
-        {/* Pagination */}
-        {!loading && transactions.length > 0 && (
+        {/* Pagination — timeline tidak berhalaman, ia dimuat per bagian di dalamnya */}
+        {view === 'list' && !loading && transactions.length > 0 && (
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 mt-6 pt-4 border-t border-gray-200 dark:border-gray-700">
             <div className="flex min-w-0 items-center justify-between gap-1 sm:justify-start sm:gap-2">
               <button

@@ -1,6 +1,6 @@
 'use client';
 
-import { Fragment, useState, useRef, useEffect, useCallback, type CSSProperties } from 'react';
+import { Fragment, useState, useRef, useEffect, useCallback, type CSSProperties, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { ClipboardList, Pencil, Trash2, ListChecks, ArrowDownLeft, ArrowUpRight, ArrowLeftRight, Lock, TextSearch, Search, X, CalendarSearch, Eye, FileText, SlidersHorizontal } from 'lucide-react';
 import { ContactTypeIcon, CONTACT_TYPE_LABELS } from '@/components/ui/ContactTypeIcon';
@@ -9,10 +9,11 @@ import { ListSkeleton } from '@/components/ui/PageSkeleton';
 import { EmptyState } from '@/components/ui/EmptyState';
 import type { Translations } from '@/lib/i18n';
 import type { Transaction, TransactionCategory, Contact } from '@/types';
-import { SalesChannelBadge } from './SalesChannelBadge';
-import { isStockTransaction } from '@/lib/utils/inventoryHelper';
+import type { TransactionView } from '@/hooks/useTransactionView';
+import { RowBadges, amountToneClass } from './RowBadges';
+import { TIMELINE_WIDTH, TransactionTimeline } from './TransactionTimeline';
 import { isCashAccount } from '@/lib/accounting/classification';
-import { CATEGORY_BADGE_CLASSES, CATEGORY_DOT_CLASSES } from '@/lib/categoryColors';
+import { CATEGORY_DOT_CLASSES } from '@/lib/categoryColors';
 import { formatCurrency, formatDateShort } from '@/lib/utils';
 
 interface TransactionListProps {
@@ -51,6 +52,20 @@ interface TransactionListProps {
   scrollClassName?: string;
   /** Dipanggil saat tabel (md+) mulai di-scroll / kembali ke paling atas. */
   onScrolledChange?: (scrolled: boolean) => void;
+  /** 'timeline' = baris yang sama disusun per hari di garis waktu. Filter, mode
+      pilih, menu klik kanan, dan highlight dipakai bersama kedua tampilan.
+      Kirim SEMUA transaksi yang cocok filter, bukan satu halaman. */
+  view?: TransactionView;
+  /** Tombol ganti tampilan untuk HP. Di md+ pemanggil menaruhnya di baris tab. */
+  viewToggle?: ReactNode;
+  /** Timeline: daftar tanpa filter, untuk mencari tanggal pelunasan. */
+  allTransactions?: Transaction[];
+  /** Timeline: tandai jeda panjang tanpa transaksi (hanya untuk daftar tanpa filter). */
+  showEmptyDays?: boolean;
+  /** Timeline: pilih/lepas sekelompok baris, mis. satu bulan. */
+  onSelectMany?: (ids: string[], selected: boolean) => void;
+  /** Timeline: penanda filter aktif. Berubah = daftar baru, mulai lagi dari atas. */
+  resetKey?: string;
 }
 
 // Ambang scroll (px) untuk onScrolledChange. Titik masuk & keluar sengaja beda,
@@ -62,11 +77,6 @@ const SCROLLED_EXIT = 4;
 const SCROLLED_MIN_RANGE = 96;
 
 const CATEGORIES: TransactionCategory[] = ['EARN', 'OPEX', 'VAR', 'CAPEX', 'TAX', 'FIN'];
-
-// Warna badge kategori dari source of truth (src/lib/categoryColors.ts) —
-// jangan definisikan ulang di sini agar tidak drift & tetap lolos kontras WCAG.
-const SETTLE_BADGE_CLASS = CATEGORY_BADGE_CLASSES.SETTLE;
-const STOCK_BADGE_CLASS = CATEGORY_BADGE_CLASSES.STOCK;
 
 // Lebar kolom (px) yang bisa di-drag-resize dari header.
 // Kolom Description tidak ada di sini — tetap fleksibel menyerap sisa ruang tabel.
@@ -252,56 +262,6 @@ function getAccountDisplay(transaction: Transaction, t: Translations): { account
   }
 }
 
-// Gugus badge baris (kategori/STOCK/SETTLE/channel + DRAFT + INV). Dipakai
-// tabel (md+) DAN kartu HP supaya keduanya tak pernah drift.
-function RowBadges({ transaction, invoiced }: { transaction: Transaction; invoiced?: boolean }) {
-  const { t } = useLanguage();
-  return (
-    <div className="flex items-center gap-1">
-      {isStockTransaction(transaction) ? (
-        <span className={`inline-flex items-center px-2 md:px-3 py-1 rounded-full text-xs font-semibold ${STOCK_BADGE_CLASS}`}>
-          STOCK
-        </span>
-      ) : transaction.meta?.settlement_of_transaction_id ? (
-        <span className={`inline-flex items-center px-2 md:px-3 py-1 rounded-full text-xs font-semibold ${SETTLE_BADGE_CLASS}`}>
-          SETTLE
-        </span>
-      ) : transaction.category === 'EARN' && transaction.sales_channel ? (
-        <SalesChannelBadge channel={transaction.sales_channel} size="sm" />
-      ) : (
-        <span
-          className={`inline-flex items-center px-2 md:px-3 py-1 rounded-full text-xs font-semibold ${CATEGORY_BADGE_CLASSES[transaction.category]}`}
-        >
-          {transaction.category}
-        </span>
-      )}
-      {transaction.status === 'draft' && (
-        <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium bg-gray-200 dark:bg-gray-600 text-gray-600 dark:text-gray-300">
-          DRAFT
-        </span>
-      )}
-      {invoiced && (
-        <span
-          className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium bg-gray-100 dark:bg-gray-700 text-gray-500 dark:text-gray-400"
-          title={t.transactions.alreadyInvoiced}
-        >
-          INV
-        </span>
-      )}
-    </div>
-  );
-}
-
-// Warna nominal per kategori — sama untuk baris tabel dan kartu HP.
-function amountToneClass(transaction: Transaction): string {
-  if (transaction.meta?.settlement_of_transaction_id) return 'text-gray-900 dark:text-gray-300';
-  if (transaction.category === 'EARN') return 'text-emerald-500 dark:text-emerald-400';
-  if (transaction.category === 'OPEX' || transaction.category === 'VAR' || transaction.category === 'TAX') {
-    return 'text-red-500 dark:text-red-400';
-  }
-  return 'text-gray-900 dark:text-gray-300';
-}
-
 // Helper function to find the saved contact matching a subject name
 function findSubjectContact(subject: string, contacts: Contact[]): Contact | undefined {
   return contacts.find(c => c.name.toLowerCase() === subject.toLowerCase());
@@ -343,6 +303,12 @@ export function TransactionList({
   onResetFilters,
   scrollClassName = '',
   onScrolledChange,
+  view = 'list',
+  viewToggle,
+  allTransactions = transactions,
+  showEmptyDays = false,
+  onSelectMany,
+  resetKey = '',
 }: TransactionListProps) {
   const { t } = useLanguage();
   const CATEGORY_I18N_LABELS: Record<string, string> = {
@@ -359,6 +325,7 @@ export function TransactionList({
   const allSelected = selectMode && transactions.length > 0 && transactions.every((t) => selectedIds?.has(t.id));
   const tableColumnCount = 7 + (selectMode ? 1 : 0);
   const activeDescriptionSearch = descriptionSearch.trim();
+  const isTimeline = view === 'timeline';
 
   // Scroll ke baris yang baru disimpan begitu barisnya muncul di list
   // (refetch async — tunggu transactions ter-update, bukan hanya savedHighlightIds).
@@ -402,7 +369,13 @@ export function TransactionList({
     evaluate();
     el.addEventListener('scroll', evaluate, { passive: true });
     return () => el.removeEventListener('scroll', evaluate);
-  }, [loading, transactions, onScrolledChange]);
+  }, [loading, transactions, view, onScrolledChange]);
+
+  // Timeline menyaring di tempat (tanpa ganti halaman), jadi posisi gulir lama
+  // akan mendarat di tengah hasil baru.
+  useEffect(() => {
+    if (isTimeline) desktopScrollRef.current?.scrollTo({ top: 0 });
+  }, [isTimeline, resetKey]);
 
   const [scrollMonth, setScrollMonth] = useState<{ label: string; top: number; left: number } | null>(null);
   const [scrollMonthVisible, setScrollMonthVisible] = useState(false);
@@ -526,13 +499,18 @@ export function TransactionList({
   const [showDateDropdown, setShowDateDropdown] = useState(false);
   const dateDropdownRef = useRef<HTMLDivElement>(null);
 
-  // Panel filter versi HP — dropdown header tabel tidak ikut terpakai di sini
-  // (header-nya tidak dirender di bawah md), jadi filter punya panelnya sendiri.
+  // Panel filter versi HP & timeline — dropdown header tabel tidak ikut terpakai di
+  // sini (header-nya tidak dirender), jadi filter punya panelnya sendiri.
   const [showMobileFilters, setShowMobileFilters] = useState(false);
 
   // Context menu (klik kanan pada baris) state
   const [contextMenu, setContextMenu] = useState<{ x: number; y: number; transaction: Transaction } | null>(null);
   const contextMenuRef = useRef<HTMLDivElement>(null);
+  const openContextMenu = useCallback((e: ReactMouseEvent, transaction: Transaction) => {
+    if (selectMode || (!onRowClick && !onEdit && !onDelete && !onEnterSelectMode)) return;
+    e.preventDefault();
+    setContextMenu({ x: e.clientX, y: e.clientY, transaction });
+  }, [selectMode, onRowClick, onEdit, onDelete, onEnterSelectMode]);
 
   // Column resize state — lebar per kolom (px); Description tetap auto menyerap sisa ruang.
   // Untuk kolom di kanan Description, handle di boundary me-resize kolom KANAN dengan delta
@@ -836,17 +814,18 @@ export function TransactionList({
 
   return (
     <>
-      {/* ═══ Tampilan HP (<md) ═══
+      {/* ═══ Tampilan HP (<md) + Timeline (semua lebar layar) ═══
           Tabel 8 kolom (min-w-[800px]) tidak pernah muat di layar telepon —
           di bawah md baris dirender sebagai kartu, dan filter yang biasanya
-          menempel di header tabel pindah ke panel sendiri. */}
-      <div ref={mobileListRef} className="md:hidden">
-        <div className="mb-3 flex items-center gap-2">
+          menempel di header tabel pindah ke panel sendiri. Timeline tidak punya
+          header kolom di layar mana pun, jadi memakai panel yang sama. */}
+      <div ref={isTimeline ? undefined : mobileListRef} className={isTimeline ? undefined : 'md:hidden'}>
+        <div className={`mb-3 flex items-center gap-2 ${isTimeline ? `md:mb-1 ${TIMELINE_WIDTH}` : ''}`}>
           <button
             type="button"
             onClick={() => setShowMobileFilters((open) => !open)}
             aria-expanded={showMobileFilters}
-            className="btn-ghost flex min-h-[44px] flex-1 items-center justify-center gap-2 px-3"
+            className="btn-ghost flex min-h-[44px] flex-1 items-center justify-center gap-2 px-3 md:-ml-3 md:min-h-0 md:flex-none md:border-transparent md:dark:border-transparent"
           >
             <SlidersHorizontal className="h-4 w-4" />
             {t.common.filter}
@@ -856,21 +835,23 @@ export function TransactionList({
               </span>
             )}
           </button>
+          {viewToggle && <div className="md:hidden">{viewToggle}</div>}
           {onEnterSelectMode && !selectMode && (
             <button
               type="button"
               onClick={() => onEnterSelectMode()}
               title={t.transactions.selectMany}
               aria-label={t.transactions.selectMany}
-              className="btn-ghost flex min-h-[44px] min-w-[44px] items-center justify-center px-3"
+              className="btn-ghost flex min-h-[44px] min-w-[44px] items-center justify-center gap-2 px-3 md:min-h-0 md:border-transparent md:dark:border-transparent"
             >
               <ListChecks className="h-4 w-4" />
+              <span className="hidden md:inline">{t.transactions.selectMany}</span>
             </button>
           )}
         </div>
 
         {showMobileFilters && (
-          <div className="mb-3 space-y-3 rounded-xl border border-gray-200 bg-gray-50 p-3 dark:border-gray-700 dark:bg-gray-800/60">
+          <div className={`mb-3 space-y-3 rounded-xl border border-gray-200 bg-gray-50 p-3 dark:border-gray-700 dark:bg-gray-800/60 md:grid md:grid-cols-2 md:gap-3 md:space-y-0 lg:grid-cols-[1fr_1fr_1fr_1.6fr] ${isTimeline ? TIMELINE_WIDTH : ''}`}>
             {onCategoryFilterChange && (
               <div>
                 <label className={mobileLabelClass} htmlFor="tx-mobile-category">{t.transactions.tableCategory}</label>
@@ -959,7 +940,7 @@ export function TransactionList({
               <button
                 type="button"
                 onClick={() => { onResetFilters(); setDescriptionDraft(''); }}
-                className="w-full min-h-[44px] rounded-lg text-sm font-medium text-red-500 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-900/20"
+                className="w-full min-h-[44px] rounded-lg text-sm font-medium text-red-500 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-900/20 md:col-span-full md:min-h-0 md:w-auto md:justify-self-end md:px-3 md:py-1.5"
               >
                 {t.common.reset} {t.common.filter}
               </button>
@@ -967,7 +948,8 @@ export function TransactionList({
           </div>
         )}
 
-        {selectMode && transactions.length > 0 && (
+        {/* Di timeline "pilih semua" ada di judul tiap bulan, jadi cakupannya jelas */}
+        {selectMode && !isTimeline && transactions.length > 0 && (
           <label className="mb-2 flex min-h-[44px] items-center gap-2.5 px-1 text-sm text-gray-600 dark:text-gray-300">
             <input
               type="checkbox"
@@ -992,6 +974,31 @@ export function TransactionList({
               ) : undefined
             }
           />
+        ) : isTimeline ? (
+          <div ref={desktopScrollRef} className={`md:overflow-y-auto md:scroll-pt-16 ${scrollClassName}`}>
+            <div ref={desktopListRef}>
+              <TransactionTimeline
+                transactions={transactions}
+                allTransactions={allTransactions}
+                onOpen={onRowClick}
+                onEdit={onEdit}
+                onDelete={onDelete}
+                onContextMenu={openContextMenu}
+                selectMode={selectMode}
+                selectedIds={selectedIds}
+                onToggleSelect={onToggleSelect}
+                onSelectMany={onSelectMany}
+                onEnterSelectMode={onEnterSelectMode}
+                invoicedTransactionIds={invoicedTransactionIds}
+                highlightAfter={highlightAfter}
+                highlightIds={highlightIds}
+                savedHighlightIds={savedHighlightIds}
+                closedUntilDate={closedUntilDate}
+                showEmptyDays={showEmptyDays}
+                resetKey={resetKey}
+              />
+            </div>
+          </div>
         ) : (
           <div className="flex flex-col gap-2">
             {transactions.map((transaction, index) => {
@@ -1134,6 +1141,7 @@ export function TransactionList({
           membuat SELURUH halaman geser menyamping. Scroll horizontal & vertikal
           harus di SATU elemen — thead sticky menempel ke wadah overflow terdekat.
           scroll-pt menjaga scrollIntoView tidak berhenti di balik thead. */}
+      {!isTimeline && (
       <div ref={desktopScrollRef} className={`hidden md:block overflow-auto scroll-pt-14 ${scrollClassName}`}>
       <div ref={desktopListRef}>
       {/* Divider vertikal antar kolom sengaja tidak dirender (transparan) —
@@ -1412,11 +1420,7 @@ export function TransactionList({
                 data-tx-id={transaction.id}
                 data-tx-date={transaction.date}
                 onClick={() => selectMode ? onToggleSelect?.(transaction.id) : onRowClick?.(transaction)}
-                onContextMenu={(e) => {
-                  if (selectMode || (!onRowClick && !onEdit && !onDelete && !onEnterSelectMode)) return;
-                  e.preventDefault();
-                  setContextMenu({ x: e.clientX, y: e.clientY, transaction });
-                }}
+                onContextMenu={(e) => openContextMenu(e, transaction)}
                 className={`group/row border-b border-gray-200 dark:border-gray-700 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors ${
                   isNewMonth ? 'border-t-2 border-t-gray-300 dark:border-t-gray-500' : ''
                 } ${
@@ -1622,6 +1626,7 @@ export function TransactionList({
       </table>
       </div>
       </div>
+      )}
 
       {/* Context menu klik kanan pada baris transaksi */}
       {mounted && contextMenu && createPortal(
@@ -1709,12 +1714,13 @@ export function TransactionList({
 
       {/* Penanda bulan saat scroll — dekoratif bagi pembaca layar (tanggal
           sudah ada di tiap baris), jadi aria-hidden. Label tetap dirender saat
-          memudar supaya teksnya tidak hilang duluan. */}
+          memudar supaya teksnya tidak hilang duluan. Timeline di md+ tidak
+          memakainya: judul bulannya sendiri sudah menempel di atas. */}
       {mounted && scrollMonth && createPortal(
         <div
           aria-hidden="true"
           style={{ top: scrollMonth.top, left: scrollMonth.left }}
-          className={`pointer-events-none fixed z-20 -translate-x-1/2 whitespace-nowrap rounded-full bg-gray-900/85 px-3.5 py-1.5 text-xs font-semibold text-white shadow-card backdrop-blur-sm transition-opacity duration-200 motion-reduce:transition-none dark:bg-gray-100/90 dark:text-gray-900 ${
+          className={`pointer-events-none fixed z-20 -translate-x-1/2 whitespace-nowrap rounded-full bg-gray-900/85 px-3.5 py-1.5 text-xs font-semibold text-white shadow-card backdrop-blur-sm transition-opacity duration-200 motion-reduce:transition-none dark:bg-gray-100/90 dark:text-gray-900 ${isTimeline ? 'md:hidden' : ''} ${
             scrollMonthVisible ? 'opacity-100' : 'opacity-0'
           }`}
         >
