@@ -38,7 +38,7 @@ export function TransactionAuditHistory({
   transactionId: string;
   accounts?: Account[];
 }) {
-  const { t } = useLanguage();
+  const { t, locale } = useLanguage();
   const [open, setOpen] = useState(false);
   const [auditHistory, setAuditHistory] = useState<AuditLog[]>([]);
   const [loading, setLoading] = useState(false);
@@ -60,6 +60,7 @@ export function TransactionAuditHistory({
   const auditValueOptions = useMemo(() => {
     const accountById = new Map((accounts ?? []).map((a) => [a.id, a]));
     return {
+      locale,
       resolveAccount: (id: string) => {
         const acc = accountById.get(id);
         return acc ? `${acc.account_code} · ${acc.account_name}` : undefined;
@@ -75,7 +76,7 @@ export function TransactionAuditHistory({
         } as Record<string, string>,
       },
     };
-  }, [accounts, t]);
+  }, [accounts, t, locale]);
 
   // Entri UPDATE yang seluruh perubahannya field tersembunyi (mis. hanya
   // updated_at/updated_by yang bergerak) akan tampil sebagai entri kosong —
@@ -136,7 +137,7 @@ export function TransactionAuditHistory({
                       {operationLabel[log.operation]}
                     </span>
                     <span className="text-xs text-gray-400 dark:text-gray-500 tabular-nums">
-                      {formatDateTime(log.changed_at)}
+                      {formatDateTime(log.changed_at, locale)}
                     </span>
                     {log.changed_by_name && (
                       <span className="text-xs text-gray-500 dark:text-gray-400 ml-auto">

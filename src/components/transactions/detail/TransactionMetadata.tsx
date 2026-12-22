@@ -38,7 +38,7 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
 
 /** "Info tambahan": ID, status, pembuat & pengubah terakhir — tertutup secara default. */
 export function TransactionMetadata({ transaction }: { transaction: Transaction }) {
-  const { t } = useLanguage();
+  const { t, locale } = useLanguage();
   const [open, setOpen] = useState(false);
   const isDraft = transaction.status === 'draft';
   const updaterId =
@@ -75,7 +75,7 @@ export function TransactionMetadata({ transaction }: { transaction: Transaction 
         <Row label={t.transactionDetail.status}>
           <span className={`font-medium ${isDraft ? 'text-gray-500 dark:text-gray-400' : 'text-emerald-500 dark:text-emerald-400'}`}>
             {isDraft ? t.transactionDetail.draft : t.transactionDetail.posted}
-            {transaction.posted_at && ` (${formatDateTime(transaction.posted_at)})`}
+            {transaction.posted_at && ` (${formatDateTime(transaction.posted_at, locale)})`}
           </span>
         </Row>
         <Row label={t.transactionDetail.createdBy}>
@@ -84,10 +84,10 @@ export function TransactionMetadata({ transaction }: { transaction: Transaction 
           </span>
         </Row>
         <Row label={t.transactionDetail.createdAt}>
-          <span className="text-gray-700 dark:text-gray-300">{formatDateTime(transaction.created_at)}</span>
+          <span className="text-gray-700 dark:text-gray-300">{formatDateTime(transaction.created_at, locale)}</span>
         </Row>
         <Row label={t.transactionDetail.lastUpdated}>
-          <span className="text-gray-700 dark:text-gray-300">{formatDateTime(transaction.updated_at)}</span>
+          <span className="text-gray-700 dark:text-gray-300">{formatDateTime(transaction.updated_at, locale)}</span>
         </Row>
         {transaction.updated_by && (
           <Row label={t.transactionDetail.updatedBy}>

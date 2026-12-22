@@ -49,7 +49,7 @@ export function SettlementPanel({
   extraActions,
   footer,
 }: SettlementPanelProps) {
-  const { t } = useLanguage();
+  const { t, locale } = useLanguage();
   const td = t.transactionDetail;
   const strategy = SETTLEMENT_KINDS[kind];
 
@@ -210,7 +210,7 @@ export function SettlementPanel({
                   className={`flex items-center justify-between gap-3 px-3 py-2.5 ${clickable ? 'cursor-pointer group' : ''}`}
                 >
                   <div className="min-w-0">
-                    <p className="text-xs text-gray-500 dark:text-gray-400">{formatDate(pt.date)}</p>
+                    <p className="text-xs text-gray-500 dark:text-gray-400">{formatDate(pt.date, locale)}</p>
                     <p className={`text-sm font-medium text-gray-700 dark:text-gray-200 truncate ${clickable ? 'group-hover:underline' : ''}`}>
                       {pt.description || (isFinal ? td.finalSettlement : labels.partialRow)}
                     </p>

@@ -11,19 +11,22 @@ export function formatNumber(num: number): string {
   return new Intl.NumberFormat('id-ID').format(num);
 }
 
-// Format date to Indonesian locale
-export function formatDate(date: string | Date): string {
-  return new Intl.DateTimeFormat('id-ID', {
+// Formatter tanggal di bawah tetap bahasa Indonesia bila `locale` tidak diberikan:
+// banyak pemanggil (laporan, PDF) belum mengirim bahasa aktif.
+const intlLocale = (locale: Locale) => (locale === 'id' ? 'id-ID' : 'en-US');
+
+// "20 Desember 2026" / "December 20, 2026"
+export function formatDate(date: string | Date, locale: Locale = 'id'): string {
+  return new Intl.DateTimeFormat(intlLocale(locale), {
     year: 'numeric',
     month: 'long',
     day: 'numeric',
   }).format(new Date(date));
 }
 
-// Tanggal dengan nama hari: "Minggu, 20 Desember 2026" / "Sunday, December 20, 2026".
-// Tanpa `locale` tetap bahasa Indonesia (dipakai PDF di export.ts).
+// "Minggu, 20 Desember 2026" / "Sunday, December 20, 2026"
 export function formatDateWithDay(date: string | Date, locale: Locale = 'id'): string {
-  return new Intl.DateTimeFormat(locale === 'id' ? 'id-ID' : 'en-US', {
+  return new Intl.DateTimeFormat(intlLocale(locale), {
     weekday: 'long',
     year: 'numeric',
     month: 'long',
@@ -31,18 +34,18 @@ export function formatDateWithDay(date: string | Date, locale: Locale = 'id'): s
   }).format(new Date(date));
 }
 
-// Format date to short format
-export function formatDateShort(date: string | Date): string {
-  return new Intl.DateTimeFormat('id-ID', {
+// "20 Des 2026" / "Dec 20, 2026"
+export function formatDateShort(date: string | Date, locale: Locale = 'id'): string {
+  return new Intl.DateTimeFormat(intlLocale(locale), {
     year: 'numeric',
     month: 'short',
     day: 'numeric',
   }).format(new Date(date));
 }
 
-// Format date and time
-export function formatDateTime(date: string | Date): string {
-  return new Intl.DateTimeFormat('id-ID', {
+// "20 Desember 2026 pukul 14.05" / "December 20, 2026 at 02:05 PM"
+export function formatDateTime(date: string | Date, locale: Locale = 'id'): string {
+  return new Intl.DateTimeFormat(intlLocale(locale), {
     year: 'numeric',
     month: 'long',
     day: 'numeric',

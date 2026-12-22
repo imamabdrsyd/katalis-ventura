@@ -14,6 +14,7 @@ function RelatedTransactionLink({
   related: Transaction;
   onOpen?: (transaction: Transaction) => void;
 }) {
+  const { locale } = useLanguage();
   return (
     <button
       type="button"
@@ -26,7 +27,7 @@ function RelatedTransactionLink({
           {label}
         </p>
         <p className="text-sm text-gray-800 dark:text-gray-100 font-medium group-hover:text-blue-600 dark:group-hover:text-blue-300 group-hover:underline transition-colors">
-          {formatDate(related.date)} • {related.name}
+          {formatDate(related.date, locale)} • {related.name}
         </p>
         <p className="text-xs text-gray-500 dark:text-gray-400 group-hover:text-blue-500 dark:group-hover:text-blue-400 mt-1 transition-colors">
           {formatCurrency(related.amount)}

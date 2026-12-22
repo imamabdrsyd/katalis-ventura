@@ -1,6 +1,7 @@
 import { createClient } from '@/lib/supabase';
 import { formatCurrency, formatDateShort, formatDateTime } from '@/lib/utils';
 import type { AuditLog } from '@/types';
+import type { Locale } from '@/lib/i18n/types';
 
 /**
  * Get audit history for a specific record
@@ -188,6 +189,8 @@ export interface AuditValueOptions {
   field?: string;
   /** Resolusi UUID akun jadi nama akun. */
   resolveAccount?: (id: string) => string | undefined;
+  /** Bahasa nilai tanggal; tanpa ini bahasa Indonesia. */
+  locale?: Locale;
   /** Label terlokalisasi untuk nilai non-teks. */
   labels?: {
     empty?: string;
@@ -245,11 +248,11 @@ export function formatAuditValue(value: unknown, options: AuditValueOptions = {}
   }
 
   if (ISO_DATETIME_RE.test(text)) {
-    return formatDateTime(text);
+    return formatDateTime(text, options.locale);
   }
 
   if (ISO_DATE_RE.test(text)) {
-    return formatDateShort(text);
+    return formatDateShort(text, options.locale);
   }
 
   // UUID sisa (business_id, created_by, dll) — potong supaya tidak memakan baris.

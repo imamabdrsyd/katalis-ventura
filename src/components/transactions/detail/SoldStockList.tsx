@@ -12,7 +12,7 @@ export function SoldStockList({
   stocks: Transaction[];
   onShowRelatedTransaction?: (transaction: Transaction) => void;
 }) {
-  const { t } = useLanguage();
+  const { t, locale } = useLanguage();
   if (stocks.length === 0) return null;
   const clickable = !!onShowRelatedTransaction;
 
@@ -37,7 +37,7 @@ export function SoldStockList({
                 {stock.description || stock.name}
               </p>
               <p className="text-xs text-gray-500 dark:text-gray-400">
-                {formatDate(stock.date)}
+                {formatDate(stock.date, locale)}
                 {stock.debit_account && (
                   <span className="ml-2">
                     {stock.debit_account.account_code} - {stock.debit_account.account_name}
