@@ -8,12 +8,14 @@ import { useRouter } from 'next/navigation';
 import Image from 'next/image';
 import { createClient } from '@/lib/supabase';
 import { ApproveJoinRequestModal } from '@/components/business/ApproveJoinRequestModal';
+import { useLanguage } from '@/context/LanguageContext';
 
 interface JoinRequest {
   id: string;
   business_id: string;
   requester_id: string;
   status: string;
+  requested_role?: 'investor' | 'business_manager';
   message?: string | null;
   created_at: string;
   requester: {
@@ -58,6 +60,7 @@ export function NotificationBell({
   onChange,
 }: NotificationBellProps) {
   const router = useRouter();
+  const { t } = useLanguage();
   const [isOpen, setIsOpen] = useState(false);
   const [requests, setRequests] = useState<JoinRequest[]>([]);
   const [loading, setLoading] = useState(false);
@@ -107,12 +110,20 @@ export function NotificationBell({
 
   // Setujui lewat modal: pemilik memilih akses (Investor / akses penuh) dan
   // label jabatan. Tanpa modal, approve dulu selalu menjadikan Investor.
-  const [approving, setApproving] = useState<{ id: string; name: string } | null>(null);
+  const [approving, setApproving] = useState<{
+    id: string;
+    name: string;
+    requestedRole: 'investor' | 'business_manager';
+  } | null>(null);
 
   const handleApprove = (requestId: string) => {
     const req = requests.find((r) => r.id === requestId);
     setActionError(null);
-    setApproving({ id: requestId, name: req?.requester.full_name || 'Pengguna' });
+    setApproving({
+      id: requestId,
+      name: req?.requester.full_name || 'Pengguna',
+      requestedRole: req?.requested_role ?? 'investor',
+    });
   };
 
   const handleReject = async (requestId: string) => {
@@ -269,6 +280,14 @@ export function NotificationBell({
                         <p className="text-xs text-gray-500 dark:text-gray-400">
                           ingin bergabung dengan <span className="font-medium">{req.business.business_name}</span>
                         </p>
+                        <p className="text-xs text-gray-600 dark:text-gray-300 mt-0.5">
+                          {t.joinBusinessPage.requestedAccess}{' '}
+                          <span className="font-medium">
+                            {req.requested_role === 'business_manager'
+                              ? t.joinBusinessPage.requestAsTeam
+                              : t.joinBusinessPage.requestAsInvestor}
+                          </span>
+                        </p>
                         {req.message && (
                           <p className="text-xs text-gray-600 dark:text-gray-300 mt-1 italic">
                             &ldquo;{req.message}&rdquo;
@@ -309,6 +328,7 @@ export function NotificationBell({
         <ApproveJoinRequestModal
           requestId={approving.id}
           requesterName={approving.name}
+          requestedRole={approving.requestedRole}
           onClose={() => setApproving(null)}
           onApproved={() => {
             setRequests((prev) => prev.filter((r) => r.id !== approving.id));

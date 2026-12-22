@@ -809,6 +809,7 @@ export type Database = {
           created_at: string
           id: string
           message: string | null
+          requested_role: string
           requester_id: string
           reviewed_at: string | null
           reviewed_by: string | null
@@ -821,6 +822,7 @@ export type Database = {
           created_at?: string
           id?: string
           message?: string | null
+          requested_role?: string
           requester_id: string
           reviewed_at?: string | null
           reviewed_by?: string | null
@@ -832,6 +834,7 @@ export type Database = {
           created_at?: string
           id?: string
           message?: string | null
+          requested_role?: string
           requester_id?: string
           reviewed_at?: string | null
           reviewed_by?: string | null
@@ -3710,6 +3713,7 @@ export type Database = {
       }
       is_business_creator: { Args: { bid: string }; Returns: boolean }
       is_business_manager: { Args: { bid: string }; Returns: boolean }
+      is_business_owner: { Args: { bid: string }; Returns: boolean }
       is_platform_admin: { Args: Record<PropertyKey, never>; Returns: boolean }
       is_slug_available: {
         Args: { p_exclude_business_id?: string; p_slug: string }

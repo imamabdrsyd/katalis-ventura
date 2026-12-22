@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { badRequest, forbidden, notFound, unauthorized } from '@/lib/api/server/responses';
 import { z } from 'zod';
-import { canManageBusiness, createServerClient, createAdminClient, getAuthenticatedUser } from '@/lib/supabase-server';
+import { createServerClient, createAdminClient, getAuthenticatedUser, isBusinessOwner } from '@/lib/supabase-server';
 import { memberTitleSchema } from '@/lib/validations';
 
 // CRIT-02 fix: role yang diberikan saat approve ditentukan oleh approver,
@@ -65,8 +65,9 @@ export async function POST(
       return notFound('Permintaan tidak ditemukan');
     }
 
-    if (!(await canManageBusiness(supabase, user.id, req.business_id))) {
-      return forbidden('Anda tidak memiliki akses untuk mengelola bisnis ini');
+    // Khusus pemilik (migr 161): staff tidak boleh memasukkan anggota baru.
+    if (!(await isBusinessOwner(supabase, req.business_id))) {
+      return forbidden('Hanya pemilik bisnis yang dapat menyetujui permintaan bergabung');
     }
 
     if (req.status !== 'pending') {

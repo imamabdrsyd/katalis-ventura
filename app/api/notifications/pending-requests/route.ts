@@ -27,7 +27,7 @@ export async function GET() {
 
     const { data: rawRequests, error: requestsError } = await supabase
       .from('business_join_requests')
-      .select('id, business_id, requester_id, status, message, created_at')
+      .select('id, business_id, requester_id, status, requested_role, message, created_at')
       .in('business_id', businessIds)
       .eq('status', 'pending')
       .order('created_at', { ascending: false });
@@ -52,6 +52,7 @@ export async function GET() {
       business_id: r.business_id,
       requester_id: r.requester_id,
       status: r.status,
+      requested_role: r.requested_role,
       message: r.message,
       created_at: r.created_at,
       requester: profileMap.get(r.requester_id) || { id: r.requester_id, full_name: 'Pengguna', avatar_url: null },

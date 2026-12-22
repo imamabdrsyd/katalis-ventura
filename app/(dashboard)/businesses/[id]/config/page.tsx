@@ -607,7 +607,9 @@ export default function BusinessMembersPage() {
             <ArrowLeft className="w-5 h-5" />
           </button>
 
-          {activeTab === 'members' && !isInvestor && (
+          {/* Kode undangan khusus pemilik (migr 161) — staff tidak boleh
+              memasukkan anggota berakses penuh tanpa persetujuan pemilik. */}
+          {activeTab === 'members' && isCreator && (
             <button
               onClick={() => setShowInviteManager(true)}
               className="btn-primary-glow flex min-h-[44px] flex-shrink-0 items-center justify-center gap-2 sm:min-h-0 md:order-last"

@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { Building2, Clock, CheckCircle, XCircle, X } from 'lucide-react';
+import { Building2, Clock, CheckCircle, XCircle, X, TrendingUp, Users } from 'lucide-react';
 import Image from 'next/image';
 import { createClient } from '@/lib/supabase';
 import * as businessesApi from '@/lib/api/businesses';
@@ -16,6 +16,7 @@ import FloatingField from '@/components/ui/FloatingField';
 import { CardFormSkeleton, ListSkeleton } from '@/components/ui/PageSkeleton';
 
 type RequestStatus = 'pending' | 'approved' | 'rejected' | null;
+type RequestedRole = joinRequestsApi.JoinRequestedRole;
 
 interface BusinessWithRequest extends DiscoverableBusiness {
   requestId?: string;
@@ -28,6 +29,8 @@ export default function JoinBusinessPage() {
   const [businesses, setBusinesses] = useState<BusinessWithRequest[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedBusiness, setSelectedBusiness] = useState<BusinessWithRequest | null>(null);
+  // Akses yang diminta — usulan; pemilik yang memutuskan saat approve.
+  const [requestedRole, setRequestedRole] = useState<RequestedRole>('investor');
   const [inviteCode, setInviteCode] = useState('');
   const [loading, setLoading] = useState(true);
   const [joining, setJoining] = useState(false);
@@ -127,7 +130,7 @@ export default function JoinBusinessPage() {
     setError(null);
 
     try {
-      const newRequest = await joinRequestsApi.submitJoinRequest(selectedBusiness.id, userId);
+      const newRequest = await joinRequestsApi.submitJoinRequest(selectedBusiness.id, userId, requestedRole);
       setBusinesses((prev) =>
         prev.map((b) =>
           b.id === selectedBusiness.id ? { ...b, requestId: newRequest.id, requestStatus: 'pending' } : b
@@ -260,7 +263,7 @@ export default function JoinBusinessPage() {
                 maxLength={8}
               />
               <p className="text-xs text-gray-500 dark:text-gray-400 mt-2 text-center">
-                {t.joinBusinessPage.codeHint}
+                {t.joinBusinessPage.codeHint}. {t.joinBusinessPage.codeAccessHint}
               </p>
             </div>
             <div className="flex gap-3">
@@ -281,6 +284,39 @@ export default function JoinBusinessPage() {
         {/* Business List Mode */}
         {joinMode === 'list' && (
           <>
+            {/* Akses yang diminta — hanya di jalur permintaan. Jalur kode tidak
+                memintanya karena pemilik sudah memilih akses saat membuat kode. */}
+            <fieldset className="mb-6">
+              <legend className="label mb-2">{t.joinBusinessPage.requestAsLabel}</legend>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                {([
+                  { value: 'investor', icon: TrendingUp, title: t.joinBusinessPage.requestAsInvestor, desc: t.joinBusinessPage.requestAsInvestorDesc },
+                  { value: 'business_manager', icon: Users, title: t.joinBusinessPage.requestAsTeam, desc: t.joinBusinessPage.requestAsTeamDesc },
+                ] as const).map(({ value, icon: Icon, title, desc }) => (
+                  <label
+                    key={value}
+                    className="flex items-start gap-3 p-3 border-2 border-gray-200 dark:border-gray-600 rounded-xl cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors has-[:checked]:border-primary-500 has-[:checked]:bg-primary-50 dark:has-[:checked]:bg-primary-900/30"
+                  >
+                    <input
+                      type="radio"
+                      name="requested-role"
+                      value={value}
+                      checked={requestedRole === value}
+                      onChange={() => setRequestedRole(value)}
+                      className="mt-1 w-4 h-4 text-primary-500"
+                    />
+                    <div className="flex-1 min-w-0">
+                      <div className="font-semibold text-sm text-gray-800 dark:text-gray-100 flex items-center gap-1.5">
+                        <Icon className="w-4 h-4" />
+                        {title}
+                      </div>
+                      <div className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">{desc}</div>
+                    </div>
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+
             {/* Search */}
             <div className="mb-4">
               <input

@@ -5,7 +5,8 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { useState, useEffect, useCallback } from 'react';
 import Image from 'next/image';
 import { CheckCircle, XCircle, Clock, UserCheck, Loader2 } from 'lucide-react';
-import { getBusinessJoinRequests, type JoinRequest } from '@/lib/api/joinRequests';
+import { getBusinessJoinRequests, type JoinRequest, type JoinRequestedRole } from '@/lib/api/joinRequests';
+import { useLanguage } from '@/context/LanguageContext';
 import { ApproveJoinRequestModal } from './ApproveJoinRequestModal';
 
 interface JoinRequestListProps {
@@ -43,11 +44,15 @@ export function JoinRequestList({ businessId, onApproved }: JoinRequestListProps
 
   // Setujui lewat modal: pemilik memilih akses (Investor / akses penuh) dan
   // label jabatan. Tanpa modal, approve dulu selalu menjadikan Investor.
-  const [approving, setApproving] = useState<{ id: string; name: string } | null>(null);
+  const [approving, setApproving] = useState<{ id: string; name: string; requestedRole: JoinRequestedRole } | null>(null);
 
   const handleApprove = (requestId: string) => {
     const req = requests.find((r) => r.id === requestId);
-    setApproving({ id: requestId, name: req?.requester?.full_name || 'Pengguna' });
+    setApproving({
+      id: requestId,
+      name: req?.requester?.full_name || 'Pengguna',
+      requestedRole: req?.requested_role ?? 'investor',
+    });
   };
 
   const handleReject = async (requestId: string) => {
@@ -122,6 +127,7 @@ export function JoinRequestList({ businessId, onApproved }: JoinRequestListProps
         <ApproveJoinRequestModal
           requestId={approving.id}
           requesterName={approving.name}
+          requestedRole={approving.requestedRole}
           onClose={() => setApproving(null)}
           onApproved={() => {
             setRequests((prev) => prev.map((r) => r.id === approving.id ? { ...r, status: 'approved' as const } : r));
@@ -157,6 +163,7 @@ function RequestCard({
   onApprove?: () => void;
   onReject?: () => void;
 }) {
+  const { t } = useLanguage();
   const isPending = request.status === 'pending';
   const name = request.requester?.full_name || 'Pengguna';
   const avatar = request.requester?.avatar_url;
@@ -193,6 +200,16 @@ function RequestCard({
       <div className="flex-1 min-w-0">
         <p className="text-sm font-semibold text-gray-900 dark:text-gray-100 truncate">{name}</p>
         <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">{dateTime}</p>
+        {isPending && (
+          <p className="text-xs text-gray-600 dark:text-gray-300 mt-0.5">
+            {t.joinBusinessPage.requestedAccess}{' '}
+            <span className="font-medium">
+              {request.requested_role === 'business_manager'
+                ? t.joinBusinessPage.requestAsTeam
+                : t.joinBusinessPage.requestAsInvestor}
+            </span>
+          </p>
+        )}
         {request.message && (
           <p className="text-xs text-gray-500 dark:text-gray-400 mt-1 italic truncate">&ldquo;{request.message}&rdquo;</p>
         )}

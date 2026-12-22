@@ -50,7 +50,7 @@ app/
 
 1. **Email/Password**: login → dashboard
 2. **Google OAuth**: login → `/auth/callback` → `/select-role` (jika user baru) → `/setup-business` atau `/join-business` → dashboard
-3. User baru = belum ada record di `user_business_roles`
+3. User baru = belum ada record di `user_business_roles`. Langkah pertama memilih jalur **Buat bisnis baru** (→ pemilik) atau **Gabung** (→ minta akses Investor/Anggota tim, diputuskan pemilik saat approve); `default_role` hanya penanda tujuan onboarding
 4. Role disimpan di `user_business_roles.role` dan `profiles.default_role`
 
 ## Konvensi Kode
@@ -380,7 +380,7 @@ User pilih SATU akun + jumlah → sistem otomatis:
 
 ## RBAC (Role-Based Access Control)
 
-- **business_manager** (label UI: Pemilik/Owner; anggota non-pembuat bisa diberi `member_title` Staff/Admin/dll): full CRUD transaksi, akun, settings bisnis, invite codes — KECUALI hapus transaksi hanya pembuat bisnis / superadmin (trigger migr 160, docs §21.6)
+- **business_manager** (label UI: Pemilik/Owner; anggota non-pembuat bisa diberi `member_title` Staff/Admin/dll): full CRUD transaksi, akun, settings bisnis — KECUALI hapus transaksi (trigger migr 160) dan kelola anggota/approve request/kode undangan (`is_business_owner`, migr 161) hanya pembuat bisnis / superadmin bisnis itu (docs §21.6)
 - **investor**: read-only seluruh data keuangan
 - **both**: semua permission kedua role
 - Diterapkan di 2 level: PostgreSQL RLS policies + route handler role checks

@@ -4,14 +4,17 @@ import { CardFormSkeleton } from '@/components/ui/PageSkeleton';
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import Image from 'next/image';
-import { Briefcase, TrendingUp } from 'lucide-react';
+import { Building2, Users } from 'lucide-react';
 import { createClient } from '@/lib/supabase';
 import { useLanguage } from '@/context/LanguageContext';
 import { getErrorMessage } from '@/lib/utils';
 
 export default function SelectRolePage() {
   const { t } = useLanguage();
-  const [selectedRole, setSelectedRole] = useState<'business_manager' | 'investor'>('business_manager');
+  // Langkah pertama hanya memilih jalur: buat bisnis (→ pemilik) atau gabung.
+  // Akses saat gabung (Investor / Anggota tim) dipilih di /join-business dan
+  // tetap diputuskan pemilik saat approve.
+  const [path, setPath] = useState<'create' | 'join'>('create');
   const [loading, setLoading] = useState(false);
   const [checking, setChecking] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -50,13 +53,17 @@ export default function SelectRolePage() {
     setLoading(true);
 
     try {
+      // default_role di sini hanya penanda tujuan onboarding untuk
+      // BusinessContext (user tanpa bisnis: investor → /join-business,
+      // business_manager → /setup-business). Role per bisnis tetap dari
+      // user_business_roles: pembuat = pemilik, yang gabung = keputusan pemilik.
       const { error: updateError } = await supabase.auth.updateUser({
-        data: { default_role: selectedRole },
+        data: { default_role: path === 'create' ? 'business_manager' : 'investor' },
       });
 
       if (updateError) throw updateError;
 
-      if (selectedRole === 'business_manager') {
+      if (path === 'create') {
         router.push('/setup-business');
       } else {
         router.push('/join-business');
@@ -93,45 +100,31 @@ export default function SelectRolePage() {
         )}
 
         <div className="space-y-3 mb-6">
-          <label className="flex items-center p-4 border-2 border-gray-200 dark:border-gray-600 rounded-xl cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors has-[:checked]:border-indigo-500 has-[:checked]:bg-indigo-50 dark:has-[:checked]:bg-indigo-900/30">
-            <input
-              type="radio"
-              name="role"
-              value="business_manager"
-              checked={selectedRole === 'business_manager'}
-              onChange={() => setSelectedRole('business_manager')}
-              className="mr-3 w-4 h-4 text-indigo-500"
-            />
-            <div className="flex-1">
-              <div className="font-semibold text-gray-800 dark:text-white flex items-center gap-2">
-                <Briefcase className="w-5 h-5" />
-                {t.roles.businessManager}
+          {([
+            { value: 'create', icon: Building2, title: t.auth.selectRoleCreate, desc: t.auth.selectRoleCreateDesc },
+            { value: 'join', icon: Users, title: t.auth.selectRoleJoin, desc: t.auth.selectRoleJoinDesc },
+          ] as const).map(({ value, icon: Icon, title, desc }) => (
+            <label
+              key={value}
+              className="flex items-center p-4 border-2 border-gray-200 dark:border-gray-600 rounded-xl cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors has-[:checked]:border-primary-500 has-[:checked]:bg-primary-50 dark:has-[:checked]:bg-primary-900/30"
+            >
+              <input
+                type="radio"
+                name="onboarding-path"
+                value={value}
+                checked={path === value}
+                onChange={() => setPath(value)}
+                className="mr-3 w-4 h-4 text-primary-500"
+              />
+              <div className="flex-1">
+                <div className="font-semibold text-gray-800 dark:text-white flex items-center gap-2">
+                  <Icon className="w-5 h-5" />
+                  {title}
+                </div>
+                <div className="text-sm text-gray-500 dark:text-gray-400 mt-1">{desc}</div>
               </div>
-              <div className="text-sm text-gray-500 dark:text-gray-400 mt-1">
-                {t.auth.selectRoleManagerDesc}
-              </div>
-            </div>
-          </label>
-
-          <label className="flex items-center p-4 border-2 border-gray-200 dark:border-gray-600 rounded-xl cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors has-[:checked]:border-indigo-500 has-[:checked]:bg-indigo-50 dark:has-[:checked]:bg-indigo-900/30">
-            <input
-              type="radio"
-              name="role"
-              value="investor"
-              checked={selectedRole === 'investor'}
-              onChange={() => setSelectedRole('investor')}
-              className="mr-3 w-4 h-4 text-indigo-500"
-            />
-            <div className="flex-1">
-              <div className="font-semibold text-gray-800 dark:text-white flex items-center gap-2">
-                <TrendingUp className="w-5 h-5" />
-                {t.roles.investor}
-              </div>
-              <div className="text-sm text-gray-500 dark:text-gray-400 mt-1">
-                {t.auth.selectRoleInvestorDesc}
-              </div>
-            </div>
-          </label>
+            </label>
+          ))}
         </div>
 
         <button

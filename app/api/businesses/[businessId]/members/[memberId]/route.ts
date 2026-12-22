@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { badRequest, forbidden, notFound, unauthorized } from '@/lib/api/server/responses';
 import { z } from 'zod';
-import { canManageBusiness, createAdminClient, createServerClient, getAuthenticatedUser } from '@/lib/supabase-server';
+import { createAdminClient, createServerClient, getAuthenticatedUser, isBusinessOwner } from '@/lib/supabase-server';
 import { memberTitleSchema } from '@/lib/validations';
 import { normalizeRole } from '@/lib/roles';
 
@@ -32,8 +32,8 @@ export async function PATCH(
     const admin = createAdminClient();
     const supabase = await createServerClient();
 
-    if (!(await canManageBusiness(supabase, user.id, businessId))) {
-      return forbidden('Anda tidak memiliki akses untuk mengelola bisnis ini');
+    if (!(await isBusinessOwner(supabase, businessId))) {
+      return forbidden('Hanya pemilik bisnis yang dapat mengelola anggota');
     }
 
     const [{ data: business }, { data: member }] = await Promise.all([
@@ -99,8 +99,8 @@ export async function DELETE(
       return notFound('Bisnis tidak ditemukan');
     }
 
-    if (!(await canManageBusiness(supabase, user.id, businessId))) {
-      return forbidden('Anda tidak memiliki akses untuk mengelola bisnis ini');
+    if (!(await isBusinessOwner(supabase, businessId))) {
+      return forbidden('Hanya pemilik bisnis yang dapat mengelola anggota');
     }
 
     // memberId dari URL = id row di user_business_roles (PK)

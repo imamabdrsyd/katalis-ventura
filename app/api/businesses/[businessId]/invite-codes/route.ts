@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { canManageBusiness, createServerClient, getAuthenticatedUser } from '@/lib/supabase-server';
+import { createServerClient, getAuthenticatedUser, isBusinessOwner } from '@/lib/supabase-server';
 import { businessIdSchema } from '@/lib/validations';
 import { z } from 'zod';
 import { badRequest, forbidden, serverError, unauthorized, validationError } from '@/lib/api/server/responses';
@@ -30,7 +30,7 @@ function generateCode(): string {
 
 /**
  * GET /api/businesses/[businessId]/invite-codes
- * List invite codes for a business (manager-only).
+ * List invite codes for a business (owner-only, migr 161).
  */
 export async function GET(_request: NextRequest, { params }: RouteParams) {
   try {
@@ -42,8 +42,8 @@ export async function GET(_request: NextRequest, { params }: RouteParams) {
     if (!idParsed.success) return badRequest('Format ID bisnis tidak valid');
 
     const supabase = await createServerClient();
-    if (!(await canManageBusiness(supabase, user.id, idParsed.data))) {
-      return forbidden('Hanya manager bisnis yang dapat melihat kode undangan');
+    if (!(await isBusinessOwner(supabase, idParsed.data))) {
+      return forbidden('Hanya pemilik bisnis yang dapat melihat kode undangan');
     }
 
     const { data, error } = await supabase
@@ -61,7 +61,7 @@ export async function GET(_request: NextRequest, { params }: RouteParams) {
 
 /**
  * POST /api/businesses/[businessId]/invite-codes
- * Create a new invite code (manager-only).
+ * Create a new invite code (owner-only, migr 161).
  */
 export async function POST(request: NextRequest, { params }: RouteParams) {
   try {
@@ -77,8 +77,8 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
     if (!parsed.success) return validationError(parsed.error);
 
     const supabase = await createServerClient();
-    if (!(await canManageBusiness(supabase, user.id, idParsed.data))) {
-      return forbidden('Hanya manager bisnis yang dapat membuat kode undangan');
+    if (!(await isBusinessOwner(supabase, idParsed.data))) {
+      return forbidden('Hanya pemilik bisnis yang dapat membuat kode undangan');
     }
 
     const { data, error } = await supabase

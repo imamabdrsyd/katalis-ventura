@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
-import { canManageBusiness, createServerClient, getAuthenticatedUser } from '@/lib/supabase-server';
+import { createServerClient, getAuthenticatedUser, isBusinessOwner } from '@/lib/supabase-server';
 import { badRequest, forbidden, notFound, serverError, unauthorized } from '@/lib/api/server/responses';
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -12,7 +12,6 @@ interface RouteParams {
 
 async function loadAndAuthorize(
   supabase: Awaited<ReturnType<typeof createServerClient>>,
-  userId: string,
   inviteId: string
 ) {
   const { data: invite, error } = await supabase
@@ -22,8 +21,8 @@ async function loadAndAuthorize(
     .maybeSingle();
 
   if (error || !invite?.business_id) return { error: notFound('Kode undangan tidak ditemukan') as Response };
-  if (!(await canManageBusiness(supabase, userId, invite.business_id))) {
-    return { error: forbidden('Hanya manager bisnis yang dapat mengubah kode undangan') as Response };
+  if (!(await isBusinessOwner(supabase, invite.business_id))) {
+    return { error: forbidden('Hanya pemilik bisnis yang dapat mengubah kode undangan') as Response };
   }
   return { invite };
 }
@@ -48,7 +47,7 @@ export async function PATCH(request: NextRequest, { params }: RouteParams) {
     }
 
     const supabase = await createServerClient();
-    const check = await loadAndAuthorize(supabase, user.id, parsedId.data);
+    const check = await loadAndAuthorize(supabase, parsedId.data);
     if ('error' in check) return check.error;
 
     const { data, error } = await supabase
@@ -67,7 +66,7 @@ export async function PATCH(request: NextRequest, { params }: RouteParams) {
 
 /**
  * DELETE /api/invite-codes/[id]
- * Hard-delete an invite code (manager-only).
+ * Hard-delete an invite code (owner-only, migr 161).
  */
 export async function DELETE(_request: NextRequest, { params }: RouteParams) {
   try {
@@ -79,7 +78,7 @@ export async function DELETE(_request: NextRequest, { params }: RouteParams) {
     if (!parsedId.success) return badRequest('Format ID kode undangan tidak valid');
 
     const supabase = await createServerClient();
-    const check = await loadAndAuthorize(supabase, user.id, parsedId.data);
+    const check = await loadAndAuthorize(supabase, parsedId.data);
     if ('error' in check) return check.error;
 
     const { error } = await supabase

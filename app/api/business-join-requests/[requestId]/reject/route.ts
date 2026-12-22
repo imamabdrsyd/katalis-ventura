@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { forbidden, notFound, unauthorized } from '@/lib/api/server/responses';
-import { canManageBusiness, createServerClient, createAdminClient, getAuthenticatedUser } from '@/lib/supabase-server';
+import { createServerClient, createAdminClient, getAuthenticatedUser, isBusinessOwner } from '@/lib/supabase-server';
 
 export async function POST(
   _request: Request,
@@ -29,8 +29,8 @@ export async function POST(
     }
 
     const business = Array.isArray(req.businesses) ? req.businesses[0] : req.businesses;
-    if (!business || !(await canManageBusiness(supabase, user.id, req.business_id))) {
-      return forbidden('Anda tidak memiliki akses untuk mengelola bisnis ini');
+    if (!business || !(await isBusinessOwner(supabase, req.business_id))) {
+      return forbidden('Hanya pemilik bisnis yang dapat menolak permintaan bergabung');
     }
 
     if (req.status !== 'pending') {

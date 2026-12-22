@@ -2,11 +2,15 @@ import { createClient } from '@/lib/supabase';
 
 export type JoinRequestStatus = 'pending' | 'approved' | 'rejected';
 
+/** Akses yang diminta requester — usulan saja, role final dipilih pemilik saat approve (migr 161). */
+export type JoinRequestedRole = 'investor' | 'business_manager';
+
 export interface JoinRequest {
   id: string;
   business_id: string;
   requester_id: string;
   status: JoinRequestStatus;
+  requested_role: JoinRequestedRole;
   message: string | null;
   reviewed_by: string | null;
   reviewed_at: string | null;
@@ -23,6 +27,7 @@ export interface JoinRequest {
 export async function submitJoinRequest(
   businessId: string,
   requesterId: string,
+  requestedRole: JoinRequestedRole = 'investor',
   message?: string
 ): Promise<JoinRequest> {
   const supabase = createClient();
@@ -36,6 +41,7 @@ export async function submitJoinRequest(
       {
         business_id: businessId,
         requester_id: requesterId,
+        requested_role: requestedRole,
         message: message || null,
         status: 'pending',
         reviewed_by: null,

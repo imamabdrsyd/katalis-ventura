@@ -14,24 +14,28 @@ type ApproveRole = 'investor' | 'business_manager';
  * dan, untuk akses penuh, label jabatannya (Staff/Admin/Akuntan, dll).
  * Role tetap ditentukan approver, bukan requester (CRIT-02).
  *
- * Default akses = Investor (paling sempit); memilih akses penuh mengisi label
- * awal "Staff" karena kasus tersering adalah karyawan yang di-hire.
+ * Pilihan awal = akses yang diminta requester (migr 161), default Investor
+ * (paling sempit). Memilih akses penuh mengisi label awal "Staff" karena kasus
+ * tersering adalah karyawan yang di-hire. Permintaan hanya usulan — pemilik
+ * tetap bebas mengganti.
  */
 export function ApproveJoinRequestModal({
   requestId,
   requesterName,
+  requestedRole = 'investor',
   onClose,
   onApproved,
 }: {
   requestId: string;
   requesterName: string;
+  requestedRole?: ApproveRole;
   onClose: () => void;
   onApproved: (result: { role: ApproveRole; member_title: string | null }) => void;
 }) {
   const { t } = useLanguage();
   const tm = t.members;
-  const [role, setRole] = useState<ApproveRole>('investor');
-  const [title, setTitle] = useState('');
+  const [role, setRole] = useState<ApproveRole>(requestedRole);
+  const [title, setTitle] = useState(requestedRole === 'business_manager' ? tm.titlePresets[0] : '');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 

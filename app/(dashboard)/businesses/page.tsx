@@ -350,7 +350,7 @@ export default function BusinessesPage() {
                 setHardDeletingBusiness(business);
                 setIsHardDeleteConfirmOpen(true);
               } : undefined}
-              onInvite={canManage ? () => setManagingInviteBusiness(business) : undefined}
+              onInvite={(canManage && (isSuperadmin || business.created_by === user?.id)) ? () => setManagingInviteBusiness(business) : undefined}
               onPeriodLock={(canManage && (isSuperadmin || business.created_by === user?.id)) ? () => setPeriodLockBusiness(business) : undefined}
               showActions={canManage}
             />

@@ -92,6 +92,22 @@ export async function canManageBusiness(
 }
 
 /**
+ * Pemilik bisnis = pembuat bisnis atau superadmin bisnis itu (RPC
+ * `is_business_owner`, migr 161). Dipakai untuk pengelolaan anggota:
+ * approve/tolak request gabung, label & keluarkan anggota, kode undangan.
+ * Staff berakses penuh tidak lolos — kalau lolos, mereka bisa memasukkan
+ * orang berakses penuh tanpa persetujuan pemilik.
+ */
+export async function isBusinessOwner(
+  supabase: Awaited<ReturnType<typeof createServerClient>>,
+  businessId: string
+): Promise<boolean> {
+  const { data, error } = await supabase.rpc('is_business_owner', { bid: businessId });
+  if (error) throw error;
+  return data === true;
+}
+
+/**
  * Hanya pemilik (pembuat bisnis) dan superadmin bisnis itu yang boleh
  * menghapus transaksi. Anggota berakses penuh lain (staff/admin/akuntan)
  * boleh mencatat & mengubah, tapi hapus harus lewat pemilik.
