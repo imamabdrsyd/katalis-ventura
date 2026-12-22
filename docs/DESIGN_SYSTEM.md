@@ -3,7 +3,7 @@
 > **Live document** — setiap perubahan pada token, komponen kanonik, atau pattern UI wajib update dokumen ini di sesi yang sama.
 > Source of truth untuk semua keputusan visual di Katalis Ventura (branding: **AXION**).
 >
-> Terakhir diupdate: 22 Desember 2026 (§4.1 header dengan beberapa aksi; §3.13: panah detail & "pilih semua" hanya menyentuh baris yang tampil); sebelumnya 21 Desember 2026 (§3.13 Timeline transaksi, tampilan kedua di `/transactions`; hari yang sama: §3.12 `FlipCard` — kartu KPI dashboard berputar jadi popup asal angka, sekaligus pengecualian ketiga di §1.11; sebelumnya 5 Desember 2026: §1.11 pengecualian kedua: kartu lipat `SectionCard` beranimasi tinggi 0↔auto; §8.6 pola landing Portofolio — motion sinematik + serif display, pengecualian terdokumentasi dari §8.5.6; sebelumnya 4 Desember 2026: §1.4a palet tipe akun kini satu modul `accountTypeColors.ts`, §3.1 warna track toggle, §4.3 reduced-motion global, §7.1 anti-slop +5 pola; sebelumnya §5 famili neutral tunggal, §6 ambang tap target, §1.12 avatar, §4.6 kartu KPI hero, §8.5.5 varian panel gelap)
+> Terakhir diupdate: 22 Desember 2026 (§3.13 garis pemisah antar hari di Timeline HP; §4.1 header dengan beberapa aksi; §3.13: panah detail & "pilih semua" hanya menyentuh baris yang tampil); sebelumnya 21 Desember 2026 (§3.13 Timeline transaksi, tampilan kedua di `/transactions`; hari yang sama: §3.12 `FlipCard` — kartu KPI dashboard berputar jadi popup asal angka, sekaligus pengecualian ketiga di §1.11; sebelumnya 5 Desember 2026: §1.11 pengecualian kedua: kartu lipat `SectionCard` beranimasi tinggi 0↔auto; §8.6 pola landing Portofolio — motion sinematik + serif display, pengecualian terdokumentasi dari §8.5.6; sebelumnya 4 Desember 2026: §1.4a palet tipe akun kini satu modul `accountTypeColors.ts`, §3.1 warna track toggle, §4.3 reduced-motion global, §7.1 anti-slop +5 pola; sebelumnya §5 famili neutral tunggal, §6 ambang tap target, §1.12 avatar, §4.6 kartu KPI hero, §8.5.5 varian panel gelap)
 
 ---
 
@@ -817,7 +817,7 @@ bukan kolom. Untuk riwayat perubahan satu data pakai §4.5.
 | Bagian | Isi |
 |--------|-----|
 | Judul bulan | Nama bulan, jumlah transaksi, uang masuk & keluar. Judulnya sekaligus pemilih bulan (`<select>` native transparan di atasnya) |
-| Kolom tanggal | Angka besar + nama hari; "Hari ini" memakai `primary`. Menempel selama harinya masih terlihat. Di HP jadi satu baris: "Minggu, 20 Desember" |
+| Kolom tanggal | Angka besar + nama hari; "Hari ini" memakai `primary`. Menempel selama harinya masih terlihat. Di HP jadi satu baris: "Minggu, 20 Desember", diawali garis tipis (lihat aturan) |
 | Simpul 28px di garis | Arah uang, sama dengan daftar transaksi kontak: hijau masuk, merah keluar, abu bila kas tidak bergerak. Di mode pilih jadi checkbox |
 | Isi | Nama + badge kategori, lalu keterangan (maks. 2 baris) |
 | Kanan | Nominal, lalu keterangan pendek: "ke Bank", "Belum lunas", "Lunas 20 Des" |
@@ -832,6 +832,13 @@ bukan kolom. Untuk riwayat perubahan satu data pakai §4.5.
 - **Satu hari tidak pernah terpotong.** Dirender ±60 transaksi, dibulatkan ke akhir hari,
   lalu tombol "Tampilkan yang lebih lama". Bukan infinite scroll.
 - **Lompat bulan tanpa animasi.** Gulir halus melewati ribuan piksel makan lebih dari sedetik.
+- **Di HP tiap hari diawali garis tipis**, kecuali hari pertama bulan (sudah di bawah garis judul
+  bulan). Di sana tanggal sebaris dengan isi dan setebal nama transaksi, jadi jarak saja tidak
+  cukup memisahkan hari. Garisnya mulai sejajar teks (`left-11`), tidak memotong garis waktu,
+  dan tanggal lebih dekat ke transaksinya (12px) daripada ke garis (16px). Warnanya sama dengan
+  garis waktu (`gray-200`/`gray-700`), bukan token Divider `gray-100`: di atas kartu terang
+  `gray-100` hanya 1,09:1 (tema gelap 1,46:1), nyaris hilang di layar HP. Di md+ kolom tanggal
+  sudah memisahkan hari, jadi tanpa garis.
 - **Judul bulan hanya sticky di md+.** Di HP yang bergulir dokumennya, sedangkan `<main>`
   ber-`overflow-auto`, jadi `sticky` tidak menempel; di sana dipakai pill bulan (§3.9).
 - **Seluruh baris bisa diklik lewat tombol judulnya** (`after:absolute after:inset-0`), bukan

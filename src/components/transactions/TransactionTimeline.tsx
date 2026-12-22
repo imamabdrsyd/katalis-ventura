@@ -371,8 +371,15 @@ function DayLabel({
 }) {
   const tone = isToday ? 'text-primary-600 dark:text-primary-400' : 'text-gray-800 dark:text-gray-100';
   return (
-    <div className={`relative pb-1 pl-11 pt-3 md:sticky md:top-14 md:self-start md:pb-5 md:pl-0 ${startsMonth ? 'md:pt-4' : 'md:pt-1'}`}>
+    <div className={`relative pb-1 pl-11 md:sticky md:top-14 md:self-start md:pb-5 md:pl-0 ${startsMonth ? 'pt-3 md:pt-4' : 'pt-4 md:pt-1'}`}>
       {!startsTimeline && <span aria-hidden="true" className={`${LINE} inset-y-0 md:hidden`} />}
+      {/* HP: tanggal sebaris dengan isi dan setebal nama transaksi, jadi tiap hari diawali garis
+          tipis sejajar teks; garis waktu di kirinya tetap menyambung. Hari pertama bulan sudah
+          di bawah garis judul bulan. Di md+ kolom tanggal yang memisahkan hari. Warnanya sama
+          dengan garis waktu: gray-100 di atas kartu terang hanya 1,09:1, nyaris hilang di HP. */}
+      {!startsMonth && (
+        <span aria-hidden="true" className="absolute left-11 right-0 top-0 border-t border-gray-200 dark:border-gray-700 md:hidden" />
+      )}
       <h3>
         <span className="sr-only">{[relative, formats.full(date)].filter(Boolean).join(', ')}</span>
         <span aria-hidden="true" className="flex items-baseline gap-2">
