@@ -1,6 +1,6 @@
 'use client';
 
-import { Users, MoreVertical, UserPlus, UserMinus } from 'lucide-react';
+import { Users, MoreVertical, UserPlus, UserMinus, Tag, Loader2 } from 'lucide-react';
 import { useState, useRef, useEffect } from 'react';
 import type { BusinessMember } from '@/lib/api/members';
 import { formatDate } from '@/lib/utils';
@@ -11,6 +11,7 @@ import { normalizeRole } from '@/lib/roles';
 import { useLanguage } from '@/context/LanguageContext';
 import { renderWithStrong } from '@/components/ui/RichText';
 import type { ContactType } from '@/types';
+import { MemberTitleField } from './MemberTitleField';
 
 // Warna saja — label rolenya dibaca dari kamus i18n di dalam komponen
 // (konstanta modul-level tak bisa memanggil hook).
@@ -41,12 +42,15 @@ function KebabMenu({
   member,
   businessId,
   onRemove,
+  onEditTitle,
   onContactResult,
   onOpenChange,
 }: {
   member: BusinessMember;
   businessId: string;
   onRemove: () => void;
+  /** Hanya untuk anggota berakses penuh non-pembuat (label jabatan, migr 159). */
+  onEditTitle?: () => void;
   onContactResult: (msg: string, isError?: boolean) => void;
   onOpenChange?: (open: boolean) => void;
 }) {
@@ -111,6 +115,15 @@ function KebabMenu({
             <UserPlus className="w-4 h-4 text-gray-400 dark:text-gray-500" />
             {t.members.addToContact}
           </button>
+          {onEditTitle && (
+            <button
+              onClick={() => { setOpen(false); onEditTitle(); }}
+              className="w-full flex items-center gap-2.5 px-3 py-2.5 text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700/50 transition-colors"
+            >
+              <Tag className="w-4 h-4 text-gray-400 dark:text-gray-500" />
+              {t.members.editTitle}
+            </button>
+          )}
           <button
             onClick={() => { setOpen(false); onRemove(); }}
             className="w-full flex items-center gap-2.5 px-3 py-2.5 text-sm text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors"
@@ -131,6 +144,9 @@ export function MemberList({ members, loading, businessId, isCreator, onMemberRe
   const [removeError, setRemoveError] = useState<string | null>(null);
   const [toast, setToast] = useState<{ msg: string; isError: boolean } | null>(null);
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
+  const [titleEdit, setTitleEdit] = useState<{ memberId: string; memberName: string; value: string } | null>(null);
+  const [savingTitle, setSavingTitle] = useState(false);
+  const [titleError, setTitleError] = useState<string | null>(null);
 
   const showToast = (msg: string, isError = false) => {
     setToast({ msg, isError });
@@ -160,6 +176,32 @@ export function MemberList({ members, loading, businessId, isCreator, onMemberRe
       setRemoveError(t.members.removeFailedRetry);
     } finally {
       setRemoving(false);
+    }
+  };
+
+  const handleSaveTitle = async () => {
+    if (!titleEdit || !businessId) return;
+    setSavingTitle(true);
+    setTitleError(null);
+    try {
+      const response = await fetch(`/api/businesses/${businessId}/members/${titleEdit.memberId}`, {
+        method: 'PATCH',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ member_title: titleEdit.value }),
+      });
+      if (!response.ok) {
+        const data = await response.json().catch(() => ({}));
+        setTitleError(data.error || t.members.titleFailed);
+        return;
+      }
+      showToast(t.members.titleSaved.replace('{name}', titleEdit.memberName));
+      setTitleEdit(null);
+      onMemberRemoved?.();
+    } catch {
+      setTitleError(t.members.titleFailed);
+    } finally {
+      setSavingTitle(false);
     }
   };
 
@@ -212,10 +254,13 @@ export function MemberList({ members, loading, businessId, isCreator, onMemberRe
           const name = member.profile?.full_name || t.members.unknownUser;
           const normalizedRole = normalizeRole(member.role) ?? member.role;
           const badgeClass = ROLE_BADGE_CLASS[normalizedRole] || ROLE_BADGE_CLASS.business_manager;
+          // Anggota berakses penuh non-pembuat bisa diberi label jabatan
+          // (Staff/Admin/Akuntan) — tanpa label tampil sebagai Pemilik.
+          const isLabelable = normalizedRole === 'business_manager' && !member.is_creator;
           const badgeLabel =
             normalizedRole === 'investor' ? t.roles.investor
             : normalizedRole === 'superadmin' ? t.roles.superAdmin
-            : t.roles.businessManager;
+            : (isLabelable && member.member_title) || t.roles.businessManager;
           const canRemove = isCreator && !member.is_creator;
           const isSuperadmin = normalizedRole === 'superadmin';
           const highlight = member.is_creator || isSuperadmin;
@@ -278,6 +323,14 @@ export function MemberList({ members, loading, businessId, isCreator, onMemberRe
                   member={member}
                   businessId={businessId}
                   onRemove={() => setRemoveConfirm({ memberId: member.id, memberName: name })}
+                  onEditTitle={
+                    isLabelable
+                      ? () => {
+                          setTitleError(null);
+                          setTitleEdit({ memberId: member.id, memberName: name, value: member.member_title ?? '' });
+                        }
+                      : undefined
+                  }
                   onContactResult={showToast}
                   onOpenChange={(open) => {
                     if (open) {
@@ -292,6 +345,49 @@ export function MemberList({ members, loading, businessId, isCreator, onMemberRe
           );
         })}
       </div>
+
+      {/* Edit label jabatan */}
+      {titleEdit && (
+        <Modal
+          isOpen
+          onClose={() => { if (!savingTitle) setTitleEdit(null); }}
+          title={t.members.titleModalTitle.replace('{name}', titleEdit.memberName)}
+          footer={
+            <div className="flex gap-3">
+              <button
+                type="button"
+                onClick={() => setTitleEdit(null)}
+                disabled={savingTitle}
+                className="btn-secondary flex-1"
+              >
+                {t.common.cancel}
+              </button>
+              <button
+                type="button"
+                onClick={handleSaveTitle}
+                disabled={savingTitle}
+                className="btn-primary flex-1 inline-flex items-center justify-center gap-2"
+              >
+                {savingTitle && <Loader2 className="w-4 h-4 animate-spin" />}
+                {savingTitle ? t.common.saving : t.common.save}
+              </button>
+            </div>
+          }
+        >
+          <div className="space-y-4">
+            <MemberTitleField
+              value={titleEdit.value}
+              onChange={(value) => setTitleEdit((prev) => (prev ? { ...prev, value } : prev))}
+              autoFocus
+            />
+            {titleError && (
+              <div role="alert" className="p-3 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg">
+                <p className="text-sm text-red-700 dark:text-red-400">{titleError}</p>
+              </div>
+            )}
+          </div>
+        </Modal>
+      )}
 
       {/* Remove confirmation modal */}
       {removeConfirm && (

@@ -25,6 +25,12 @@ interface BusinessContextType {
   userRole: UserRole | null;
   displayRole: UserRole | null;
   isSuperadmin: boolean;
+  /**
+   * Boleh menghapus transaksi di bisnis aktif: pembuat bisnis atau superadmin
+   * bisnis itu. Anggota berakses penuh lain (staff/admin/akuntan) tidak —
+   * hapus harus lewat pemilik. Ditegakkan di DB oleh migr 160; ini untuk UI.
+   */
+  canDeleteTransactions: boolean;
   businesses: Business[];
   activeBusiness: Business | null;
   activeBusinessId: string | null;
@@ -48,6 +54,7 @@ export function BusinessProvider({ children }: { children: ReactNode }) {
   const [displayRole, setDisplayRole] = useState<UserRole | null>(null);
   const [isSuperadmin, setIsSuperadmin] = useState(false);
   const [businesses, setBusinesses] = useState<Business[]>([]);
+  const [roleByBusiness, setRoleByBusiness] = useState<Record<string, string>>({});
   const [activeBusiness, setActiveBusinessState] = useState<Business | null>(null);
   const [activeBusinessId, setActiveBusinessId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -152,6 +159,13 @@ export function BusinessProvider({ children }: { children: ReactNode }) {
       );
 
       setBusinesses(businessList);
+      setRoleByBusiness(
+        Object.fromEntries(
+          (rolesData || [])
+            .filter((r): r is typeof r & { business_id: string } => !!r.business_id)
+            .map((r) => [r.business_id, r.role])
+        )
+      );
       setUserRole(primaryRole);
       setIsSuperadmin(primaryRole === 'superadmin');
       const savedDisplayRole = typeof window !== 'undefined'
@@ -228,11 +242,18 @@ export function BusinessProvider({ children }: { children: ReactNode }) {
     [isSuperadmin, userRole]
   );
 
+  const canDeleteTransactions =
+    !!user &&
+    !!activeBusiness &&
+    (activeBusiness.created_by === user.id ||
+      (activeBusinessId ? normalizeRole(roleByBusiness[activeBusinessId]) === 'superadmin' : false));
+
   const contextValue = useMemo(() => ({
     user,
     userRole,
     displayRole,
     isSuperadmin,
+    canDeleteTransactions,
     businesses,
     activeBusiness,
     activeBusinessId,
@@ -244,7 +265,7 @@ export function BusinessProvider({ children }: { children: ReactNode }) {
     leadCounts,
     refreshLeadCounts,
     clearBusinessLeadCount,
-  }), [user, userRole, displayRole, isSuperadmin, businesses, activeBusiness, activeBusinessId, setActiveBusiness, switchRole, loading, error, refetch, leadCounts, refreshLeadCounts, clearBusinessLeadCount]);
+  }), [user, userRole, displayRole, isSuperadmin, canDeleteTransactions, businesses, activeBusiness, activeBusinessId, setActiveBusiness, switchRole, loading, error, refetch, leadCounts, refreshLeadCounts, clearBusinessLeadCount]);
 
   return (
     <BusinessContext.Provider value={contextValue}>

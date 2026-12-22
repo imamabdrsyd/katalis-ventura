@@ -34,7 +34,7 @@ export async function PUT(request: NextRequest, { params }: RouteParams) {
 
     // Only business managers/superadmin members can set period lock
     if (!(await canManageBusiness(supabase, user.id, businessId))) {
-      return forbidden('Hanya business manager yang dapat mengatur period lock');
+      return forbidden('Hanya pemilik bisnis yang dapat mengatur period lock');
     }
 
     const { data, error } = await supabase

@@ -84,7 +84,7 @@ export async function POST(request: NextRequest) {
       const supabase = await createServerClient();
 
       if (!(await canManageBusiness(supabase, user.id, parsed.data.business_id))) {
-        return forbidden('Only business managers can create transactions');
+        return forbidden('Only business owners can create transactions');
       }
 
       const locked = await assertPeriodOpen(supabase, parsed.data.business_id, [parsed.data.date]);
@@ -173,7 +173,7 @@ export async function POST(request: NextRequest) {
 
     // Verify user has write access to this business.
     if (!(await canManageBusiness(supabase, user.id, parsed.data.business_id))) {
-      return forbidden('Only business managers can create transactions');
+      return forbidden('Only business owners can create transactions');
     }
 
     const locked = await assertPeriodOpen(

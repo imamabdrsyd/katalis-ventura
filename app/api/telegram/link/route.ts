@@ -25,7 +25,7 @@ export async function GET() {
 
   const supabase = await createServerClient();
   if (!(await canUseTelegramBot(supabase, user.id))) {
-    return forbidden('Telegram Bot hanya tersedia untuk Business Manager dan Super Admin');
+    return forbidden('Telegram Bot hanya tersedia untuk Pemilik dan Super Admin');
   }
 
   const { data } = await supabase
@@ -50,7 +50,7 @@ export async function PATCH(request: NextRequest) {
 
   const supabase = await createServerClient();
   if (!(await canUseTelegramBot(supabase, user.id))) {
-    return forbidden('Telegram Bot hanya tersedia untuk Business Manager dan Super Admin');
+    return forbidden('Telegram Bot hanya tersedia untuk Pemilik dan Super Admin');
   }
 
   const { error } = await supabase
@@ -73,7 +73,7 @@ export async function POST() {
 
   const supabase = await createServerClient();
   if (!(await canUseTelegramBot(supabase, user.id))) {
-    return forbidden('Telegram Bot hanya tersedia untuk Business Manager dan Super Admin');
+    return forbidden('Telegram Bot hanya tersedia untuk Pemilik dan Super Admin');
   }
 
   // Hapus token lama yang sudah kadaluarsa milik user ini

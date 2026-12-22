@@ -60,7 +60,7 @@ export async function POST(req: NextRequest) {
   const supabase = await createServerClient();
   const role = await getBusinessRoleForUser(supabase, user.id, businessId);
   if (!role || role === 'investor') {
-    return forbidden('Hanya business manager yang dapat mengimpor transaksi');
+    return forbidden('Hanya pemilik bisnis yang dapat mengimpor transaksi');
   }
 
   // Hanya instruksi tambahan yang dibaca LLM; impor biasa tidak memakai AI.

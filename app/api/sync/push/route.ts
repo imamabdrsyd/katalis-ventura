@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { badRequest, forbidden, unauthorized } from '@/lib/api/server/responses';
-import { canManageBusiness, getAuthenticatedUser, createServerClient } from '@/lib/supabase-server';
+import { canDeleteBusinessTransactions, canManageBusiness, getAuthenticatedUser, createServerClient } from '@/lib/supabase-server';
 import {
   businessIdSchema,
   createTransactionSchema,
@@ -50,7 +50,7 @@ export async function POST(request: NextRequest) {
 
     // Verify user has manager access to this business.
     if (!(await canManageBusiness(supabase, user.id, parsed.data))) {
-      return forbidden('Only business managers can push transactions');
+      return forbidden('Only business owners can push transactions');
     }
 
     const conflicts = [];
@@ -179,7 +179,13 @@ export async function POST(request: NextRequest) {
 
     // Handle deleted transactions (soft delete)
     if (changes.transactions.deleted && changes.transactions.deleted.length > 0) {
+      // Hapus hanya untuk pemilik (migr 160) — staff mendapat conflict per item.
+      const canDelete = await canDeleteBusinessTransactions(supabase, parsed.data);
       for (const txId of changes.transactions.deleted) {
+        if (!canDelete) {
+          conflicts.push({ id: txId, error: 'Hanya pemilik bisnis yang dapat menghapus transaksi' });
+          continue;
+        }
         // Verify ownership before calling the SECURITY DEFINER RPC (which skips RLS)
         const { data: owned } = await supabase
           .from('transactions')

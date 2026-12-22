@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { badRequest, forbidden, notFound, unauthorized } from '@/lib/api/server/responses';
 import {
+  canDeleteBusinessTransactions,
   canManageBusiness,
   getAuthenticatedUser,
   createServerClient,
@@ -104,7 +105,7 @@ export async function PUT(request: NextRequest, { params }: RouteParams) {
 
     // Verify user has write access to this business
     if (!(await canManageBusiness(supabase, user.id, existing.business_id))) {
-      return forbidden('Only business managers can update transactions');
+      return forbidden('Only business owners can update transactions');
     }
 
     // Validate account ownership if debit/credit accounts are being updated
@@ -221,7 +222,10 @@ export async function DELETE(_request: NextRequest, { params }: RouteParams) {
 
     // Verify user has write access to this business
     if (!(await canManageBusiness(supabase, user.id, existing.business_id))) {
-      return forbidden('Only business managers can delete transactions');
+      return forbidden('Only business owners can delete transactions');
+    }
+    if (!(await canDeleteBusinessTransactions(supabase, existing.business_id))) {
+      return forbidden('Hanya pemilik bisnis yang dapat menghapus transaksi');
     }
 
     const locked = await assertPeriodOpen(

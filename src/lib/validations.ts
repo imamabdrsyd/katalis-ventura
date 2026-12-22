@@ -153,6 +153,20 @@ export const updateTransactionSchema = z.object({
 export const transactionIdSchema = z.string().regex(UUID_REGEX, 'Invalid transaction ID format');
 export const businessIdSchema = z.string().regex(UUID_REGEX, 'Invalid business ID format');
 
+/**
+ * Label jabatan anggota (Staff/Admin/Akuntan, dll) — Migration 159.
+ * String kosong / spasi saja = hapus label (null → tampil sebagai "Pemilik").
+ */
+export const memberTitleSchema = z
+  .string()
+  .max(40, 'Label maksimal 40 karakter')
+  .nullable()
+  .optional()
+  .transform((v) => {
+    const trimmed = v?.trim();
+    return trimmed ? trimmed : null;
+  });
+
 // ============================================
 // Multi-line Journal Entry Schemas
 // ============================================

@@ -64,7 +64,7 @@ export function useInvoiceFromTransactions() {
    */
   const canInvoiceTransactions = useCallback(
     (transactions: Transaction[]): string | null => {
-      if (!canManage) return 'Hanya business manager yang bisa membuat invoice.';
+      if (!canManage) return 'Hanya pemilik bisnis yang bisa membuat invoice.';
       if (transactions.length === 0) return 'Pilih minimal 1 transaksi.';
 
       for (const t of transactions) {

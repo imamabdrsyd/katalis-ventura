@@ -7,6 +7,7 @@ import { useState, useRef, useEffect, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import Image from 'next/image';
 import { createClient } from '@/lib/supabase';
+import { ApproveJoinRequestModal } from '@/components/business/ApproveJoinRequestModal';
 
 interface JoinRequest {
   id: string;
@@ -104,29 +105,14 @@ export function NotificationBell({
     };
   }, [isOpen, userId, fetchRequests]);
 
-  const handleApprove = async (requestId: string) => {
-    setProcessingId(requestId);
-    setActionError(null);
-    try {
-      const response = await fetch(`/api/business-join-requests/${requestId}/approve`, {
-        method: 'POST',
-        credentials: 'include',
-        headers: { 'Content-Type': 'application/json' },
-      });
+  // Setujui lewat modal: pemilik memilih akses (Investor / akses penuh) dan
+  // label jabatan. Tanpa modal, approve dulu selalu menjadikan Investor.
+  const [approving, setApproving] = useState<{ id: string; name: string } | null>(null);
 
-      if (response.ok) {
-        setRequests((prev) => prev.filter((r) => r.id !== requestId));
-        onChange?.();
-      } else {
-        const data = await response.json().catch(() => ({}));
-        setActionError(data.error || 'Gagal menyetujui permintaan');
-      }
-    } catch (error) {
-      console.error('Failed to approve request:', error);
-      setActionError('Gagal menyetujui permintaan. Coba lagi.');
-    } finally {
-      setProcessingId(null);
-    }
+  const handleApprove = (requestId: string) => {
+    const req = requests.find((r) => r.id === requestId);
+    setActionError(null);
+    setApproving({ id: requestId, name: req?.requester.full_name || 'Pengguna' });
   };
 
   const handleReject = async (requestId: string) => {
@@ -317,6 +303,19 @@ export function NotificationBell({
             )}
           </div>
         </div>
+      )}
+
+      {approving && (
+        <ApproveJoinRequestModal
+          requestId={approving.id}
+          requesterName={approving.name}
+          onClose={() => setApproving(null)}
+          onApproved={() => {
+            setRequests((prev) => prev.filter((r) => r.id !== approving.id));
+            setApproving(null);
+            onChange?.();
+          }}
+        />
       )}
     </div>
   );

@@ -102,7 +102,7 @@ export async function handleLinkWithToken(
 
   const defaultBusinessId = roles?.[0]?.business_id ?? null;
   if (!defaultBusinessId) {
-    await sendMessage(chatId, '❌ Telegram Bot hanya tersedia untuk Business Manager dan Super Admin.');
+    await sendMessage(chatId, '❌ Telegram Bot hanya tersedia untuk Pemilik dan Super Admin.');
     return;
   }
 

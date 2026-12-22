@@ -54,6 +54,7 @@ function TransactionsPageInner() {
     businessLoading,
     businessError,
     canManageTransactions,
+    canDeleteTransactions,
     closedUntilDate,
     // Tampilan daftar / timeline
     view,
@@ -881,7 +882,7 @@ function TransactionsPageInner() {
             loading={loading}
             onRowClick={setDetailTransaction}
             onEdit={canManageTransactions ? setEditTransaction : undefined}
-            onDelete={canManageTransactions ? setDeleteTransaction : undefined}
+            onDelete={canDeleteTransactions ? setDeleteTransaction : undefined}
             highlightAfter={highlightAfter}
             highlightIds={highlightIds}
             savedHighlightIds={savedHighlightIds}
@@ -923,6 +924,7 @@ function TransactionsPageInner() {
                     <CheckCircle2 className="w-3.5 h-3.5" />
                     {t.transactions.posting}
                   </button>
+                  {canDeleteTransactions && (
                   <button
                     onClick={handleBulkDelete}
                     disabled={saving}
@@ -937,6 +939,7 @@ function TransactionsPageInner() {
                       ? `${bulkDeleteProgress.current}/${bulkDeleteProgress.total}`
                       : `${t.common.delete} (${selectedIds.size})`}
                   </button>
+                  )}
                   {bulkInvoiceEligible && (
                     <button
                       onClick={handleBulkCreateInvoice}
@@ -995,7 +998,7 @@ function TransactionsPageInner() {
           loading={loading}
           onRowClick={selectMode ? undefined : setDetailTransaction}
           onEdit={canManageTransactions && !selectMode ? setEditTransaction : undefined}
-          onDelete={canManageTransactions && !selectMode ? setDeleteTransaction : undefined}
+          onDelete={canDeleteTransactions && !selectMode ? setDeleteTransaction : undefined}
           selectMode={selectMode}
           selectedIds={selectedIds}
           invoicedTransactionIds={invoiceFromTxns.linkedTransactionIds}
@@ -1201,7 +1204,7 @@ function TransactionsPageInner() {
         isOpen={!!detailTransaction}
         onClose={handleCloseDetailModal}
         onEdit={canManageTransactions ? setEditTransaction : undefined}
-        onDelete={canManageTransactions ? setDeleteTransaction : undefined}
+        onDelete={canDeleteTransactions ? setDeleteTransaction : undefined}
         onDuplicate={canManageTransactions ? handleDuplicateTransaction : undefined}
         onPost={canManageTransactions ? handlePostTransaction : undefined}
         accounts={accounts}

@@ -57,7 +57,7 @@ function createRecurringTemplate(
  * dengan query daftar, modal, dan handler CRUD.
  */
 export function useTransactions() {
-  const { user, activeBusinessId: businessId, activeBusiness, loading: businessLoading, error: businessError, userRole } = useBusinessContext();
+  const { user, activeBusinessId: businessId, activeBusiness, loading: businessLoading, error: businessError, userRole, canDeleteTransactions } = useBusinessContext();
   const canManageTransactions = isManagerRole(userRole);
   const filterState = useTransactionFilters();
   const { filters, currentPage, rowsPerPage } = filterState;
@@ -410,6 +410,8 @@ export function useTransactions() {
     businessLoading,
     businessError,
     canManageTransactions,
+    // Hapus hanya pemilik/superadmin bisnis aktif (migr 160)
+    canDeleteTransactions: canManageTransactions && canDeleteTransactions,
     closedUntilDate: activeBusiness?.closed_until_date ?? null,
     // Tampilan daftar / timeline
     view,

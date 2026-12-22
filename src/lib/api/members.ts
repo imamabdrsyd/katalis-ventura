@@ -8,6 +8,8 @@ export interface BusinessMember {
   role: UserRole;
   joined_at: string;
   invited_by?: string;
+  /** Label jabatan (Staff/Admin/Akuntan) — null = tampil sebagai Pemilik. Migration 159. */
+  member_title?: string | null;
   is_creator?: boolean;
   profile: {
     full_name: string;
@@ -24,7 +26,7 @@ export async function getBusinessMembers(businessId: string): Promise<BusinessMe
   const [rolesResult, businessResult] = await Promise.all([
     supabase
       .from('user_business_roles')
-      .select('id, user_id, role, joined_at, invited_by')
+      .select('id, user_id, role, joined_at, invited_by, member_title')
       .eq('business_id', businessId)
       .order('joined_at', { ascending: true }),
     supabase
@@ -74,6 +76,7 @@ export async function getBusinessMembers(businessId: string): Promise<BusinessMe
     role: item.role,
     joined_at: item.joined_at,
     invited_by: item.invited_by,
+    member_title: item.member_title ?? null,
     is_creator: item.is_creator ?? (creatorId ? item.user_id === creatorId : false),
     profile: profileMap.get(item.user_id) || null,
   }));

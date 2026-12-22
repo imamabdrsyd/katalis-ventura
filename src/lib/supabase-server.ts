@@ -92,6 +92,25 @@ export async function canManageBusiness(
 }
 
 /**
+ * Hanya pemilik (pembuat bisnis) dan superadmin bisnis itu yang boleh
+ * menghapus transaksi. Anggota berakses penuh lain (staff/admin/akuntan)
+ * boleh mencatat & mengubah, tapi hapus harus lewat pemilik.
+ *
+ * Penegak sebenarnya adalah trigger `trg_guard_transaction_delete` (migr 160)
+ * yang juga menutup jalur langsung dari browser; cek ini hanya supaya route
+ * bisa menjawab 403 yang rapi sebelum menyentuh data. Tetap panggil
+ * `canManageBusiness()` lebih dulu.
+ */
+export async function canDeleteBusinessTransactions(
+  supabase: Awaited<ReturnType<typeof createServerClient>>,
+  businessId: string
+): Promise<boolean> {
+  const { data, error } = await supabase.rpc('can_delete_business_transactions', { bid: businessId });
+  if (error) throw error;
+  return data === true;
+}
+
+/**
  * Privilege khusus untuk mengubah transaksi yang normalnya terkunci.
  *
  * - `isSuperadmin` (profiles.default_role) → boleh edit transaksi posted DAN

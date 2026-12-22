@@ -6,6 +6,7 @@ import { useState, useEffect, useCallback } from 'react';
 import Image from 'next/image';
 import { CheckCircle, XCircle, Clock, UserCheck, Loader2 } from 'lucide-react';
 import { getBusinessJoinRequests, type JoinRequest } from '@/lib/api/joinRequests';
+import { ApproveJoinRequestModal } from './ApproveJoinRequestModal';
 
 interface JoinRequestListProps {
   businessId: string;
@@ -40,23 +41,13 @@ export function JoinRequestList({ businessId, onApproved }: JoinRequestListProps
 
   useEffect(() => { fetchRequests(); }, [fetchRequests]);
 
-  const handleApprove = async (requestId: string) => {
-    setProcessingId(requestId);
-    try {
-      const res = await fetch(`/api/business-join-requests/${requestId}/approve`, {
-        method: 'POST',
-        credentials: 'include',
-        headers: { 'Content-Type': 'application/json' },
-      });
-      if (res.ok) {
-        setRequests((prev) => prev.map((r) => r.id === requestId ? { ...r, status: 'approved' as const } : r));
-        onApproved?.();
-      }
-    } catch {
-      // silent
-    } finally {
-      setProcessingId(null);
-    }
+  // Setujui lewat modal: pemilik memilih akses (Investor / akses penuh) dan
+  // label jabatan. Tanpa modal, approve dulu selalu menjadikan Investor.
+  const [approving, setApproving] = useState<{ id: string; name: string } | null>(null);
+
+  const handleApprove = (requestId: string) => {
+    const req = requests.find((r) => r.id === requestId);
+    setApproving({ id: requestId, name: req?.requester?.full_name || 'Pengguna' });
   };
 
   const handleReject = async (requestId: string) => {
@@ -125,6 +116,19 @@ export function JoinRequestList({ businessId, onApproved }: JoinRequestListProps
             ))}
           </div>
         </div>
+      )}
+
+      {approving && (
+        <ApproveJoinRequestModal
+          requestId={approving.id}
+          requesterName={approving.name}
+          onClose={() => setApproving(null)}
+          onApproved={() => {
+            setRequests((prev) => prev.map((r) => r.id === approving.id ? { ...r, status: 'approved' as const } : r));
+            setApproving(null);
+            onApproved?.();
+          }}
+        />
       )}
 
       {/* Reviewed requests */}

@@ -3293,6 +3293,7 @@ export type Database = {
           id: string
           invited_by: string | null
           joined_at: string | null
+          member_title: string | null
           role: string
           user_id: string | null
         }
@@ -3302,6 +3303,7 @@ export type Database = {
           id?: string
           invited_by?: string | null
           joined_at?: string | null
+          member_title?: string | null
           role: string
           user_id?: string | null
         }
@@ -3310,6 +3312,7 @@ export type Database = {
           id?: string
           invited_by?: string | null
           joined_at?: string | null
+          member_title?: string | null
           role?: string
           user_id?: string | null
         }
@@ -3606,6 +3609,10 @@ export type Database = {
       calc_settlement_outstanding: {
         Args: { p_transaction_id: string }
         Returns: number
+      }
+      can_delete_business_transactions: {
+        Args: { bid: string }
+        Returns: boolean
       }
       cleanup_expired_telegram_tokens: {
         Args: Record<PropertyKey, never>

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { canManageBusiness, createServerClient, getAuthenticatedUser } from '@/lib/supabase-server';
+import { canDeleteBusinessTransactions, canManageBusiness, createServerClient, getAuthenticatedUser } from '@/lib/supabase-server';
 import { bulkDeleteTransactionsSchema } from '@/lib/validations';
 import { badRequest, forbidden, serverError, unauthorized, validationError } from '@/lib/api/server/responses';
 import { assertPeriodOpen } from '@/lib/api/server/periodLock';
@@ -53,7 +53,10 @@ export async function POST(request: NextRequest) {
 
     const businessId = transactions[0].business_id;
     if (!(await canManageBusiness(supabase, user.id, businessId))) {
-      return forbidden('Hanya manager bisnis yang dapat menghapus transaksi');
+      return forbidden('Hanya pemilik bisnis yang dapat menghapus transaksi');
+    }
+    if (!(await canDeleteBusinessTransactions(supabase, businessId))) {
+      return forbidden('Hanya pemilik bisnis yang dapat menghapus transaksi');
     }
 
     const locked = await assertPeriodOpen(

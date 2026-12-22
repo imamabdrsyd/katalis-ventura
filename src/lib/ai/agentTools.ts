@@ -461,7 +461,7 @@ async function handleGetContacts(
 }
 
 const ROLE_LABELS: Record<string, string> = {
-  business_manager: 'Manajer Bisnis',
+  business_manager: 'Pemilik',
   investor: 'Investor',
   superadmin: 'Super Admin',
   both: 'Super Admin (role lama)',
