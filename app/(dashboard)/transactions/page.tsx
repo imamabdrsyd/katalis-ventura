@@ -610,15 +610,22 @@ function TransactionsPageInner() {
     );
   }
 
-  // Header menyempit saat tabel di-scroll (md+), dan daftar meninggi persis
+  // Header menyempit saat tabel di-scroll (lg+), dan daftar meninggi persis
   // sebesar ruang yang dilepas header (pt 16 + mb 22 + tombol 6 = 44px) —
   // tinggi halaman tetap, jadi paginasi di bawahnya tidak ikut bergeser.
+  // Hitungan itu untuk header SATU baris, jadi baru berlaku mulai lg: di
+  // bawahnya judul dan tombol ditumpuk dan header tidak menyempit.
   const compactHeader = listScrolled && activeView !== 'recurring';
-  const compactTransition = 'md:transition-all md:duration-200 md:ease-out motion-reduce:transition-none';
-  // Saat menyempit: aksi sekunder tanpa kotak, dan CTA utama tinggal tombol plus
-  // supaya tetap jadi satu-satunya yang menonjol.
-  const headerActionClass = `md:duration-200 motion-reduce:transition-none ${compactHeader ? 'md:px-2.5 md:py-1 md:border-transparent md:dark:border-transparent' : ''}`;
-  const listScrollClass = `${compactTransition} ${compactHeader ? 'md:max-h-[calc(70vh+2.75rem)]' : 'md:max-h-[70vh]'}`;
+  const compactTransition = 'lg:transition-all lg:duration-200 lg:ease-out motion-reduce:transition-none';
+  // Tombol sekunder header: berlabel di HP (sm+) dan mulai 1400px, ikon saja di
+  // md–1399px (sidebar memakan tempat; namanya tetap lewat aria-label + title).
+  // Saat menyempit: tanpa kotak, dan CTA utama tinggal tombol plus supaya tetap
+  // jadi satu-satunya yang menonjol. Padding ringkas & normal sengaja di dua
+  // cabang: dua kelas px di breakpoint yang sama tidak bisa diandalkan urutannya.
+  const headerActionClass = `btn-ghost flex min-h-[44px] min-w-[44px] items-center justify-center gap-2 whitespace-nowrap px-3 sm:px-4 md:min-h-0 md:min-w-0 md:px-3 lg:duration-200 motion-reduce:transition-none ${
+    compactHeader ? 'lg:px-2.5 lg:py-1 lg:border-transparent lg:dark:border-transparent' : 'min-[1400px]:px-4'
+  }`;
+  const listScrollClass = `${compactTransition} md:max-h-[70vh] ${compactHeader ? 'lg:max-h-[calc(70vh+2.75rem)]' : ''}`;
 
   // Daftar ↔ timeline. Di md+ duduk di baris tab; di HP baris itu sudah penuh,
   // jadi ditaruh TransactionList di sebelah tombol Filter.
@@ -646,67 +653,73 @@ function TransactionsPageInner() {
   );
 
   return (
-    <div className={`p-4 pb-24 md:p-8 ${compactTransition} ${compactHeader ? 'md:pt-4' : ''}`}>
-      {/* Header — di HP judul dan baris aksi ditumpuk. Sebelumnya keduanya
-          dipaksa satu baris sehingga tombol mendorong lebar halaman dan
-          SELURUH halaman bisa digeser menyamping. */}
-      <div className={`mb-6 flex flex-col gap-3 md:flex-row md:items-center md:justify-between ${compactTransition} ${compactHeader ? 'md:mb-2.5' : 'md:mb-8'}`}>
+    <div className={`p-4 pb-24 md:p-8 ${compactTransition} ${compactHeader ? 'lg:pt-4' : ''}`}>
+      {/* Header — judul dan baris aksi ditumpuk sampai lg, baru sebaris mulai lg
+          (di md sidebar menyisakan ±480px, tidak cukup untuk judul + 4 tombol).
+          Label tombol tidak pernah pecah baris (whitespace-nowrap) dan baris aksi
+          boleh membungkus, jadi tidak ada lagi tombol yang keluar layar, judul
+          yang menimpa tombol, atau halaman yang bisa digeser menyamping. */}
+      <div className={`mb-6 flex flex-col gap-3 md:mb-8 lg:flex-row lg:flex-wrap lg:items-center lg:justify-between ${compactTransition} ${compactHeader ? 'lg:mb-2.5' : ''}`}>
         <div className="min-w-0">
-          <h1 className={`text-2xl font-bold text-gray-800 dark:text-gray-100 flex items-center gap-2 ${compactTransition} ${compactHeader ? 'md:text-lg' : 'md:text-3xl md:gap-3'}`}>
-              <CreditCard className={`w-6 h-6 flex-shrink-0 text-indigo-500 dark:text-indigo-400 ${compactTransition} ${compactHeader ? 'md:w-5 md:h-5' : 'md:w-7 md:h-7'}`} />
+          <h1 className={`flex items-center gap-2 text-2xl font-bold text-gray-800 dark:text-gray-100 md:gap-3 md:text-3xl ${compactTransition} ${compactHeader ? 'lg:gap-2 lg:text-lg' : ''}`}>
+              <CreditCard className={`h-6 w-6 flex-shrink-0 text-indigo-500 dark:text-indigo-400 md:h-7 md:w-7 ${compactTransition} ${compactHeader ? 'lg:h-5 lg:w-5' : ''}`} />
               {t.transactions.manageTransactions}
             </h1>
         </div>
-        <div className="flex items-center gap-2 md:gap-3">
+        <div className="flex flex-wrap items-center gap-2 md:gap-3">
           {/* Galeri Lampiran sengaja diakses dari sini, bukan menu sidebar baru:
               lampiran selalu milik transaksi, jadi pintunya duduk di halaman
               transaksi. Tersedia untuk semua role — investor boleh melihat bukti
               dokumen meski tidak boleh mencatat. */}
           <button
             onClick={() => router.push('/transactions/attachments')}
-            className={`btn-ghost flex min-h-[44px] items-center justify-center gap-2 px-3 sm:min-h-0 sm:px-4 ${headerActionClass}`}
+            className={headerActionClass}
             title={t.attachmentGallery.navLabel}
             aria-label={t.attachmentGallery.navLabel}
           >
-            <Paperclip className="h-4 w-4" />
-            {/* Label disembunyikan di layar sempit supaya header tidak berdesakan —
-                nama aksesibelnya tetap ada lewat aria-label di atas. */}
-            <span className="hidden sm:inline">{t.attachmentGallery.navLabel}</span>
+            {/* my-0.5: ikon setinggi baris teks (20px), jadi tombol ikon-saja sama
+                tinggi dengan yang berlabel — hitungan 44px di atas bergantung padanya. */}
+            <Paperclip className="my-0.5 h-4 w-4 flex-shrink-0" />
+            <span className="hidden sm:inline md:hidden min-[1400px]:inline">{t.attachmentGallery.navLabel}</span>
           </button>
 
           {canManageTransactions && (
             <>
               <button
                 onClick={() => setShowImportModal(true)}
-                className={`btn-ghost flex min-h-[44px] items-center justify-center gap-2 px-3 sm:min-h-0 sm:px-4 ${headerActionClass}`}
+                className={headerActionClass}
                 title={t.transactions.importExcel}
                 aria-label={t.transactions.importExcel}
               >
-                <ArrowDownUp className="h-4 w-4 flex-shrink-0" />
-                {/* Label ikut disembunyikan di layar sempit; nama aksesibelnya
-                    tetap ada lewat aria-label di atas. */}
-                <span className="hidden sm:inline">{t.transactions.importExcel}</span>
+                <ArrowDownUp className="my-0.5 h-4 w-4 flex-shrink-0" />
+                <span className="hidden sm:inline md:hidden min-[1400px]:inline">{t.transactions.importExcel}</span>
               </button>
 
               {/* Jurnal lengkap (debit/kredit) = jalur sekunder untuk yang paham
                   akuntansi; CTA utama membuka Entri Cepat global (layout) yang
-                  cukup pilih "untuk apa" + nominal. */}
+                  cukup pilih "untuk apa" + nominal. Di HP satu-satunya tombol
+                  sekunder yang tetap berlabel. */}
               <button
                 onClick={() => router.push('/transactions/journal-entry')}
-                className={`btn-ghost flex min-h-[44px] items-center justify-center gap-2 whitespace-nowrap px-3 sm:min-h-0 sm:px-4 ${headerActionClass}`}
+                className={headerActionClass}
+                title={t.transactions.journalEntry}
+                aria-label={t.transactions.journalEntry}
               >
-                <BookOpen className="h-4 w-4 flex-shrink-0" aria-hidden="true" />
-                {t.transactions.journalEntry}
+                <BookOpen className="my-0.5 h-4 w-4 flex-shrink-0" aria-hidden="true" />
+                <span className="md:hidden min-[1400px]:inline">{t.transactions.journalEntry}</span>
               </button>
 
+              {/* Di HP (< md) tombol ini tidak tampil: FAB "+" Entri Cepat di
+                  layout membuka hal yang sama, untuk role yang sama. Dua CTA
+                  identik di satu layar sempit hanya saling berebut tempat. */}
               <button
                 onClick={() => window.dispatchEvent(new Event(OPEN_QUICK_ADD_EVENT))}
-                className={`btn-primary-glow flex min-h-[44px] flex-1 items-center justify-center whitespace-nowrap sm:min-h-0 md:flex-none md:duration-200 motion-reduce:transition-none ${compactHeader ? 'md:h-8 md:rounded-full md:px-2 md:py-0' : ''}`}
+                className={`btn-primary-glow hidden items-center justify-center whitespace-nowrap md:flex lg:duration-200 motion-reduce:transition-none ${compactHeader ? 'lg:h-8 lg:rounded-full lg:px-2 lg:py-0' : ''}`}
                 title={compactHeader ? t.transactions.addTransaction : undefined}
                 aria-label={t.transactions.addTransaction}
               >
                 <Plus className="h-4 w-4 flex-shrink-0" />
-                <span className={`ml-2 overflow-hidden ${compactTransition} ${compactHeader ? 'md:ml-0 md:max-w-0 md:opacity-0' : 'md:max-w-[12rem]'}`}>
+                <span className={`ml-2 overflow-hidden ${compactTransition} ${compactHeader ? 'lg:ml-0 lg:max-w-0 lg:opacity-0' : 'lg:max-w-[12rem]'}`}>
                   {t.transactions.addTransaction}
                 </span>
               </button>

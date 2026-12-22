@@ -3,7 +3,7 @@
 > **Live document** — setiap perubahan pada token, komponen kanonik, atau pattern UI wajib update dokumen ini di sesi yang sama.
 > Source of truth untuk semua keputusan visual di Katalis Ventura (branding: **AXION**).
 >
-> Terakhir diupdate: 22 Desember 2026 (§3.13: panah detail & "pilih semua" hanya menyentuh baris yang tampil); sebelumnya 21 Desember 2026 (§3.13 Timeline transaksi, tampilan kedua di `/transactions`; hari yang sama: §3.12 `FlipCard` — kartu KPI dashboard berputar jadi popup asal angka, sekaligus pengecualian ketiga di §1.11; sebelumnya 5 Desember 2026: §1.11 pengecualian kedua: kartu lipat `SectionCard` beranimasi tinggi 0↔auto; §8.6 pola landing Portofolio — motion sinematik + serif display, pengecualian terdokumentasi dari §8.5.6; sebelumnya 4 Desember 2026: §1.4a palet tipe akun kini satu modul `accountTypeColors.ts`, §3.1 warna track toggle, §4.3 reduced-motion global, §7.1 anti-slop +5 pola; sebelumnya §5 famili neutral tunggal, §6 ambang tap target, §1.12 avatar, §4.6 kartu KPI hero, §8.5.5 varian panel gelap)
+> Terakhir diupdate: 22 Desember 2026 (§4.1 header dengan beberapa aksi; §3.13: panah detail & "pilih semua" hanya menyentuh baris yang tampil); sebelumnya 21 Desember 2026 (§3.13 Timeline transaksi, tampilan kedua di `/transactions`; hari yang sama: §3.12 `FlipCard` — kartu KPI dashboard berputar jadi popup asal angka, sekaligus pengecualian ketiga di §1.11; sebelumnya 5 Desember 2026: §1.11 pengecualian kedua: kartu lipat `SectionCard` beranimasi tinggi 0↔auto; §8.6 pola landing Portofolio — motion sinematik + serif display, pengecualian terdokumentasi dari §8.5.6; sebelumnya 4 Desember 2026: §1.4a palet tipe akun kini satu modul `accountTypeColors.ts`, §3.1 warna track toggle, §4.3 reduced-motion global, §7.1 anti-slop +5 pola; sebelumnya §5 famili neutral tunggal, §6 ambang tap target, §1.12 avatar, §4.6 kartu KPI hero, §8.5.5 varian panel gelap)
 
 ---
 
@@ -872,6 +872,20 @@ Struktur standar:
   <div className="card-static">{/* ... */}</div>
 </div>
 ```
+
+**Header dengan beberapa aksi** (contoh: `/transactions`). Di md+ sidebar memakan 224px, jadi pada
+768px konten tinggal ±480px, tidak cukup untuk judul + empat tombol berlabel. Aturannya:
+- Label tombol **tidak pernah pecah baris** (`whitespace-nowrap`). Yang menyesuaikan lebar adalah
+  tata letaknya, bukan teksnya.
+- Judul dan aksi **ditumpuk sampai lebarnya terbukti cukup** (di `/transactions`: sebaris mulai
+  `lg`), dan baris aksi diberi `flex-wrap` sebagai jaring pengaman. Judul yang dibiarkan menyusut
+  (`min-w-0`) di baris yang sesak akan menimpa tombol.
+- Tombol sekunder boleh **ikon saja** di lebar menengah, dengan `aria-label` + `title`, dan 44×44
+  di HP (§6). Tingginya disamakan dengan yang berlabel (ikon `my-0.5`), karena tinggi baris dipakai
+  menghitung header yang menyempit saat daftar digulir.
+- **Di HP, jangan ulang CTA "tambah"** yang sudah ada sebagai FAB Entri Cepat di
+  `app/(dashboard)/layout.tsx`: tombol header seperti itu `hidden md:flex`.
+- Ukur, jangan menebak: cek 320–1440px di kedua bahasa (label Inggris lebih panjang).
 
 ### 4.2 Empty State
 
