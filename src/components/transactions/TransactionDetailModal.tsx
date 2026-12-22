@@ -89,7 +89,7 @@ export function TransactionDetailModal({
   hasPrev = false,
   hasNext = false,
 }: TransactionDetailModalProps) {
-  const { t } = useLanguage();
+  const { t, locale } = useLanguage();
   const { activeBusiness } = useBusinessContext();
   const { linkedTransactionIds, canInvoiceTransactions, canManage: canManageInvoices } =
     useInvoiceFromTransactions();
@@ -291,7 +291,7 @@ export function TransactionDetailModal({
             #{transaction.transaction_number ?? transaction.id.slice(0, 8)}
           </div>
           <div className="text-base font-semibold text-gray-800 dark:text-gray-100">
-            {formatDateWithDay(transaction.date)}
+            {formatDateWithDay(transaction.date, locale)}
           </div>
         </div>
       }

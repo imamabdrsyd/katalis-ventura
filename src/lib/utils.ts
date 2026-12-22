@@ -1,4 +1,5 @@
 import { formatMoney } from './currency';
+import type { Locale } from './i18n/types';
 
 // Format currency. IDR remains the default reporting currency.
 export function formatCurrency(amount: number, currencyCode: string = 'IDR'): string {
@@ -19,8 +20,10 @@ export function formatDate(date: string | Date): string {
   }).format(new Date(date));
 }
 
-export function formatDateWithDay(date: string | Date): string {
-  return new Intl.DateTimeFormat('id-ID', {
+// Tanggal dengan nama hari: "Minggu, 20 Desember 2026" / "Sunday, December 20, 2026".
+// Tanpa `locale` tetap bahasa Indonesia (dipakai PDF di export.ts).
+export function formatDateWithDay(date: string | Date, locale: Locale = 'id'): string {
+  return new Intl.DateTimeFormat(locale === 'id' ? 'id-ID' : 'en-US', {
     weekday: 'long',
     year: 'numeric',
     month: 'long',
