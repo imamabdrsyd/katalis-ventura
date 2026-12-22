@@ -125,18 +125,6 @@ function TransactionsPageInner() {
     handleDeleteTransaction,
   } = useTransactions();
 
-  // Navigation between transactions in detail modal
-  const detailIndex = useMemo(
-    () => visibleTransactions.findIndex((t) => t.id === detailTransaction?.id),
-    [visibleTransactions, detailTransaction]
-  );
-  const handleNavigatePrev = useCallback(() => {
-    if (detailIndex > 0) setDetailTransaction(visibleTransactions[detailIndex - 1]);
-  }, [detailIndex, visibleTransactions, setDetailTransaction]);
-  const handleNavigateNext = useCallback(() => {
-    if (detailIndex < visibleTransactions.length - 1) setDetailTransaction(visibleTransactions[detailIndex + 1]);
-  }, [detailIndex, visibleTransactions, setDetailTransaction]);
-
   // Recurring transactions
   const {
     recurringList,
@@ -297,6 +285,21 @@ function TransactionsPageInner() {
       activeTagFilters.every((tag) => t.meta?.tags?.includes(tag))
     );
   }, [visibleTransactions, activeTagFilters]);
+
+  // Panah sebelumnya/berikutnya di modal detail mengikuti baris yang tampil
+  // (filter tag ikut), di Daftar maupun Timeline. Transaksi yang tidak ada di
+  // daftar itu, mis. dibuka lewat transaksi terkait, tidak punya tetangga.
+  const detailNeighbors = useMemo((): { prev?: Transaction; next?: Transaction } => {
+    const index = tagFilteredTransactions.findIndex((t) => t.id === detailTransaction?.id);
+    if (index < 0) return {};
+    return { prev: tagFilteredTransactions[index - 1], next: tagFilteredTransactions[index + 1] };
+  }, [tagFilteredTransactions, detailTransaction?.id]);
+  const handleNavigatePrev = useCallback(() => {
+    if (detailNeighbors.prev) setDetailTransaction(detailNeighbors.prev);
+  }, [detailNeighbors, setDetailTransaction]);
+  const handleNavigateNext = useCallback(() => {
+    if (detailNeighbors.next) setDetailTransaction(detailNeighbors.next);
+  }, [detailNeighbors, setDetailTransaction]);
 
   // Unsettled = piutang/hutang yang belum lunas + dividen yang masih status
   // "declared" (belum dibayar). Dihitung client-side dari dataset penuh
@@ -1200,8 +1203,8 @@ function TransactionsPageInner() {
         contacts={contacts}
         onNavigatePrev={handleNavigatePrev}
         onNavigateNext={handleNavigateNext}
-        hasPrev={detailIndex > 0}
-        hasNext={detailIndex < visibleTransactions.length - 1}
+        hasPrev={!!detailNeighbors.prev}
+        hasNext={!!detailNeighbors.next}
       />
 
       {/* Delete Confirmation */}
