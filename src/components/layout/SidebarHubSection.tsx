@@ -92,32 +92,24 @@ export function SidebarHubSection({
   return (
     <div
       ref={containerRef}
-      className="relative"
+      className="relative group"
       onMouseEnter={handleMouseEnter}
       onMouseLeave={handleMouseLeave}
     >
       <Link
         href={section.href}
         onClick={onNavigate}
-        className={`flex items-center gap-2.5 w-full px-3 py-2.5 rounded-xl transition-colors ${
-          isActive
-            ? 'bg-indigo-50 dark:bg-indigo-900/30'
-            : 'hover:bg-gray-100 dark:hover:bg-gray-700'
-        } ${isCollapsed ? 'justify-center' : ''}`}
+        className={`nav-item flex items-center gap-2.5 w-full px-3 py-2.5 ${isActive ? 'nav-item-active' : ''} ${isCollapsed ? 'justify-center' : ''}`}
       >
-        <SectionIcon className={`w-5 h-5 flex-shrink-0 transition-colors ${
-          isActive ? 'text-indigo-500 dark:text-indigo-400' : 'text-gray-400 dark:text-gray-500'
-        }`} />
+        <SectionIcon className="nav-icon" />
         {/* Chevron-right menandai section ini masuk ke halaman hub dulu
             (beda dari menu biasa yang langsung ke tujuannya). */}
-        <span className={`items-center justify-between flex-1 overflow-hidden transition-all duration-300 ease-in-out ${isCollapsed ? 'hidden w-0 opacity-0' : 'flex w-auto opacity-100'}`}>
-          <span className={`text-xs font-semibold uppercase tracking-wider whitespace-nowrap ${
-            isActive ? 'text-indigo-500 dark:text-indigo-400' : 'text-gray-400 dark:text-gray-500'
-          }`}>
+        <span className={`items-center justify-between flex-1 overflow-hidden transition-[width,opacity] duration-300 ease-in-out ${isCollapsed ? 'hidden w-0 opacity-0' : 'flex w-auto opacity-100'}`}>
+          <span className="text-xs font-semibold uppercase tracking-wider whitespace-nowrap">
             {section.label}
           </span>
-          <ChevronRight className={`w-4 h-4 flex-shrink-0 transition-colors ${
-            isActive ? 'text-indigo-400 dark:text-indigo-400' : anchorRect ? 'text-indigo-400 dark:text-indigo-400' : 'text-gray-300 dark:text-gray-600'
+          <ChevronRight className={`w-4 h-4 flex-shrink-0 transition-colors duration-200 ${
+            isActive ? 'text-primary-400' : anchorRect ? 'text-gray-500 dark:text-gray-300' : 'text-gray-300 dark:text-gray-600'
           }`} />
         </span>
       </Link>

@@ -238,6 +238,53 @@
     @apply inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold;
   }
 
+  /* ─── Menu sidebar ───
+     Diam: polos. Disorot: terangkat jadi kartu kecil. Aktif: latar indigo dan tetap
+     datar, supaya "kamu di sini" tidak tertukar dengan "kursor di sini".
+     Dipasang di anak langsung sebuah `.group`. Pemicunya hover di pembungkus itu,
+     bukan di menunya: pembungkus tidak ikut naik, jadi kursor di tepi bawah tidak
+     membuat menu naik-turun terus. */
+  .nav-item {
+    @apply relative rounded-xl text-gray-500 dark:text-gray-400
+           transition duration-200 ease-out active:bg-gray-100 dark:active:bg-gray-700;
+  }
+
+  .nav-icon {
+    @apply w-5 h-5 flex-shrink-0 text-gray-400 dark:text-gray-500 transition-colors duration-200 ease-out;
+  }
+
+  .nav-item-active,
+  .nav-item-active .nav-icon {
+    @apply text-primary-500 dark:text-primary-400;
+  }
+
+  .nav-item-active {
+    @apply bg-primary-50 dark:bg-primary-900/30 active:bg-primary-50 dark:active:bg-primary-900/30;
+  }
+
+  /* Hanya untuk kursor: di layar sentuh "hover" menempel setelah tap. */
+  @media (hover: hover) and (pointer: fine) {
+    .group:hover > .nav-item:not(.nav-item-active) {
+      @apply bg-white border-transparent text-gray-800 shadow-card
+             dark:bg-gray-700 dark:border-gray-600 dark:text-gray-100;
+    }
+
+    .group:hover > .nav-item:not(.nav-item-active) .nav-icon {
+      @apply text-gray-600 dark:text-gray-300;
+    }
+  }
+
+  @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+    .group:hover > .nav-item:not(.nav-item-active, :active) {
+      @apply -translate-y-0.5;
+    }
+
+    /* Menu yang naik meninggalkan celah 2px di bawahnya; celah itu tetap bisa diklik. */
+    .group:hover > a.nav-item:not(.nav-item-active)::after {
+      @apply absolute inset-x-0 top-full h-0.5 content-[''];
+    }
+  }
+
   /* Warna kategori TIDAK ada di sini. Dulu ada .badge-earn/.badge-opex/… yang
      mengaku "sync with categoryColors.ts" padahal sudah drift (red vs rose,
      yellow vs amber) dan nol pemakai. Sumber tunggalnya sekarang

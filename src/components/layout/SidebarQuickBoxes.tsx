@@ -85,15 +85,14 @@ export function SidebarQuickBoxes({
             <Link
               href={href}
               onClick={onClose}
-              className={`flex items-center rounded-xl text-sm font-medium transition-colors
-                ${isCollapsed ? 'gap-3 px-3 py-2.5' : 'flex-col gap-1.5 px-2 py-3 text-center border'}
-                ${isActive
-                  ? 'bg-indigo-50 dark:bg-indigo-900/30 text-indigo-500 dark:text-indigo-400 border-indigo-200 dark:border-indigo-800'
-                  : `text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700 hover:text-indigo-500 dark:hover:text-indigo-400 ${!isCollapsed ? 'border-gray-200 dark:border-gray-700' : ''}`
-                }`}
+              className={`nav-item flex items-center text-sm font-medium ${isActive ? 'nav-item-active' : ''} ${
+                isCollapsed
+                  ? 'gap-3 px-3 py-2.5'
+                  : `flex-col gap-1.5 px-2 py-3 text-center border ${isActive ? 'border-primary-200 dark:border-primary-800' : 'border-gray-200 dark:border-gray-700'}`
+              }`}
             >
               <span className="relative flex-shrink-0">
-                <Icon className={`w-5 h-5 ${isActive ? 'text-indigo-500 dark:text-indigo-400' : 'text-gray-400 dark:text-gray-500'}`} />
+                <Icon className="nav-icon" />
                 {/* Badge count sebagai overlay di ikon (bukan baris ketiga di bawah
                     label) — tanpa ini kotak Leads jadi lebih tinggi dari kotak
                     sebelahnya dan grid 2 kolom timpang. Sama persis dengan pola dot
@@ -110,7 +109,7 @@ export function SidebarQuickBoxes({
                   </span>
                 )}
               </span>
-              <span className={`overflow-hidden transition-all duration-300 ease-in-out ${isCollapsed ? 'whitespace-nowrap w-0 opacity-0' : 'w-auto opacity-100 text-xs leading-tight'}`}>
+              <span className={`overflow-hidden transition-[width,opacity] duration-300 ease-in-out ${isCollapsed ? 'whitespace-nowrap w-0 opacity-0' : 'w-auto opacity-100 text-xs leading-tight'}`}>
                 {label}
               </span>
             </Link>

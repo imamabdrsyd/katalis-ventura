@@ -154,25 +154,21 @@ export function Sidebar({
             const isTransactionsActive = pathname === '/transactions' || pathname.startsWith('/transactions/') || pathname === '/invoices' || pathname === '/reconciliation';
             return (
               <div className="relative group">
-                <div
-                  className={`flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-colors
-                    ${isTransactionsActive
-                      ? 'bg-indigo-50 dark:bg-indigo-900/30 text-indigo-500 dark:text-indigo-400'
-                      : 'text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700'
-                    }`}
-                >
+                <div className={`nav-item flex items-center gap-3 px-3 py-2.5 text-sm font-medium ${isTransactionsActive ? 'nav-item-active' : ''}`}>
                   <Link
                     href="/transactions/journal-entry"
                     onClick={onClose}
-                    className="flex-shrink-0 p-0.5 rounded-md border border-indigo-400 dark:border-indigo-500 text-indigo-500 dark:text-indigo-400 hover:bg-indigo-100 dark:hover:bg-indigo-800/40 hover:text-indigo-600 dark:hover:text-indigo-300 transition-colors"
+                    className="relative z-10 flex-shrink-0 p-0.5 rounded-md border border-indigo-400 dark:border-indigo-500 text-indigo-500 dark:text-indigo-400 hover:bg-indigo-100 dark:hover:bg-indigo-800/40 hover:text-indigo-600 dark:hover:text-indigo-300 transition-colors"
                     title={t.nav.journalEntry}
                   >
                     <Plus className="w-5 h-5" />
                   </Link>
+                  {/* Area kliknya (after:) selebar baris: yang terangkat satu baris
+                      penuh, jadi satu baris penuh juga yang harus membuka halaman. */}
                   <Link
                     href="/transactions"
                     onClick={onClose}
-                    className={`whitespace-nowrap overflow-hidden transition-all duration-300 ease-in-out hover:text-indigo-500 dark:hover:text-indigo-400 ${isRail ? 'w-0 opacity-0' : 'w-auto opacity-100'}`}
+                    className={`whitespace-nowrap overflow-hidden transition-[width,opacity] duration-300 ease-in-out ${isRail ? 'w-0 opacity-0' : 'w-auto opacity-100 after:absolute after:inset-0 group-hover:after:-bottom-0.5'}`}
                   >
                     {t.nav.transactions}
                   </Link>
@@ -205,14 +201,10 @@ export function Sidebar({
                 <Link
                   href={item.href}
                   onClick={onClose}
-                  className={`flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-colors
-                    ${isActive
-                      ? 'bg-indigo-50 dark:bg-indigo-900/30 text-indigo-500 dark:text-indigo-400'
-                      : 'text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700 hover:text-indigo-500 dark:hover:text-indigo-400'
-                    }`}
+                  className={`nav-item flex items-center gap-3 px-3 py-2.5 text-sm font-medium ${isActive ? 'nav-item-active' : ''}`}
                 >
-                  <Icon className={`w-5 h-5 flex-shrink-0 ${isActive ? 'text-indigo-500 dark:text-indigo-400' : 'text-gray-400 dark:text-gray-500'}`} />
-                  <span className={`whitespace-nowrap overflow-hidden transition-all duration-300 ease-in-out ${isRail ? 'w-0 opacity-0' : 'w-auto opacity-100'}`}>
+                  <Icon className="nav-icon" />
+                  <span className={`whitespace-nowrap overflow-hidden transition-[width,opacity] duration-300 ease-in-out ${isRail ? 'w-0 opacity-0' : 'w-auto opacity-100'}`}>
                     {item.label}
                   </span>
                 </Link>
@@ -252,14 +244,10 @@ export function Sidebar({
                 <Link
                   href={item.href}
                   onClick={onClose}
-                  className={`flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-colors
-                    ${isActive
-                      ? 'bg-indigo-50 dark:bg-indigo-900/30 text-indigo-500 dark:text-indigo-400'
-                      : 'text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700 hover:text-indigo-500 dark:hover:text-indigo-400'
-                    }`}
+                  className={`nav-item flex items-center gap-3 px-3 py-2.5 text-sm font-medium ${isActive ? 'nav-item-active' : ''}`}
                 >
-                  <Icon className={`w-5 h-5 flex-shrink-0 ${isActive ? 'text-indigo-500 dark:text-indigo-400' : 'text-gray-400 dark:text-gray-500'}`} />
-                  <span className={`whitespace-nowrap overflow-hidden transition-all duration-300 ease-in-out ${isRail ? 'w-0 opacity-0' : 'w-auto opacity-100'}`}>
+                  <Icon className="nav-icon" />
+                  <span className={`whitespace-nowrap overflow-hidden transition-[width,opacity] duration-300 ease-in-out ${isRail ? 'w-0 opacity-0' : 'w-auto opacity-100'}`}>
                     {item.label}
                   </span>
                 </Link>

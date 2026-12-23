@@ -3,7 +3,7 @@
 > **Live document** — setiap perubahan pada token, komponen kanonik, atau pattern UI wajib update dokumen ini di sesi yang sama.
 > Source of truth untuk semua keputusan visual di Katalis Ventura (branding: **AXION**).
 >
-> Terakhir diupdate: 22 Desember 2026 (§3.13 garis pemisah antar hari di Timeline HP; §4.1 header dengan beberapa aksi; §3.13: panah detail & "pilih semua" hanya menyentuh baris yang tampil); sebelumnya 21 Desember 2026 (§3.13 Timeline transaksi, tampilan kedua di `/transactions`; hari yang sama: §3.12 `FlipCard` — kartu KPI dashboard berputar jadi popup asal angka, sekaligus pengecualian ketiga di §1.11; sebelumnya 5 Desember 2026: §1.11 pengecualian kedua: kartu lipat `SectionCard` beranimasi tinggi 0↔auto; §8.6 pola landing Portofolio — motion sinematik + serif display, pengecualian terdokumentasi dari §8.5.6; sebelumnya 4 Desember 2026: §1.4a palet tipe akun kini satu modul `accountTypeColors.ts`, §3.1 warna track toggle, §4.3 reduced-motion global, §7.1 anti-slop +5 pola; sebelumnya §5 famili neutral tunggal, §6 ambang tap target, §1.12 avatar, §4.6 kartu KPI hero, §8.5.5 varian panel gelap)
+> Terakhir diupdate: 24 Desember 2026 (§1.11 menu sidebar terangkat saat disorot, `.nav-item`; §1.2 warna nominal: hanya pendapatan yang berwarna; §3.9 sel dipangkas `ClampedText`, arah kas, menu Tag; §4.1 aksi sekunder tanpa kotak di md+); sebelumnya 22 Desember 2026 (§3.13 garis pemisah antar hari di Timeline HP; §4.1 header dengan beberapa aksi; §3.13: panah detail & "pilih semua" hanya menyentuh baris yang tampil); sebelumnya 21 Desember 2026 (§3.13 Timeline transaksi, tampilan kedua di `/transactions`; hari yang sama: §3.12 `FlipCard` — kartu KPI dashboard berputar jadi popup asal angka, sekaligus pengecualian ketiga di §1.11; sebelumnya 5 Desember 2026: §1.11 pengecualian kedua: kartu lipat `SectionCard` beranimasi tinggi 0↔auto; §8.6 pola landing Portofolio — motion sinematik + serif display, pengecualian terdokumentasi dari §8.5.6; sebelumnya 4 Desember 2026: §1.4a palet tipe akun kini satu modul `accountTypeColors.ts`, §3.1 warna track toggle, §4.3 reduced-motion global, §7.1 anti-slop +5 pola; sebelumnya §5 famili neutral tunggal, §6 ambang tap target, §1.12 avatar, §4.6 kartu KPI hero, §8.5.5 varian panel gelap)
 
 ---
 
@@ -52,10 +52,16 @@ primary: {
 | Semantik | Light | Dark | Pakai untuk |
 |----------|-------|------|-------------|
 | Success | `emerald-500/600` | `emerald-400` | Pendapatan, kenaikan, koneksi aktif, saldo positif |
-| Danger | `red-500/600` | `red-400` | Beban, delete, error, saldo minus |
+| Danger | `red-500/600` | `red-400` | Delete, error, rugi, saldo minus |
 | Warning | `amber-500/600` | `amber-400` | Peringatan, draft, data belum final |
 | Info | `primary-500` | `primary-400` | Aksen netral, link, active state |
 | Neutral | `gray-500/600` | `gray-400` | Teks sekunder, icon inactive |
+
+**Nominal transaksi: hanya pendapatan yang berwarna** (`emerald-700`, dark `emerald-400`). Beban,
+pembelian, dan pelunasan piutang netral. Itu mayoritas baris dan bukan masalah; kalau semuanya merah,
+merah tidak lagi menandai apa-apa. Satu sumber untuk daftar, kartu HP, Timeline, dan dashboard:
+`amountToneClass()` di [`RowBadges.tsx`](../src/components/transactions/RowBadges.tsx). Pakai
+`emerald-700` untuk teks angka: 5,5:1 di kartu putih, sedangkan `emerald-500` hanya 2,5:1.
 
 ### 1.3 Warna Kategori Transaksi
 
@@ -250,6 +256,16 @@ Default: `transition-colors` untuk perubahan warna, `transition-all` untuk kombi
 3. **Kartu berputar jadi popup** — `FlipCard` (§3.12). Putarannya membawa arti: sisi
    belakang kartu adalah penjelasan sisi depannya. Jangan dipakai sebagai hiasan.
 
+**Menu sidebar terangkat saat disorot** (`.nav-item`, §2): naik 2px dengan `shadow-card`, 200ms
+`ease-out`. Saat ditekan turun kembali.
+- Menu aktif tidak ikut terangkat. Latar indigo berarti "kamu di sini", kartu putih berarti "kursor
+  di sini"; keduanya tidak boleh tertukar.
+- Hanya di perangkat berkursor (`hover: hover` dan `pointer: fine`): di layar sentuh, hover menempel
+  setelah tap. Dengan `prefers-reduced-motion` latar dan bayangannya tetap, gerakannya tidak.
+- Pemicunya hover di pembungkus `.group` yang diam, bukan di menunya. Kalau menunya sendiri yang jadi
+  pemicu, kursor di tepi bawah membuatnya naik-turun terus.
+- Jangan dipakai di baris tabel. Di sana kursor melintasi puluhan baris; cukup ganti latar.
+
 ---
 
 ### 1.12 Avatar & Blok Identitas
@@ -297,6 +313,9 @@ Preferensikan utility class sebelum menulis classes Tailwind panjang. Yang terse
 | `.btn-danger` | Tombol destructive merah |
 | `.input` | Input/select/textarea standar |
 | `.label` | Label form standar |
+| `.nav-item` | Menu sidebar: terangkat saat disorot (§1.11). Wajib anak langsung sebuah `.group` |
+| `.nav-item-active` | Tambahan untuk menu halaman yang sedang dibuka: latar indigo, tetap datar |
+| `.nav-icon` | Ikon 20px di dalam `.nav-item`; warnanya mengikuti keadaan menunya |
 | `.badge` | Bentuk dasar badge (pill). Untuk badge **kategori** jangan pakai ini — pakai `<CategoryBadge>` |
 | `.h-screen-dvh` | Tinggi layar penuh dengan `100dvh` + fallback `100vh` — pakai ini, bukan `h-screen`, untuk elemen full-height (URL bar mobile) |
 | `.max-h-modal` | `max-height: 90dvh` + fallback `90vh` — untuk container modal |
@@ -391,7 +410,8 @@ Props: `tabs` (dengan `icon?`, `badge?`, `hidden?`), `value`, `onChange`, `scrol
     className="absolute bottom-[-1px] left-0 right-0 h-0.5 bg-indigo-500 dark:bg-indigo-400"
     transition={{ type: 'spring', stiffness: 500, damping: 40 }} />
   ```
-- Count badge: pill kecil `min-w-[20px] h-5 px-1.5 rounded-full text-xs font-semibold`, warna ikut konteks (indigo default, amber untuk "belum lunas")
+- Count badge: pill kecil `min-w-[20px] h-5 px-1.5 rounded-full text-xs font-semibold`, netral di semua tab: `bg-gray-200 dark:bg-gray-600 text-gray-700 dark:text-gray-300`. Hitungan bukan status, jadi jangan diberi warna berbeda per tab
+- Label tab tanpa ikon, kecuali semua tab di baris itu punya ikon
 
 **Jangan:**
 - ❌ Tulis inline — selalu pakai `<Tabs>`
@@ -645,7 +665,17 @@ Warna sama dengan garis horizontal antar baris (`gray-200`/`gray-700`) agar grid
 - Handle = strip `w-2` absolut di tepi kanan `<th>` (`relative`), `cursor-col-resize touch-none`, indikator garis `w-0.5` warna `primary-300/400` (dark: `primary-500/600`) muncul saat hover/drag.
 - Drag pakai Pointer Events (`pointerdown` di handle + `pointermove`/`pointerup` di `window`); saat drag set `document.body` `cursor: col-resize` + `user-select: none`.
 - Untuk kolom **di kanan** kolom fleksibel, handle di boundary me-resize kolom kanan dengan delta **dibalik** (invert) supaya garis yang di-drag mengikuti kursor.
-- Lebar di-clamp min/max per kolom, dipersist ke `localStorage` setelah drag selesai, double-click handle = reset ke default.
+- Lebar di-clamp min/max per kolom, dipersist ke `localStorage` setelah drag selesai, double-click handle = reset ke default. **Hanya kolom yang digeser yang disimpan.** Dulu semuanya ikut tersimpan begitu halaman dibuka, jadi perubahan default tidak pernah sampai ke browser yang sudah pernah membukanya.
+
+**Teks yang dipangkas** — [`<ClampedText>`](../src/components/ui/ClampedText.tsx), dipakai kolom Kontak & Keterangan:
+- Satu baris di `xl`+, paling banyak dua baris di bawahnya. Di layar sempit kolom Keterangan tinggal ±120px, dan satu baris hanya memuat satu-dua kata.
+- Kalau terpangkas, teks penuhnya muncul di bubble saat kursor berhenti 300ms. Bubble lewat portal, karena wadah tabel yang bisa di-scroll memotongnya di baris atas.
+- Di mode satu baris dipotong per huruf (`break-all`). Tanpa itu "Nadia Kusumawardhani" tinggal "Nadia…".
+- Jangan memangkas nominal dan tanggal.
+
+**Warna di baris:** badge kategori, nominal pendapatan (§1.2), dan panah uang masuk. Selain itu netral, termasuk panah uang keluar: arahnya sudah dibaca dari bentuk panah. Arahnya ikut kas yang berpindah, bukan kategori (`ACCOUNTING_LOGIC.md` §8.2). Chip dan lingkaran kontak jadi putih saat baris disorot (`group-hover/row:`), supaya tidak menyatu dengan latar abu baris.
+
+**Filter tag** — [`TagFilterMenu`](../src/components/transactions/TagFilterMenu.tsx): satu tombol di baris tab (`lg`+), isinya daftar centang. Tag yang aktif tertulis di tombolnya, jadi daftar tidak pernah tersaring tanpa kelihatan sebabnya. Di bawah `lg` tetap chip di baris sendiri yang digeser. Jangan taruh chip berjajar di baris tab: chip menutupi hitungan tab, dan sisanya terpotong tanpa tanda.
 
 **Penanda bulan saat scroll** (list panjang yang diurut tanggal):
 - Pill di tengah tepi atas area list, isinya bulan + tahun penuh (`t.dashboard.months`) dari baris teratas yang terlihat. Muncul hanya selama di-scroll, memudar 900ms setelah berhenti.
@@ -657,7 +687,7 @@ Warna sama dengan garis horizontal antar baris (`gray-200`/`gray-700`) agar grid
 **Header kolom sticky + header halaman menyempit saat scroll** (md+, `/transactions`):
 - Scroll horizontal & vertikal harus di **satu** elemen (`overflow-auto` + `max-h`, lewat prop `scrollClassName`). `<thead sticky>` menempel ke wadah overflow terdekat — pembungkus `overflow-x-auto` terpisah di dalam wadah `max-h` membuatnya diam-diam tidak menempel.
 - `<thead>` berlatar solid (`bg-white dark:bg-gray-800`); garis bawahnya pseudo-element `after:`, karena border `<tr>` di tabel `border-collapse` tidak ikut menempel.
-- Saat tabel ter-scroll (`onScrolledChange`): judul `text-3xl` → `text-lg`, aksi sekunder tanpa kotak, CTA utama tinggal tombol plus bulat (`aria-label` tetap, `title` muncul). Kembali ke paling atas = pulih.
+- Saat tabel ter-scroll (`onScrolledChange`): judul `text-3xl` → `text-lg`, jarak tombol sekunder merapat, CTA utama tinggal tombol plus bulat (`aria-label` tetap, `title` muncul). Kembali ke paling atas = pulih.
 - Wadah tabel meninggi **persis** sebesar ruang yang dilepas header (44px), jadi tinggi halaman tetap. Ubah ukuran header → hitung ulang angka ini.
 - Ambang masuk (24px) ≠ keluar (4px), dan daftar yang nyaris muat diabaikan — tanpa itu status berkedip bolak-balik. Transisi 200ms, `motion-reduce:transition-none`.
 
@@ -818,7 +848,7 @@ bukan kolom. Untuk riwayat perubahan satu data pakai §4.5.
 |--------|-----|
 | Judul bulan | Nama bulan, jumlah transaksi, uang masuk & keluar. Judulnya sekaligus pemilih bulan (`<select>` native transparan di atasnya) |
 | Kolom tanggal | Angka besar + nama hari; "Hari ini" memakai `primary`. Menempel selama harinya masih terlihat. Di HP jadi satu baris: "Minggu, 20 Desember", diawali garis tipis (lihat aturan) |
-| Simpul 28px di garis | Arah uang, sama dengan daftar transaksi kontak: hijau masuk, merah keluar, abu bila kas tidak bergerak. Di mode pilih jadi checkbox |
+| Simpul 28px di garis | Arah uang, sama dengan daftar transaksi kontak: hijau masuk, merah keluar, abu bila kas tidak bergerak. Merahnya sengaja beda dengan panah abu di daftar (§3.9): di sini abu sudah berarti "kas tidak bergerak". Di mode pilih jadi checkbox |
 | Isi | Nama + badge kategori, lalu keterangan (maks. 2 baris) |
 | Kanan | Nominal, lalu keterangan pendek: "ke Bank", "Belum lunas", "Lunas 20 Des" |
 
@@ -890,6 +920,12 @@ Struktur standar:
 - Tombol sekunder boleh **ikon saja** di lebar menengah, dengan `aria-label` + `title`, dan 44×44
   di HP (§6). Tingginya disamakan dengan yang berlabel (ikon `my-0.5`), karena tinggi baris dipakai
   menghitung header yang menyempit saat daftar digulir.
+- Di md+ aksi sekunder **tanpa kotak**; kotaknya baru muncul saat disorot. Dengan begitu CTA utama
+  satu-satunya yang berbentuk tombol. Bordernya transparan, bukan dihapus, karena tingginya ikut
+  hitungan di atas. Di HP kotaknya tetap, sebagai penanda area sentuh. Selama header masih bertumpuk
+  (`md`), `-ml-3` menyejajarkan ikon pertama dengan judul.
+- **Jangan ulang tujuan yang sudah ada di sidebar.** Di md+ sidebar selalu terlihat, jadi pintasan
+  Kontak di `/transactions` hanya tampil di HP.
 - **Di HP, jangan ulang CTA "tambah"** yang sudah ada sebagai FAB Entri Cepat di
   `app/(dashboard)/layout.tsx`: tombol header seperti itu `hidden md:flex`.
 - Ukur, jangan menebak: cek 320–1440px di kedua bahasa (label Inggris lebih panjang).
@@ -1116,6 +1152,7 @@ hilang, elemen itu dekorasi.** Hapus.
 **Yang sudah diperiksa dan SENGAJA dipertahankan** (jangan "diperbaiki" di sapuan berikutnya):
 - Orb gradient radial pada FAB AI & tombol kirim agent (`c2d837f`) — identitas visual AI yang dipilih user
 - Hover-lift pada panel dashboard, KPI kalender, widget Import Revenue (`c0dda6f`, `d878325`, `a085122`) — keputusan user
+- Hover-lift pada menu sidebar (`.nav-item`, §1.11) — permintaan user, 24 Des 2026
 - Gradient fungsional: scrim foto (`from-black/70`), papan catur pratinjau transparansi, mask tepi marquee, `brandGradient()` warna owner, gradient logo Instagram
 - Titik `animate-ping` status "live"/agent berjalan & titik `animate-bounce` indikator mengetik — membawa status, dan sudah dimatikan otomatis saat reduced-motion (§4.3)
 - Emoji di bot Telegram (medium chat teks polos) dan `⚠️`/`📎` di konten pesan chat AI (butuh state pesan tersendiri — perubahan model, bukan pass visual)

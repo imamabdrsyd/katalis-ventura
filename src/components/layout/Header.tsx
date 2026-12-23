@@ -177,13 +177,7 @@ export function Header({ onMenuClick, onQuickAddClick, isCollapsed }: { onMenuCl
             <div className="hidden md:block text-left">
               <p className="text-sm font-medium text-gray-800 dark:text-gray-200">{userName}</p>
               {labelRole && (
-                <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
-                  labelRole === 'superadmin'
-                    ? 'bg-gray-100 dark:bg-gray-700/60 text-gray-700 dark:text-gray-300 ring-1 ring-inset ring-gray-500/20'
-                    : labelRole === 'investor'
-                    ? 'bg-sky-50 dark:bg-sky-900/30 text-sky-600 dark:text-sky-400 ring-1 ring-sky-500/20'
-                    : 'bg-indigo-50 dark:bg-indigo-900/30 text-indigo-500 dark:text-indigo-400 ring-1 ring-indigo-500/20'
-                }`}>
+                <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-gray-100 dark:bg-gray-700/60 text-gray-700 dark:text-gray-300 ring-1 ring-inset ring-gray-500/20">
                   {roleLabels[labelRole]}
                 </span>
               )}
