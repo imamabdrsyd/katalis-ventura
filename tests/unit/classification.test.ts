@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   isCashAccount,
   getCashDirection,
+  isInflowRow,
   isTradeReceivableAccount,
   isAdvanceReceivableAccount,
   isAnyReceivableAccount,
@@ -381,6 +382,25 @@ describe('classification helpers', () => {
       expect(getCashDirection(journallessTxn({ amount: 100, category: 'EARN' }))).toBe('in');
       expect(getCashDirection(journallessTxn({ amount: 100, category: 'FIN' }))).toBe('in');
       expect(getCashDirection(journallessTxn({ amount: 100, category: 'OPEX' }))).toBe('out');
+    });
+  });
+
+  // ─────────────────── isInflowRow ───────────────────
+
+  describe('isInflowRow', () => {
+    it('mengikuti kas, bukan kategori: modal & pinjaman masuk, retur keluar', () => {
+      expect(isInflowRow(doubleEntryTxn({ amount: 100, category: 'FIN', debit: ACC.bank, credit: ACC.equity }))).toBe(true);
+      expect(isInflowRow(doubleEntryTxn({ amount: 100, category: 'FIN', debit: ACC.bank, credit: ACC.loan }))).toBe(true);
+      expect(isInflowRow(doubleEntryTxn({ amount: 100, category: 'OPEX', debit: ACC.kas, credit: ACC.opexExpense }))).toBe(true);
+      expect(isInflowRow(doubleEntryTxn({ amount: 100, category: 'EARN', debit: ACC.revenue, credit: ACC.kas }))).toBe(false);
+      expect(isInflowRow(doubleEntryTxn({ amount: 100, category: 'FIN', debit: ACC.loan, credit: ACC.bank }))).toBe(false);
+    });
+
+    it('kas tidak berubah: arahnya dari kategori', () => {
+      expect(isInflowRow(doubleEntryTxn({ amount: 100, category: 'EARN', debit: ACC.piutang, credit: ACC.revenue }))).toBe(true);
+      expect(isInflowRow(doubleEntryTxn({ amount: 100, category: 'OPEX', debit: ACC.opexExpense, credit: ACC.payable }))).toBe(false);
+      expect(isInflowRow(doubleEntryTxn({ amount: 100, category: 'FIN', debit: ACC.bank, credit: ACC.kas }))).toBe(false);
+      expect(isInflowRow(journallessTxn({ amount: 100, category: 'EARN' }))).toBe(true);
     });
   });
 });

@@ -17,6 +17,7 @@ import { KpiCard } from '@/components/dashboard/KpiCard';
 import { CashBreakdown, ProfitBreakdown, RevenueBreakdown, RoiBreakdown } from '@/components/dashboard/KpiBreakdown';
 import { FxMiniWidget } from '@/components/market/FxMiniWidget';
 import { TransactionDetailModal } from '@/components/transactions/TransactionDetailModal';
+import { amountToneClass } from '@/components/transactions/RowBadges';
 import { isTradeReceivableTransaction, isSettled, isSettlementEntry, getOutstandingAmount } from '@/lib/accounting/guidance/receivableSettlement';
 import type { Transaction } from '@/types';
 import { buildMonthlyProfitAndLossSeries } from '@/lib/monitoring';
@@ -1015,13 +1016,7 @@ export default function DashboardPage() {
                         <CategoryBadge category={transaction.category} size="xs" />
                       </td>
                       <td className={`py-3 text-sm font-semibold text-right whitespace-nowrap tabular-nums ${
-                        transaction.amount === 0
-                          ? 'text-gray-500 dark:text-gray-400'
-                          : transaction.category === 'EARN'
-                            ? 'text-emerald-500 dark:text-emerald-400'
-                            : (transaction.category === 'VAR' || transaction.category === 'OPEX')
-                              ? 'text-red-500 dark:text-red-400'
-                              : 'text-gray-800 dark:text-gray-200'
+                        transaction.amount === 0 ? 'text-gray-500 dark:text-gray-400' : amountToneClass(transaction)
                       }`}>
                         {transaction.category === 'EARN' ? '+' : ''}{formatCurrency(transaction.amount)}
                       </td>

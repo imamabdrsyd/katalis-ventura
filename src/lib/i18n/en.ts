@@ -505,6 +505,7 @@ export const en: Translations = {
     tableAmount: 'Amount',
     tableCashFlow: 'Cash Flow',
     tableAction: 'Action',
+    tagFilter: 'Tags',
     viewLabel: 'Choose how transactions are shown',
     viewList: 'List',
     viewTimeline: 'Timeline',

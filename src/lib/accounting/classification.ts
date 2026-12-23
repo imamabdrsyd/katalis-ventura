@@ -101,6 +101,17 @@ export function getNetCashChange(txn: Transaction): number {
   return (isCashAccount(txn.debit_account) ? txn.amount : 0) - (isCashAccount(txn.credit_account) ? txn.amount : 0);
 }
 
+/**
+ * Arah satu baris di daftar transaksi: true = uang masuk. Mengikuti kas yang
+ * berpindah, jadi setoran modal dan pinjaman yang diterima terbaca masuk walau
+ * kategorinya FIN. Kategori hanya dipakai bila kas tidak berubah: belum dibayar,
+ * pindah antar rekening kas sendiri, atau draft tanpa akun.
+ */
+export function isInflowRow(txn: Transaction): boolean {
+  const net = getNetCashChange(txn);
+  return net === 0 ? txn.category === 'EARN' : net > 0;
+}
+
 // ─────────────────── Patterns (single source of truth) ───────────────────
 
 const TRADE_RECEIVABLE_NAME_PATTERN =

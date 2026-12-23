@@ -8,6 +8,7 @@ import type { MultiLineFormData } from '@/components/transactions/MultiLineJourn
 import { OcrResultPreviewModal } from '@/components/transactions/OcrResultPreviewModal';
 import type { OcrResult } from '@/lib/ocr/types';
 import { TransactionList } from '@/components/transactions/TransactionList';
+import { TagFilterMenu } from '@/components/transactions/TagFilterMenu';
 import { TransactionDetailModal } from '@/components/transactions/TransactionDetailModal';
 import { DeleteConfirmModal } from '@/components/transactions/DeleteConfirmModal';
 import TransactionImportModal from '@/components/transactions/TransactionImportModal';
@@ -17,7 +18,7 @@ import type { TransactionCategory, Transaction } from '@/types';
 import { RecurringList } from '@/components/transactions/RecurringList';
 import { useRecurringTransactions } from '@/hooks/useRecurringTransactions';
 import { OPEN_QUICK_ADD_EVENT } from '@/components/transactions/FloatingQuickAdd';
-import { Plus, X, Trash2, BookOpen, CreditCard, CheckCircle2, Calculator, RefreshCw, Printer, Loader2, Contact as ContactIcon, Receipt, ArrowDownUp, Paperclip, List, GitCommitVertical } from 'lucide-react';
+import { Plus, X, Trash2, BookOpen, CreditCard, CheckCircle2, Calculator, Printer, Loader2, Contact as ContactIcon, Receipt, ArrowDownUp, Paperclip, List, GitCommitVertical } from 'lucide-react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useState, useEffect, useCallback, Suspense, useMemo, useId } from 'react';
 import { motion } from 'framer-motion';
@@ -620,11 +621,12 @@ function TransactionsPageInner() {
   const compactTransition = 'lg:transition-all lg:duration-200 lg:ease-out motion-reduce:transition-none';
   // Tombol sekunder header: berlabel di HP (sm+) dan mulai 1400px, ikon saja di
   // md–1399px (sidebar memakan tempat; namanya tetap lewat aria-label + title).
-  // Saat menyempit: tanpa kotak, dan CTA utama tinggal tombol plus supaya tetap
-  // jadi satu-satunya yang menonjol. Padding ringkas & normal sengaja di dua
+  // Kotaknya hanya di HP, sebagai penanda area sentuh; di md+ bordernya transparan
+  // (bukan dihapus: tinggi tombol ikut hitungan 44px di atas) supaya CTA utama
+  // satu-satunya yang berbentuk tombol. Padding ringkas & normal sengaja di dua
   // cabang: dua kelas px di breakpoint yang sama tidak bisa diandalkan urutannya.
-  const headerActionClass = `btn-ghost flex min-h-[44px] min-w-[44px] items-center justify-center gap-2 whitespace-nowrap px-3 sm:px-4 md:min-h-0 md:min-w-0 md:px-3 lg:duration-200 motion-reduce:transition-none ${
-    compactHeader ? 'lg:px-2.5 lg:py-1 lg:border-transparent lg:dark:border-transparent' : 'min-[1400px]:px-4'
+  const headerActionClass = `btn-ghost flex min-h-[44px] min-w-[44px] items-center justify-center gap-2 whitespace-nowrap px-3 sm:px-4 md:min-h-0 md:min-w-0 md:border-transparent md:px-3 md:text-gray-600 md:hover:bg-white md:hover:text-gray-800 md:hover:shadow-card md:dark:border-transparent md:dark:text-gray-300 md:dark:hover:bg-gray-800 md:dark:hover:text-gray-100 lg:duration-200 motion-reduce:transition-none ${
+    compactHeader ? 'lg:px-2.5 lg:py-1' : 'min-[1400px]:px-4'
   }`;
   const listScrollClass = `${compactTransition} md:max-h-[70vh] ${compactHeader ? 'lg:max-h-[calc(70vh+2.75rem)]' : ''}`;
 
@@ -667,7 +669,9 @@ function TransactionsPageInner() {
               {t.transactions.manageTransactions}
             </h1>
         </div>
-        <div className="flex flex-wrap items-center gap-2 md:gap-3">
+        {/* Di md header masih bertumpuk: -ml menyejajarkan ikon pertama dengan judul,
+            karena kotak tombolnya di sana tidak terlihat. */}
+        <div className="flex flex-wrap items-center gap-2 md:-ml-3 md:gap-1 lg:ml-0">
           {/* Galeri Lampiran sengaja diakses dari sini, bukan menu sidebar baru:
               lampiran selalu milik transaksi, jadi pintunya duduk di halaman
               transaksi. Tersedia untuk semua role — investor boleh melihat bukti
@@ -715,7 +719,7 @@ function TransactionsPageInner() {
                   identik di satu layar sempit hanya saling berebut tempat. */}
               <button
                 onClick={() => window.dispatchEvent(new Event(OPEN_QUICK_ADD_EVENT))}
-                className={`btn-primary-glow hidden items-center justify-center whitespace-nowrap md:flex lg:duration-200 motion-reduce:transition-none ${compactHeader ? 'lg:h-8 lg:rounded-full lg:px-2 lg:py-0' : ''}`}
+                className={`btn-primary-glow hidden items-center justify-center whitespace-nowrap md:ml-2 md:flex lg:duration-200 motion-reduce:transition-none ${compactHeader ? 'lg:h-8 lg:rounded-full lg:px-2 lg:py-0' : ''}`}
                 title={compactHeader ? t.transactions.addTransaction : undefined}
                 aria-label={t.transactions.addTransaction}
               >
@@ -759,6 +763,8 @@ function TransactionsPageInner() {
                     ? 'text-indigo-600 dark:text-indigo-400'
                     : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300'
                 }`;
+              const countClass =
+                'inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full text-xs font-semibold bg-gray-200 dark:bg-gray-600 text-gray-700 dark:text-gray-300';
               const underline = (
                 <motion.span
                   layoutId={tabLayoutId}
@@ -778,7 +784,7 @@ function TransactionsPageInner() {
                   >
                     {t.transactions.draft}
                     {draftCount > 0 && (
-                      <span className="inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full text-xs font-semibold bg-gray-200 dark:bg-gray-600 text-gray-700 dark:text-gray-300">
+                      <span className={countClass}>
                         {draftCount}
                       </span>
                     )}
@@ -797,7 +803,7 @@ function TransactionsPageInner() {
                   >
                     {t.transactions.unsettled}
                     {unsettledCount > 0 && (
-                      <span className="inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full text-xs font-semibold bg-gray-200 dark:bg-gray-600 text-gray-700 dark:text-gray-300">
+                      <span className={countClass}>
                         {unsettledCount}
                       </span>
                     )}
@@ -807,10 +813,9 @@ function TransactionsPageInner() {
                     onClick={() => setActiveView('recurring')}
                     className={tabClass(isRecurring)}
                   >
-                    <RefreshCw className="w-3.5 h-3.5" />
                     {t.transactions.recurring}
                     {recurringActiveCount > 0 && (
-                      <span className="inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full text-xs font-semibold bg-indigo-100 dark:bg-indigo-900/40 text-indigo-600 dark:text-indigo-300">
+                      <span className={countClass}>
                         {recurringActiveCount}
                       </span>
                     )}
@@ -821,24 +826,35 @@ function TransactionsPageInner() {
             })()}
           </div>
 
-          {/* Tag Filter — scrollable chips ujung kanan; di bawah lg turun ke baris
-              sendiri supaya tab tidak terdesak tombol ganti tampilan */}
-          {allTags.length > 0 && (
-            <div className="flex w-full order-last items-center gap-1.5 overflow-x-auto scrollbar-hide pb-2 pt-1 lg:order-none lg:w-auto lg:max-w-xs lg:flex-shrink-0 lg:pb-px lg:pt-0 lg:pl-2">
-              {allTags.map((tag) => (
-                <button
-                  key={tag}
-                  onClick={() => toggleTagFilter(tag)}
-                  className={`flex-shrink-0 inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium border transition-colors whitespace-nowrap mb-1 ${
-                    activeTagFilters.includes(tag)
-                      ? 'bg-indigo-100 dark:bg-indigo-900/40 text-indigo-600 dark:text-indigo-300 border-indigo-300 dark:border-indigo-600'
-                      : 'bg-gray-100 dark:bg-gray-700/60 text-gray-500 dark:text-gray-400 border-transparent hover:border-gray-300 dark:hover:border-gray-500 hover:text-gray-700 dark:hover:text-gray-200'
-                  }`}
-                >
-                  {tag}
-                </button>
-              ))}
-            </div>
+          {/* Filter tag: di lg+ satu tombol menu, karena chip berjajar menutupi
+              hitungan tab dan sisanya terpotong tanpa tanda. Di bawah lg tetap chip
+              di barisnya sendiri, yang digeser dengan jari. */}
+          {allTags.length > 0 && activeView !== 'recurring' && (
+            <>
+              <div className="-mt-0.5 mb-1 ml-2 hidden flex-shrink-0 lg:block">
+                <TagFilterMenu
+                  tags={allTags}
+                  selected={activeTagFilters}
+                  onToggle={toggleTagFilter}
+                  onClear={() => setActiveTagFilters([])}
+                />
+              </div>
+              <div className="flex w-full order-last items-center gap-1.5 overflow-x-auto scrollbar-hide pb-2 pt-1 lg:hidden">
+                {allTags.map((tag) => (
+                  <button
+                    key={tag}
+                    onClick={() => toggleTagFilter(tag)}
+                    className={`flex-shrink-0 inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium border transition-colors whitespace-nowrap mb-1 ${
+                      activeTagFilters.includes(tag)
+                        ? 'bg-indigo-100 dark:bg-indigo-900/40 text-indigo-600 dark:text-indigo-300 border-indigo-300 dark:border-indigo-600'
+                        : 'bg-gray-100 dark:bg-gray-700/60 text-gray-500 dark:text-gray-400 border-transparent hover:border-gray-300 dark:hover:border-gray-500 hover:text-gray-700 dark:hover:text-gray-200'
+                    }`}
+                  >
+                    {tag}
+                  </button>
+                ))}
+              </div>
+            </>
           )}
 
           {/* Template berulang bukan kejadian bertanggal, jadi tidak punya timeline */}
@@ -846,11 +862,12 @@ function TransactionsPageInner() {
             <div className="-mt-0.5 mb-1 ml-2 hidden flex-shrink-0 md:block">{viewToggle}</div>
           )}
 
-          {/* Contact management shortcut */}
+          {/* Pintasan ke halaman Kontak. Hanya HP: di md+ kotak Kontak di sidebar
+              menuju halaman yang sama dan selalu terlihat. */}
           {businessId && (
             <button
               onClick={() => router.push(`/businesses/${businessId}/config?tab=contacts`)}
-              className="ml-1 md:ml-2 mb-1 flex-shrink-0 inline-flex min-h-[44px] min-w-[44px] md:min-h-0 md:min-w-0 items-center justify-center p-2 rounded-lg text-gray-400 dark:text-gray-500 hover:text-indigo-500 dark:hover:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-900/30 transition-colors"
+              className="ml-1 mb-1 flex-shrink-0 inline-flex min-h-[44px] min-w-[44px] items-center justify-center p-2 rounded-lg text-gray-400 dark:text-gray-500 hover:text-indigo-500 dark:hover:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-900/30 transition-colors md:hidden"
               title={t.transactionDetail.manageContacts}
             >
               <ContactIcon className="w-4 h-4" />

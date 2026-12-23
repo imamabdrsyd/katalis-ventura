@@ -513,6 +513,7 @@ export const id = {
     tableAmount: 'Jumlah',
     tableCashFlow: 'Arus Kas',
     tableAction: 'Aksi',
+    tagFilter: 'Tag',
     viewLabel: 'Pilih tampilan transaksi',
     viewList: 'Daftar',
     viewTimeline: 'Timeline',

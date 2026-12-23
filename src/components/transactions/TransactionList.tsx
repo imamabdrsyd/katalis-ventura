@@ -3,6 +3,7 @@
 import { Fragment, useState, useRef, useEffect, useCallback, type CSSProperties, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { ClipboardList, Pencil, Trash2, ListChecks, ArrowDownLeft, ArrowUpRight, ArrowLeftRight, Lock, TextSearch, Search, X, CalendarSearch, Eye, FileText, SlidersHorizontal } from 'lucide-react';
+import { ClampedText } from '@/components/ui/ClampedText';
 import { ContactTypeIcon, CONTACT_TYPE_LABELS } from '@/components/ui/ContactTypeIcon';
 import { useLanguage } from '@/context/LanguageContext';
 import { ListSkeleton } from '@/components/ui/PageSkeleton';
@@ -12,7 +13,7 @@ import type { Transaction, TransactionCategory, Contact } from '@/types';
 import type { TransactionView } from '@/hooks/useTransactionView';
 import { RowBadges, amountToneClass } from './RowBadges';
 import { TIMELINE_WIDTH, TransactionTimeline } from './TransactionTimeline';
-import { isCashAccount } from '@/lib/accounting/classification';
+import { isCashAccount, isInflowRow } from '@/lib/accounting/classification';
 import { CATEGORY_DOT_CLASSES } from '@/lib/categoryColors';
 import { formatCurrency, formatDateShort } from '@/lib/utils';
 
@@ -85,7 +86,7 @@ const CATEGORIES: TransactionCategory[] = ['EARN', 'OPEX', 'VAR', 'CAPEX', 'TAX'
 const COLUMN_CONFIG = {
   no: { default: 40, min: 32, max: 80 },
   category: { default: 112, min: 72, max: 240 },
-  contact: { default: 144, min: 80, max: 360 },
+  contact: { default: 176, min: 80, max: 360 },
   date: { default: 96, min: 64, max: 200 },
   amount: { default: 128, min: 88, max: 260 },
   cashflow: { default: 128, min: 80, max: 320 },
@@ -100,6 +101,10 @@ const DEFAULT_COL_WIDTHS = Object.fromEntries(
 ) as Record<ResizableColumn, number>;
 
 const COL_WIDTHS_STORAGE_KEY = 'katalis_txlist_col_widths';
+
+// Default Kontak yang lama. Dulu semua lebar tersimpan begitu halaman dibuka, jadi
+// angka ini di penyimpanan berarti "belum pernah digeser", bukan pilihan pengguna.
+const LEGACY_CONTACT_WIDTH = 144;
 
 function clampColumnWidth(col: ResizableColumn, width: number) {
   return Math.min(COLUMN_CONFIG[col].max, Math.max(COLUMN_CONFIG[col].min, width));
@@ -158,36 +163,22 @@ function DescriptionCell({
   hasAttachment?: boolean;
 }) {
   const { t } = useLanguage();
-  const ref = useRef<HTMLSpanElement>(null);
-  const [isOverflowing, setIsOverflowing] = useState(false);
-
-  useEffect(() => {
-    const el = ref.current;
-    if (el) setIsOverflowing(el.scrollHeight > el.clientHeight + 1);
-  }, [text, catalogName, hasAttachment]);
 
   return (
-    <div className="relative group">
-      <span ref={ref} className="line-clamp-2 cursor-default">
-        {catalogName && (
-          <span className="inline-flex items-center max-w-full px-2 py-0.5 mr-1.5 rounded-full text-xs font-medium bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300 align-middle">
-            <span className="truncate">{catalogName}</span>
-          </span>
-        )}
-        {hasAttachment && (
-          <FileText
-            className="inline-block w-3.5 h-3.5 mr-1.5 text-gray-400 dark:text-gray-500 align-middle flex-shrink-0"
-            aria-label={t.transactions.hasAttachment}
-          />
-        )}
-        {text}
-      </span>
-      {isOverflowing && (
-        <div className="absolute left-0 bottom-full mb-2 z-50 hidden group-hover:block w-64 bg-gray-900 dark:bg-gray-800 text-white text-xs rounded-lg p-3 shadow-xl pointer-events-none">
-          {text}
-        </div>
+    <ClampedText text={text}>
+      {catalogName && (
+        <span className="inline-flex items-center max-w-full px-2 py-0.5 mr-1.5 rounded-full text-xs font-medium bg-gray-100 dark:bg-gray-700 group-hover/row:bg-white dark:group-hover/row:bg-gray-600 text-gray-600 dark:text-gray-300 align-middle transition-colors">
+          <span className="truncate">{catalogName}</span>
+        </span>
       )}
-    </div>
+      {hasAttachment && (
+        <FileText
+          className="inline-block w-3.5 h-3.5 mr-1.5 text-gray-400 dark:text-gray-500 align-middle flex-shrink-0"
+          aria-label={t.transactions.hasAttachment}
+        />
+      )}
+      {text}
+    </ClampedText>
   );
 }
 
@@ -242,7 +233,7 @@ function getMultiLineCashDisplay(
 
 // Helper function to format account display based on transaction type
 function getAccountDisplay(transaction: Transaction, t: Translations): { accountName: string; isInflow: boolean; tooltip: string } {
-  const isInflow = transaction.category === 'EARN';
+  const isInflow = isInflowRow(transaction);
 
   // For double-entry transactions
   if (transaction.is_double_entry && (transaction.debit_account || transaction.credit_account)) {
@@ -262,6 +253,17 @@ function getAccountDisplay(transaction: Transaction, t: Translations): { account
   } else {
     return { accountName, isInflow, tooltip: t.transactions.outFromAccount.replace('{name}', accountName) };
   }
+}
+
+/** Hanya uang masuk yang berwarna; uang keluar cukup dibedakan arah panahnya. */
+function FlowArrow({ isInflow }: { isInflow: boolean }) {
+  const Icon = isInflow ? ArrowDownLeft : ArrowUpRight;
+  return (
+    <Icon
+      className={`w-3.5 h-3.5 flex-shrink-0 ${isInflow ? 'text-emerald-600 dark:text-emerald-400' : 'text-gray-500 dark:text-gray-400'}`}
+      aria-hidden="true"
+    />
+  );
 }
 
 // Helper function to find the saved contact matching a subject name
@@ -312,7 +314,7 @@ export function TransactionList({
   onSelectMany,
   resetKey = '',
 }: TransactionListProps) {
-  const { t } = useLanguage();
+  const { t, locale } = useLanguage();
   const CATEGORY_I18N_LABELS: Record<string, string> = {
     EARN: t.dashboard.earnings,
     OPEX: t.dashboard.opex,
@@ -536,6 +538,7 @@ export function TransactionList({
         const next = { ...current };
         RESIZABLE_COLUMNS.forEach((col) => {
           const value = parsed[col];
+          if (col === 'contact' && value === LEGACY_CONTACT_WIDTH) return;
           if (typeof value === 'number' && Number.isFinite(value)) {
             next[col] = clampColumnWidth(col, value);
           }
@@ -547,12 +550,17 @@ export function TransactionList({
     }
   }, []);
 
-  // Simpan lebar kolom setelah drag selesai (bukan per-pixel saat drag)
+  // Simpan lebar kolom setelah drag selesai (bukan per-pixel saat drag). Hanya yang
+  // digeser: kolom lain tetap mengikuti default bila default-nya berubah.
   useEffect(() => {
     colWidthsRef.current = colWidths;
     if (resizingCol || !mounted) return;
+    const resized = RESIZABLE_COLUMNS.filter((col) => colWidths[col] !== COLUMN_CONFIG[col].default);
     try {
-      window.localStorage.setItem(COL_WIDTHS_STORAGE_KEY, JSON.stringify(colWidths));
+      window.localStorage.setItem(
+        COL_WIDTHS_STORAGE_KEY,
+        JSON.stringify(Object.fromEntries(resized.map((col) => [col, colWidths[col]])))
+      );
     } catch {
       // abaikan — lebar tetap berlaku untuk sesi ini
     }
@@ -817,7 +825,7 @@ export function TransactionList({
   return (
     <>
       {/* ═══ Tampilan HP (<md) + Timeline (semua lebar layar) ═══
-          Tabel 8 kolom (min-w-[800px]) tidak pernah muat di layar telepon —
+          Tabel 8 kolom (min-w-[832px]) tidak pernah muat di layar telepon —
           di bawah md baris dirender sebagai kartu, dan filter yang biasanya
           menempel di header tabel pindah ke panel sendiri. Timeline tidak punya
           header kolom di layar mana pun, jadi memakai panel yang sama. */}
@@ -1060,7 +1068,7 @@ export function TransactionList({
                         <div className="flex items-center justify-between gap-2">
                           <RowBadges transaction={transaction} invoiced={invoicedTransactionIds?.has(transaction.id)} />
                           <span className="flex-shrink-0 text-[11px] text-gray-400 dark:text-gray-500">
-                            {formatDateShort(transaction.date)}
+                            {formatDateShort(transaction.date, locale)}
                           </span>
                         </div>
 
@@ -1107,11 +1115,7 @@ export function TransactionList({
                         <div className="mt-2 flex items-center gap-1.5 text-[11px] text-gray-500 dark:text-gray-400">
                           {flow ? (
                             <>
-                              {flow.isInflow ? (
-                                <ArrowDownLeft className="h-3.5 w-3.5 flex-shrink-0 text-emerald-500 dark:text-emerald-400" />
-                              ) : (
-                                <ArrowUpRight className="h-3.5 w-3.5 flex-shrink-0 text-red-500 dark:text-red-400" />
-                              )}
+                              <FlowArrow isInflow={flow.isInflow} />
                               <span className="truncate font-medium">{flow.accountName}</span>
                             </>
                           ) : (
@@ -1139,7 +1143,7 @@ export function TransactionList({
 
       {/* ═══ Tampilan md+ : tabel ═══
           Tabel membawa wadah scroll sendiri, tidak dititipkan ke pemanggil:
-          lebarnya min-w-[800px], jadi pemanggil yang lupa membungkus langsung
+          lebarnya min-w-[832px], jadi pemanggil yang lupa membungkus langsung
           membuat SELURUH halaman geser menyamping. Scroll horizontal & vertikal
           harus di SATU elemen — thead sticky menempel ke wadah overflow terdekat.
           scroll-pt menjaga scrollIntoView tidak berhenti di balik thead. */}
@@ -1148,7 +1152,7 @@ export function TransactionList({
       <div ref={desktopListRef}>
       {/* Divider vertikal antar kolom sengaja tidak dirender (transparan) —
           kolom tetap bisa di-resize via handle di header (indikator muncul saat hover) */}
-      <table className="w-full table-fixed min-w-[800px]">
+      <table className="w-full table-fixed min-w-[832px]">
         <colgroup>
           {selectMode && <col className="w-8" />}
           <col style={{ width: colWidths.no }} />
@@ -1471,15 +1475,15 @@ export function TransactionList({
               <td className="py-3 pl-1 pr-2 md:py-4 md:pl-2 md:pr-4">
                 <RowBadges transaction={transaction} invoiced={invoicedTransactionIds?.has(transaction.id)} />
               </td>
-              <td className="py-3 px-2 md:py-4 text-sm font-medium text-gray-800 dark:text-gray-200 break-words">
-                <div className="flex items-center gap-2">
+              <td className="py-3 px-2 md:py-4 text-sm font-medium text-gray-800 dark:text-gray-200">
+                <div className="flex min-w-0 items-center gap-2">
                   {(() => {
                     const rowContact = (transaction.contact_id && contacts.find((c) => c.id === transaction.contact_id))
                       || findSubjectContact(getTransactionContactName(transaction), contacts);
                     if (!rowContact) return null;
                     return (
                       <div className="relative group flex-shrink-0">
-                        <div className="w-6 h-6 rounded-full bg-gray-100 dark:bg-gray-700 flex items-center justify-center">
+                        <div className="w-6 h-6 rounded-full bg-gray-100 dark:bg-gray-700 group-hover/row:bg-white dark:group-hover/row:bg-gray-600 flex items-center justify-center transition-colors">
                           <ContactTypeIcon type={rowContact.type} sizeClassName="w-3.5 h-3.5" />
                         </div>
                         <div className="absolute left-0 bottom-full mb-1 z-50 hidden group-hover:block whitespace-nowrap">
@@ -1490,7 +1494,7 @@ export function TransactionList({
                       </div>
                     );
                   })()}
-                  <span>{getRowSubject(transaction)}</span>
+                  <ClampedText text={getRowSubject(transaction)} className="min-w-0" />
                 </div>
               </td>
               <td className="py-3 px-2 md:py-4 md:px-4 text-sm text-gray-700 dark:text-gray-300">
@@ -1501,13 +1505,13 @@ export function TransactionList({
                 />
               </td>
               <td className="py-3 pl-1 pr-2 md:py-4 md:pl-1 md:pr-4 text-sm text-gray-700 dark:text-gray-300 whitespace-nowrap">
-                {formatDateShort(transaction.date)}
+                {formatDateShort(transaction.date, locale)}
               </td>
               <td className={`py-3 px-2 md:py-4 md:px-4 text-sm font-medium whitespace-nowrap tabular-nums ${amountToneClass(transaction)}`}>
                 <div className="text-right">
                   <div>{formatCurrency(transaction.amount)}</div>
                   {transaction.currency_code && transaction.currency_code !== 'IDR' && transaction.original_amount && (
-                    <div className="text-[11px] font-normal text-gray-400 dark:text-gray-500">
+                    <div className="text-[11px] leading-4 font-normal text-gray-500 dark:text-gray-400">
                       {formatCurrency(transaction.original_amount, transaction.currency_code)}
                     </div>
                   )}
@@ -1536,11 +1540,7 @@ export function TransactionList({
                     }
                     return (
                       <div className="group/transfer relative flex items-center gap-1.5">
-                        {cashDisplay.isInflow ? (
-                          <ArrowDownLeft className="w-3.5 h-3.5 flex-shrink-0 text-emerald-500 dark:text-emerald-400" />
-                        ) : (
-                          <ArrowUpRight className="w-3.5 h-3.5 flex-shrink-0 text-red-500 dark:text-red-400" />
-                        )}
+                        <FlowArrow isInflow={cashDisplay.isInflow} />
                         <span className="truncate font-medium">{cashDisplay.accountName}</span>
                         <div className="pointer-events-none absolute top-full left-0 mt-1.5 hidden group-hover/transfer:block z-30">
                           <div className="bg-gray-900 dark:bg-gray-700 text-white text-xs rounded-md px-2.5 py-1.5 whitespace-nowrap shadow-lg">
@@ -1555,11 +1555,7 @@ export function TransactionList({
                   const { accountName, isInflow, tooltip } = getAccountDisplay(transaction, t);
                   return (
                     <div className="group/transfer relative flex items-center gap-1.5">
-                      {isInflow ? (
-                        <ArrowDownLeft className="w-3.5 h-3.5 flex-shrink-0 text-emerald-500 dark:text-emerald-400" />
-                      ) : (
-                        <ArrowUpRight className="w-3.5 h-3.5 flex-shrink-0 text-red-500 dark:text-red-400" />
-                      )}
+                      <FlowArrow isInflow={isInflow} />
                       <span className="truncate font-medium">{accountName}</span>
                       {/* Custom tooltip */}
                       <div className="pointer-events-none absolute top-full left-0 mt-1.5 hidden group-hover/transfer:block z-30">

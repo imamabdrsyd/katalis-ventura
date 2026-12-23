@@ -56,12 +56,13 @@ export function RowBadges({
   );
 }
 
-/** Warna nominal per kategori, sama untuk baris tabel, kartu HP, dan Timeline. */
+/**
+ * Warna nominal transaksi, sama untuk baris tabel, kartu HP, Timeline, dan
+ * dashboard: hanya pendapatan yang hijau. Beban sengaja tidak merah: beban itu
+ * wajar dan mayoritas baris, sedangkan merah dipakai untuk masalah & hapus.
+ * Pelunasan piutang bukan pendapatan baru, jadi ikut netral.
+ */
 export function amountToneClass(transaction: Transaction): string {
-  if (transaction.meta?.settlement_of_transaction_id) return 'text-gray-900 dark:text-gray-300';
-  if (transaction.category === 'EARN') return 'text-emerald-500 dark:text-emerald-400';
-  if (transaction.category === 'OPEX' || transaction.category === 'VAR' || transaction.category === 'TAX') {
-    return 'text-red-500 dark:text-red-400';
-  }
-  return 'text-gray-900 dark:text-gray-300';
+  const isIncome = transaction.category === 'EARN' && !transaction.meta?.settlement_of_transaction_id;
+  return isIncome ? 'text-emerald-700 dark:text-emerald-400' : 'text-gray-900 dark:text-gray-300';
 }
