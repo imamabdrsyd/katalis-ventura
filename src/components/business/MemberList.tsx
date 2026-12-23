@@ -13,13 +13,9 @@ import { renderWithStrong } from '@/components/ui/RichText';
 import type { ContactType } from '@/types';
 import { MemberTitleField } from './MemberTitleField';
 
-// Warna saja — label rolenya dibaca dari kamus i18n di dalam komponen
-// (konstanta modul-level tak bisa memanggil hook).
-const ROLE_BADGE_CLASS: Record<string, string> = {
-  business_manager: 'bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 ring-1 ring-inset ring-indigo-500/20',
-  investor: 'bg-sky-50 dark:bg-sky-900/30 text-sky-600 dark:text-sky-400 ring-1 ring-inset ring-sky-500/20',
-  superadmin: 'bg-gray-100 dark:bg-gray-700/60 text-gray-700 dark:text-gray-300 ring-1 ring-inset ring-gray-500/20',
-};
+// Semua badge role/label netral (abu-abu): pembedanya teksnya, bukan warna —
+// warna disimpan untuk kategori & akun (lihat DESIGN_SYSTEM, jangan over-coloring).
+const ROLE_BADGE_CLASS = 'bg-gray-100 dark:bg-gray-700/60 text-gray-700 dark:text-gray-300 ring-1 ring-inset ring-gray-500/20';
 
 function getInitials(name: string): string {
   return name
@@ -253,7 +249,6 @@ export function MemberList({ members, loading, businessId, isCreator, onMemberRe
         {members.map((member) => {
           const name = member.profile?.full_name || t.members.unknownUser;
           const normalizedRole = normalizeRole(member.role) ?? member.role;
-          const badgeClass = ROLE_BADGE_CLASS[normalizedRole] || ROLE_BADGE_CLASS.business_manager;
           // Anggota berakses penuh non-pembuat bisa diberi label jabatan
           // (Staff/Admin/Akuntan) — tanpa label tampil sebagai Pemilik.
           const isLabelable = normalizedRole === 'business_manager' && !member.is_creator;
@@ -313,7 +308,7 @@ export function MemberList({ members, loading, businessId, isCreator, onMemberRe
               </div>
 
               {/* Badge */}
-              <span className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold whitespace-nowrap ${badgeClass}`}>
+              <span className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold whitespace-nowrap ${ROLE_BADGE_CLASS}`}>
                 {badgeLabel}
               </span>
 
