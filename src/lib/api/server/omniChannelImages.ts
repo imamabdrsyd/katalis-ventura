@@ -7,6 +7,7 @@ import {
 } from '@/lib/supabase-server';
 import type { OmniChannelGalleryImage } from '@/types';
 import { destroyCloudinaryAsset } from './cloudinary';
+import { invalidatePublicPages } from './publicPages';
 import { badRequest, forbidden, notFound, serverError, unauthorized } from './responses';
 
 /**
@@ -62,8 +63,14 @@ export function createOmniChannelImageHandlers(collection: OmniChannelImageColle
     return { rowId: row.id, images: (Array.isArray(stored) ? stored : []) as StoredImage[] };
   }
 
-  /** Simpan koleksi lalu balas dengan isi barunya, atau respons 500. */
-  async function saveImages(rowId: string, userId: string, next: StoredImage[], extra?: object) {
+  /** Simpan koleksi, buang cache halaman publik, lalu balas dengan isi barunya, atau respons 500. */
+  async function saveImages(
+    businessId: string,
+    rowId: string,
+    userId: string,
+    next: StoredImage[],
+    extra?: object
+  ) {
     const { error } = await createAdminClient()
       .from('business_omni_channels')
       .update({
@@ -72,6 +79,7 @@ export function createOmniChannelImageHandlers(collection: OmniChannelImageColle
       })
       .eq('id', rowId);
     if (error) return serverError(error);
+    await invalidatePublicPages(businessId);
     return NextResponse.json({ ...extra, [collection]: next });
   }
 
@@ -91,7 +99,7 @@ export function createOmniChannelImageHandlers(collection: OmniChannelImageColle
     if (row.images.length >= MAX_IMAGES) return badRequest(`Maksimal ${MAX_IMAGES} gambar per bisnis`);
 
     const image: StoredImage = { path: public_id, url, sort_order: row.images.length };
-    return saveImages(row.rowId, auth.userId, [...row.images, image], { image });
+    return saveImages(auth.businessId, row.rowId, auth.userId, [...row.images, image], { image });
   }
 
   async function DELETE(req: NextRequest, ctx: RouteContext) {
@@ -111,7 +119,7 @@ export function createOmniChannelImageHandlers(collection: OmniChannelImageColle
     const next = row.images
       .filter((img) => img.path !== publicId)
       .map((img, i) => ({ ...img, sort_order: i }));
-    return saveImages(row.rowId, auth.userId, next);
+    return saveImages(auth.businessId, row.rowId, auth.userId, next);
   }
 
   async function PATCH(req: NextRequest, ctx: RouteContext) {
@@ -131,7 +139,7 @@ export function createOmniChannelImageHandlers(collection: OmniChannelImageColle
       const img = byPath.get(p);
       return img ? [{ ...img, sort_order: i }] : [];
     });
-    return saveImages(row.rowId, auth.userId, next);
+    return saveImages(auth.businessId, row.rowId, auth.userId, next);
   }
 
   return { POST, DELETE, PATCH };

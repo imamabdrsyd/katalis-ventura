@@ -1,8 +1,24 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { unstable_cache } from 'next/cache';
 import { createAdminClient } from '@/lib/supabase-server';
 import { withRouteTiming } from '@/lib/api/server/timing';
+import { PUBLIC_BUSINESSES_CACHE_TAG } from '@/lib/publicPageCache';
 
-const CACHE_CONTROL = 'public, s-maxage=300, stale-while-revalidate=1800';
+/**
+ * Yang di-cache adalah DATA-nya (lihat `loadPublicBusinesses` di bawah), bukan
+ * respons HTTP-nya di CDN.
+ *
+ * Header ini dulu `s-maxage=300, stale-while-revalidate=1800`. Efeknya: owner
+ * yang mengganti nomor WhatsApp lalu membuka landing page masih melihat nomor
+ * lama — 5 menit pasti, dan sampai 35 menit kalau CDN menyajikan versi basi
+ * sambil me-refresh di belakang. Tidak ada cara memotongnya, karena cache CDN
+ * tidak bisa disentuh `revalidateTag`. Persis momen yang bikin orang mengira
+ * penyimpanannya tidak bekerja lalu mengetik ulang berkali-kali.
+ *
+ * Dengan datanya di Next Data Cache, round trip ke Supabase tetap hilang, tapi
+ * pembatalannya jadi instan begitu owner menyimpan perubahan.
+ */
+const CACHE_CONTROL = 'public, max-age=0, must-revalidate';
 
 export interface PublicGalleryImage {
   url: string;
@@ -123,6 +139,112 @@ function normalizeLayoutMode(raw: unknown): 'classic' | 'modern' | 'clean' {
 }
 
 /**
+ * Query ini menyentuh 4 tabel sekaligus untuk setiap request landing page.
+ * Di-cache 5 menit supaya biayanya cuma sekali per jendela itu, dengan tag
+ * supaya route yang mengubah isinya bisa membatalkannya seketika — 5 menit itu
+ * batas atas kebasian kalau tidak ada yang menyimpan apa pun, bukan jeda normal
+ * antara "owner menekan simpan" dan "pengunjung melihat hasilnya".
+ */
+const loadPublicBusinesses = unstable_cache(
+  async (): Promise<PublicBusiness[]> => {
+    const supabase = createAdminClient();
+
+    const { data, error } = await supabase
+      .from('businesses')
+      .select(
+        `
+        id, business_name, business_type, business_sector,
+        city, whatsapp_number, widget_action_label, logo_url,
+        omni_channel:business_omni_channels (
+          id, slug, is_published, gallery_images, showcase_images, layout_mode,
+          show_gallery, show_showcase, show_widget, show_links,
+          widget_date_mode, widget_labels,
+          show_pricing, default_price, price_unit,
+          links:business_omni_channel_links ( id, channel_type, label, subtitle, url, is_active, is_primary, sort_order, lucide_icon ),
+          pricing_rules:business_pricing_rules ( id, date_from, date_to, price, label )
+        )
+      `
+      )
+      .eq('is_public', true)
+      .eq('is_archived', false)
+      .order('business_name', { ascending: true });
+
+    // Sengaja dilempar, bukan dibalikkan sebagai array kosong: `unstable_cache`
+    // hanya menyimpan promise yang resolve, jadi kegagalan DB tidak ikut
+    // terkunci di cache selama 5 menit. Penanganannya ada di GET.
+    if (error) throw error;
+
+    const businesses: PublicBusiness[] = (data as unknown as RawBusinessRow[] ?? []).map((row) => {
+      // omni_channel bisa berupa object (1:1) atau array tergantung Supabase resolver — normalize ke object
+      const oc = Array.isArray(row.omni_channel) ? row.omni_channel[0] : row.omni_channel;
+      const isPublished = !!oc?.is_published;
+
+      const gallery = isPublished ? normalizeGallery(oc?.gallery_images) : [];
+      const showcase = isPublished ? normalizeGallery(oc?.showcase_images) : [];
+      const layoutMode = normalizeLayoutMode(oc?.layout_mode);
+      const links: PublicLink[] = isPublished
+        ? (oc?.links ?? [])
+            .filter((l) => l.is_active)
+            .sort((a, b) => a.sort_order - b.sort_order)
+            .map(({ id, channel_type, label, subtitle, url, is_primary, sort_order, lucide_icon }) => ({
+              id,
+              channel_type,
+              label,
+              subtitle: subtitle ?? null,
+              url,
+              is_primary: !!is_primary,
+              sort_order,
+              lucide_icon: lucide_icon ?? null,
+            }))
+        : [];
+
+      const showPricing = isPublished && !!oc?.show_pricing;
+      const pricingRules: PublicPricingRule[] = showPricing
+        ? (oc?.pricing_rules ?? []).map((r) => ({
+            id: r.id,
+            date_from: r.date_from,
+            date_to: r.date_to,
+            price: typeof r.price === 'string' ? parseFloat(r.price) : r.price,
+            label: r.label,
+          }))
+        : [];
+
+      return {
+        id: row.id,
+        business_name: row.business_name,
+        slug: oc?.slug ?? null,
+        business_type: row.business_type,
+        business_sector: row.business_sector,
+        city: row.city,
+        whatsapp_number: row.whatsapp_number,
+        widget_action_label: row.widget_action_label,
+        logo_url: row.logo_url,
+        gallery,
+        showcase,
+        layout_mode: layoutMode,
+        show_gallery: oc?.show_gallery !== false,
+        show_showcase: oc?.show_showcase !== false,
+        show_widget: oc?.show_widget !== false,
+        show_links: oc?.show_links !== false,
+        links,
+        widget_date_mode: (oc?.widget_date_mode as 'single' | 'double') ?? 'double',
+        widget_labels: (oc?.widget_labels ?? {}) as PublicWidgetLabels,
+        show_pricing: showPricing,
+        default_price: showPricing && oc?.default_price != null
+          ? (typeof oc.default_price === 'string' ? parseFloat(oc.default_price) : oc.default_price)
+          : null,
+        price_unit: showPricing ? oc?.price_unit ?? null : null,
+        pricing_rules: pricingRules,
+      };
+    });
+
+    return businesses;
+  },
+  ['public-businesses'],
+  { revalidate: 300, tags: [PUBLIC_BUSINESSES_CACHE_TAG] }
+);
+
+/**
  * GET /api/public-businesses
  * Public endpoint — intentionally unauthenticated.
  * Returns bisnis yang opt-in tampil di landing page (is_public = true),
@@ -131,100 +253,7 @@ function normalizeLayoutMode(raw: unknown): 'classic' | 'modern' | 'clean' {
 export async function GET(request: NextRequest) {
   return withRouteTiming(request, '/api/public-businesses', async () => {
     try {
-      const supabase = createAdminClient();
-
-      const { data, error } = await supabase
-        .from('businesses')
-        .select(
-          `
-          id, business_name, business_type, business_sector,
-          city, whatsapp_number, widget_action_label, logo_url,
-          omni_channel:business_omni_channels (
-            id, slug, is_published, gallery_images, showcase_images, layout_mode,
-            show_gallery, show_showcase, show_widget, show_links,
-            widget_date_mode, widget_labels,
-            show_pricing, default_price, price_unit,
-            links:business_omni_channel_links ( id, channel_type, label, subtitle, url, is_active, is_primary, sort_order, lucide_icon ),
-            pricing_rules:business_pricing_rules ( id, date_from, date_to, price, label )
-          )
-        `
-        )
-        .eq('is_public', true)
-        .eq('is_archived', false)
-        .order('business_name', { ascending: true });
-
-      if (error) {
-        console.error('Failed to fetch public businesses:', error);
-        return NextResponse.json(
-          { businesses: [] },
-          { status: 200, headers: { 'Cache-Control': CACHE_CONTROL } }
-        );
-      }
-
-      const businesses: PublicBusiness[] = (data as unknown as RawBusinessRow[] ?? []).map((row) => {
-        // omni_channel bisa berupa object (1:1) atau array tergantung Supabase resolver — normalize ke object
-        const oc = Array.isArray(row.omni_channel) ? row.omni_channel[0] : row.omni_channel;
-        const isPublished = !!oc?.is_published;
-
-        const gallery = isPublished ? normalizeGallery(oc?.gallery_images) : [];
-        const showcase = isPublished ? normalizeGallery(oc?.showcase_images) : [];
-        const layoutMode = normalizeLayoutMode(oc?.layout_mode);
-        const links: PublicLink[] = isPublished
-          ? (oc?.links ?? [])
-              .filter((l) => l.is_active)
-              .sort((a, b) => a.sort_order - b.sort_order)
-              .map(({ id, channel_type, label, subtitle, url, is_primary, sort_order, lucide_icon }) => ({
-                id,
-                channel_type,
-                label,
-                subtitle: subtitle ?? null,
-                url,
-                is_primary: !!is_primary,
-                sort_order,
-                lucide_icon: lucide_icon ?? null,
-              }))
-          : [];
-
-        const showPricing = isPublished && !!oc?.show_pricing;
-        const pricingRules: PublicPricingRule[] = showPricing
-          ? (oc?.pricing_rules ?? []).map((r) => ({
-              id: r.id,
-              date_from: r.date_from,
-              date_to: r.date_to,
-              price: typeof r.price === 'string' ? parseFloat(r.price) : r.price,
-              label: r.label,
-            }))
-          : [];
-
-        return {
-          id: row.id,
-          business_name: row.business_name,
-          slug: oc?.slug ?? null,
-          business_type: row.business_type,
-          business_sector: row.business_sector,
-          city: row.city,
-          whatsapp_number: row.whatsapp_number,
-          widget_action_label: row.widget_action_label,
-          logo_url: row.logo_url,
-          gallery,
-          showcase,
-          layout_mode: layoutMode,
-          show_gallery: oc?.show_gallery !== false,
-          show_showcase: oc?.show_showcase !== false,
-          show_widget: oc?.show_widget !== false,
-          show_links: oc?.show_links !== false,
-          links,
-          widget_date_mode: (oc?.widget_date_mode as 'single' | 'double') ?? 'double',
-          widget_labels: (oc?.widget_labels ?? {}) as PublicWidgetLabels,
-          show_pricing: showPricing,
-          default_price: showPricing && oc?.default_price != null
-            ? (typeof oc.default_price === 'string' ? parseFloat(oc.default_price) : oc.default_price)
-            : null,
-          price_unit: showPricing ? oc?.price_unit ?? null : null,
-          pricing_rules: pricingRules,
-        };
-      });
-
+      const businesses = await loadPublicBusinesses();
       return NextResponse.json(
         { businesses },
         { headers: { 'Cache-Control': CACHE_CONTROL } }

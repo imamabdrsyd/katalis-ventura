@@ -8,6 +8,7 @@ import {
   createAdminClient,
   createServerClient,
 } from '@/lib/supabase-server';
+import { invalidatePublicPages } from '@/lib/api/server/publicPages';
 
 const ruleSchema = z.object({
   date_from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Format YYYY-MM-DD'),
@@ -92,5 +93,6 @@ export async function POST(
     .single();
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  await invalidatePublicPages(businessId);
   return NextResponse.json({ data });
 }

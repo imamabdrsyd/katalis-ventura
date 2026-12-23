@@ -2,10 +2,32 @@ import { NextRequest, NextResponse } from 'next/server';
 import { canManageBusiness, createServerClient, getAuthenticatedUser } from '@/lib/supabase-server';
 import { businessIdSchema, updateBusinessSchema } from '@/lib/validations';
 import { badRequest, forbidden, notFound, serverError, unauthorized, validationError } from '@/lib/api/server/responses';
+import { invalidatePublicPages } from '@/lib/api/server/publicPages';
 
 interface RouteParams {
   params: Promise<{ businessId: string }>;
 }
+
+/**
+ * Kolom `businesses` yang ikut tampil di halaman publik — widget Storefront di
+ * landing page dan halaman `/[slug]`. Keduanya menyajikan data dari cache, jadi
+ * perubahan kolom-kolom ini harus membatalkan cache itu; tanpa ini owner yang
+ * baru mengganti nomor WhatsApp masih diarahkan ke nomor lama sampai cache-nya
+ * kedaluwarsa sendiri, dan wajar saja menyangka simpannya gagal.
+ *
+ * Kolom lain (mis. `capital_investment`) tidak pernah keluar ke publik, jadi
+ * tidak perlu memicu pembatalan.
+ */
+const PUBLIC_FACING_BUSINESS_FIELDS = [
+  'business_name',
+  'business_type',
+  'business_sector',
+  'city',
+  'whatsapp_number',
+  'widget_action_label',
+  'logo_url',
+  'is_public',
+] as const;
 
 /**
  * PATCH /api/businesses/[businessId]
@@ -91,6 +113,11 @@ export async function PATCH(request: NextRequest, { params }: RouteParams) {
         }
       }
     }
+
+    const touchesPublicPage = PUBLIC_FACING_BUSINESS_FIELDS.some(
+      (field) => parsed.data[field] !== undefined
+    );
+    if (touchesPublicPage) await invalidatePublicPages(idParsed.data);
 
     return NextResponse.json({ data: business });
   } catch (err) {

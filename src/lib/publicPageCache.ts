@@ -14,3 +14,19 @@
 export function publicSlugCacheTag(slug: string): string {
   return `public-slug:${slug}`;
 }
+
+/**
+ * Kunci cache daftar bisnis publik (`GET /api/public-businesses`), yang
+ * menyuplai widget Storefront di landing page.
+ *
+ * Route itu dulu hanya mengandalkan `s-maxage=300, stale-while-revalidate=1800`
+ * di CDN — artinya perubahan nomor WhatsApp atau label widget baru terlihat
+ * 5–35 menit kemudian, dan tidak ada cara membatalkannya lebih awal. Sekarang
+ * datanya di-cache lewat `unstable_cache` dengan tag ini, jadi setiap route
+ * yang mengubah isinya bisa membatalkannya seketika. Di route handler cukup
+ * panggil `invalidatePublicPages(businessId)` (`@/lib/api/server/publicPages`),
+ * yang membuang tag ini sekaligus tag `/[slug]`. Dipakai oleh: PATCH bisnis
+ * (kolom publik), PUT konfigurasi halaman, link, aturan harga, galeri/showcase,
+ * dan route `/revalidate` untuk tulisan dari browser.
+ */
+export const PUBLIC_BUSINESSES_CACHE_TAG = 'public-businesses';

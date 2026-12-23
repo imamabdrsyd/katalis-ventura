@@ -3,6 +3,7 @@ import { forbidden, notFound, unauthorized } from '@/lib/api/server/responses';
 import { canManageBusiness, getAuthenticatedUser, createAdminClient, createServerClient } from '@/lib/supabase-server';
 import { isSafeLinkUrl } from '@/lib/utils/urlSafety';
 import { z } from 'zod';
+import { invalidatePublicPages } from '@/lib/api/server/publicPages';
 
 const VALID_CHANNEL_TYPES = [
   'instagram', 'facebook', 'tiktok', 'twitter', 'youtube', 'linkedin',
@@ -65,5 +66,6 @@ export async function POST(
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
 
+  await invalidatePublicPages(businessId);
   return NextResponse.json({ data });
 }

@@ -1,8 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { forbidden, unauthorized } from '@/lib/api/server/responses';
-import { revalidateTag } from 'next/cache';
 import { canManageBusiness, createAdminClient, createServerClient, getAuthenticatedUser } from '@/lib/supabase-server';
-import { publicSlugCacheTag } from '@/lib/publicPageCache';
+import { invalidatePublicPages } from '@/lib/api/server/publicPages';
 
 /**
  * POST /api/omni-channel/[businessId]/revalidate
@@ -48,8 +47,7 @@ export async function POST(
   // Bisnis tanpa halaman publik tidak punya cache untuk dibuang — bukan error.
   if (!channel?.slug) return NextResponse.json({ data: { revalidated: false } });
 
-  // Next 16: argumen kedua wajib. 'max' = buang seluruh entri bertag ini.
-  revalidateTag(publicSlugCacheTag(channel.slug), 'max');
+  await invalidatePublicPages(businessId);
 
   return NextResponse.json({ data: { revalidated: true, slug: channel.slug } });
 }

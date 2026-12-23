@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { forbidden, notFound, unauthorized } from '@/lib/api/server/responses';
 import { z } from 'zod';
 import { canManageBusiness, getAuthenticatedUser, createAdminClient, createServerClient } from '@/lib/supabase-server';
+import { invalidatePublicPages } from '@/lib/api/server/publicPages';
 
 const patchSchema = z.object({
   date_from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
@@ -61,6 +62,7 @@ export async function PATCH(
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
   if (!data) return notFound('Aturan harga tidak ditemukan');
+  await invalidatePublicPages(businessId);
   return NextResponse.json({ data });
 }
 
@@ -89,5 +91,6 @@ export async function DELETE(
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
   if (!data?.length) return notFound('Aturan harga tidak ditemukan');
+  await invalidatePublicPages(businessId);
   return NextResponse.json({ ok: true });
 }

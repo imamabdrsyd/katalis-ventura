@@ -3,6 +3,7 @@ import { forbidden, unauthorized } from '@/lib/api/server/responses';
 import { canManageBusiness, getAuthenticatedUser, createAdminClient, createServerClient } from '@/lib/supabase-server';
 import { isSafeLinkUrl } from '@/lib/utils/urlSafety';
 import { z } from 'zod';
+import { invalidatePublicPages } from '@/lib/api/server/publicPages';
 
 const VALID_CHANNEL_TYPES = [
   'instagram', 'facebook', 'tiktok', 'twitter', 'youtube', 'linkedin',
@@ -28,7 +29,8 @@ const patchSchema = z.object({
   display_mode: z.enum(['default', 'icon_only']).optional(),
 });
 
-async function verifyManagerOwnsLink(userId: string, linkId: string): Promise<boolean> {
+/** business_id pemilik link bila user boleh mengelolanya, selain itu null. */
+async function verifyManagerOwnsLink(userId: string, linkId: string): Promise<string | null> {
   const supabase = createAdminClient();
 
   const { data: link } = await supabase
@@ -37,13 +39,13 @@ async function verifyManagerOwnsLink(userId: string, linkId: string): Promise<bo
     .eq('id', linkId)
     .single();
 
-  if (!link) return false;
+  if (!link) return null;
   const ch = (link as any).business_omni_channels;
-  const businessId = ch?.business_id;
-  if (!businessId) return false;
+  const businessId: string | undefined = ch?.business_id;
+  if (!businessId) return null;
 
   const server = await createServerClient();
-  return canManageBusiness(server, userId, businessId);
+  return (await canManageBusiness(server, userId, businessId)) ? businessId : null;
 }
 
 // PATCH /api/omni-channel/links/[linkId]
@@ -61,7 +63,8 @@ export async function PATCH(
     return NextResponse.json({ error: 'Validation failed', details: parsed.error.issues }, { status: 400 });
   }
 
-  if (!(await verifyManagerOwnsLink(user.id, linkId))) {
+  const businessId = await verifyManagerOwnsLink(user.id, linkId);
+  if (!businessId) {
     return forbidden();
   }
 
@@ -75,6 +78,7 @@ export async function PATCH(
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
 
+  await invalidatePublicPages(businessId);
   return NextResponse.json({ data });
 }
 
@@ -88,7 +92,8 @@ export async function DELETE(
 
   const { linkId } = await params;
 
-  if (!(await verifyManagerOwnsLink(user.id, linkId))) {
+  const businessId = await verifyManagerOwnsLink(user.id, linkId);
+  if (!businessId) {
     return forbidden();
   }
 
@@ -100,5 +105,6 @@ export async function DELETE(
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
 
+  await invalidatePublicPages(businessId);
   return NextResponse.json({ success: true });
 }

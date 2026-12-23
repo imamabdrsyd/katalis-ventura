@@ -8,7 +8,7 @@ import {
   createServerClient,
 } from '@/lib/supabase-server';
 import { isReservedSlug, isValidSlugFormat } from '@/lib/utils/slugUtils';
-import { publicSlugCacheTag } from '@/lib/publicPageCache';
+import { PUBLIC_BUSINESSES_CACHE_TAG, publicSlugCacheTag } from '@/lib/publicPageCache';
 import { z } from 'zod';
 
 const nullToUndefined = <T,>(value: T | null | undefined): T | undefined => value ?? undefined;
@@ -167,6 +167,9 @@ export async function PUT(
   // Next 16: argumen kedua wajib. 'max' = buang seluruh entri bertag ini
   // (updateTag khusus Server Action, tidak sah di Route Handler).
   revalidateTag(publicSlugCacheTag(slug), 'max');
+  // Widget Storefront di landing page membaca konfigurasi yang sama lewat
+  // /api/public-businesses, yang punya cache sendiri.
+  revalidateTag(PUBLIC_BUSINESSES_CACHE_TAG, 'max');
 
   return NextResponse.json({ data });
 }
