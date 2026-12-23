@@ -1355,7 +1355,7 @@ export const id = {
     deleteFailed: 'Gagal menghapus bisnis: {msg}',
     portfolio: 'Portfolio {name}',
     manageBusiness: 'Kelola Bisnis',
-    addBusiness: '+ Tambah Bisnis',
+    addBusiness: 'Tambah Bisnis',
     activeBusiness: 'Aktif',
     archivedBusiness: 'Diarsipkan',
     noActiveBusiness: 'Belum ada bisnis aktif',
