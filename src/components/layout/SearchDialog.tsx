@@ -10,7 +10,6 @@ import {
 } from 'react';
 import { useBusinessContext } from '@/context/BusinessContext';
 import {
-  PieChart,
   CreditCard,
   Building2,
   Search,
@@ -24,7 +23,6 @@ import {
   FileText,
   RefreshCw,
   Upload,
-  MessagesSquare,
   Paperclip,
   Loader2,
 } from 'lucide-react';
@@ -38,6 +36,7 @@ import {
   getAssetConsoleNavItem,
   type NavItem,
 } from '@/lib/navigation';
+import { BusinessIcon, DashboardIcon, LeadsIcon } from '@/lib/navIcons';
 
 type SearchResult = {
   type: 'page' | 'data';
@@ -127,12 +126,12 @@ export function SearchDialog({ open, onClose }: { open: boolean; onClose: () => 
 
   const searchablePages = useMemo(() => {
     const pages: NavItem[] = [
-      { href: '/dashboard', label: t.nav.dashboard, icon: PieChart},
+      { href: '/dashboard', label: t.nav.dashboard, icon: DashboardIcon },
       ...(isAssetConsoleEnabled(activeBusiness?.business_sector)
         ? [getAssetConsoleNavItem(t.nav)]
         : []),
-      { href: '/leads', label: t.nav.leads, icon: MessagesSquare },
-      { href: '/businesses', label: t.nav.manageBusiness, icon: Building2 },
+      { href: '/leads', label: t.nav.leads, icon: LeadsIcon },
+      { href: '/businesses', label: t.nav.manageBusiness, icon: BusinessIcon },
       // Tidak ada di sidebar (pintunya di halaman Transaksi) — tapi tetap harus
       // bisa ditemukan lewat ⌘K, kalau tidak fitur ini praktis tersembunyi.
       { href: '/transactions/attachments', label: t.attachmentGallery.navLabel, icon: Paperclip },

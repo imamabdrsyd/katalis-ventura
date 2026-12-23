@@ -21,6 +21,7 @@ import {
   MessagesSquare, RefreshCw, Send, Copy, Check, Trash2, ArrowLeft,
   Inbox, Bot, User, UserRound, Sparkles, ChevronDown, Plug, Blocks, Paperclip, Info,
 } from 'lucide-react';
+import { LeadsIcon } from '@/lib/navIcons';
 
 const ALL_CHANNELS = Object.keys(CHANNEL_LABELS) as LeadChannel[];
 const ALL_STATUSES = Object.keys(LEAD_STATUS_LABELS) as LeadStatus[];
@@ -308,7 +309,7 @@ function LeadsPageInner() {
       <div className="mb-6 flex items-start justify-between gap-3">
         <div className="min-w-0">
           <h1 className="text-2xl md:text-3xl font-bold text-gray-900 dark:text-gray-100 flex items-center gap-3">
-            <MessagesSquare className="w-7 h-7 text-indigo-500 dark:text-indigo-400" />
+            <LeadsIcon className="w-7 h-7 text-indigo-500 dark:text-indigo-400" />
             Leads
           </h1>
           <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">

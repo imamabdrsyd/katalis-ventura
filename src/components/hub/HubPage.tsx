@@ -1,10 +1,11 @@
 'use client';
 
 import { useState, type ReactNode } from 'react';
-import { Box, ShoppingCart, CalendarDays, PartyPopper } from 'lucide-react';
+import { ShoppingCart } from 'lucide-react';
 import { useBusinessContext } from '@/context/BusinessContext';
 import { useLanguage } from '@/context/LanguageContext';
 import { supportsEventRegistration } from '@/lib/businessSectors';
+import { CalendarIcon, CatalogIcon, EventsIcon } from '@/lib/navIcons';
 import { Tabs } from '@/components/ui/Tabs';
 import { CatalogPanel } from './CatalogPanel';
 import { AiKnowledgePanel } from './AiKnowledgePanel';
@@ -60,7 +61,7 @@ function HubPageInner({ variant }: { variant: HubVariant }): ReactNode {
   const isEventHub =
     variant === 'calendar' &&
     supportsEventRegistration(activeBusiness?.business_type, activeBusiness?.business_sector);
-  const OperationalIcon = isPos ? ShoppingCart : isEventHub ? PartyPopper : CalendarDays;
+  const OperationalIcon = isPos ? ShoppingCart : isEventHub ? EventsIcon : CalendarIcon;
   const operationalLabel = isPos ? th.tabKasir : isEventHub ? t.events.hubTitle : th.tabKalender;
   // Hub jasa (kalender): tab katalog di-brand "Layanan"/"Services". POS/finance tetap "Katalog".
   const catalogLabel = isPos || isFinance ? th.tabCatalog : th.tabServices;
@@ -69,7 +70,7 @@ function HubPageInner({ variant }: { variant: HubVariant }): ReactNode {
   // Judul + ikon header mengikuti tab aktif (identitas menu tetap di sidebar).
   // Finance selalu di tab catalog (tak ada tab lain), jadi header-nya statis.
   const isCatalog = isFinance || tab === 'catalog';
-  const HeaderIcon = isCatalog ? Box : OperationalIcon;
+  const HeaderIcon = isCatalog ? CatalogIcon : OperationalIcon;
   const title = isCatalog ? catalogLabel : operationalLabel;
   const subtitle = isCatalog
     ? catalogSubtitle
@@ -107,7 +108,7 @@ function HubPageInner({ variant }: { variant: HubVariant }): ReactNode {
               value={tab}
               onChange={setTab}
               tabs={(() => {
-                const catalogTab = { value: 'catalog' as HubTab, label: catalogLabel, icon: <Box className="w-4 h-4" /> };
+                const catalogTab = { value: 'catalog' as HubTab, label: catalogLabel, icon: <CatalogIcon className="w-4 h-4" /> };
                 const operationalTab = {
                   value: 'operational' as HubTab,
                   label: operationalLabel,

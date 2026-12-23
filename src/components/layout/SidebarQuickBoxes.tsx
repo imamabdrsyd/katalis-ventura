@@ -3,8 +3,8 @@
 import { usePathname, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { useBusinessContext } from '@/context/BusinessContext';
-import { Users, Contact, MessagesSquare } from 'lucide-react';
 import { useNavData, getPosNavItem } from '@/lib/navigation';
+import { ContactsIcon, LeadsIcon, MembersIcon } from '@/lib/navIcons';
 
 /**
  * Kotak shortcut paling bawah sidebar: Leads, Point of Sales/Calendar, lalu
@@ -50,7 +50,7 @@ export function SidebarQuickBoxes({
       // Klik badge Leads (ada unread) → buka lead unread terlama otomatis.
       href: activeLeadCount > 0 ? '/leads?openUnread=1' : '/leads',
       label: t.nav.leads,
-      icon: MessagesSquare,
+      icon: LeadsIcon,
       badge: activeLeadCount,
       isActive: startsWith('/leads'),
     },
@@ -62,14 +62,14 @@ export function SidebarQuickBoxes({
           {
             href: `${configHref}?tab=members`,
             label: t.businessConfig.tabMembers,
-            icon: Users,
+            icon: MembersIcon,
             badge: 0,
             isActive: onConfigPage && configTab === 'members',
           },
           {
             href: `${configHref}?tab=contacts`,
             label: t.businessConfig.tabContacts,
-            icon: Contact,
+            icon: ContactsIcon,
             badge: 0,
             isActive: onConfigPage && configTab === 'contacts',
           },

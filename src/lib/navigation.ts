@@ -1,8 +1,6 @@
 import { useMemo } from 'react';
 import {
-  Calculator,
   Scale,
-  ChartNoAxesCombined,
   BookOpen,
   BookOpenCheck,
   ClipboardCheck,
@@ -15,15 +13,20 @@ import {
   FlaskConical,
   Target,
   LineChart,
-  CalendarDays,
-  Store,
-  Box,
-  Gamepad2,
-  PartyPopper,
   Plus,
   LucideIcon,
 } from 'lucide-react';
 import { useLanguage } from '@/context/LanguageContext';
+import {
+  AccountingIcon,
+  AnalyticsIcon,
+  AssetConsoleIcon,
+  CalendarIcon,
+  CatalogIcon,
+  EventsIcon,
+  ReportsIcon,
+  StoreIcon,
+} from '@/lib/navIcons';
 import { isAssetConsoleSector, supportsEventRegistration } from '@/lib/businessSectors';
 
 export type NavItem = {
@@ -80,17 +83,17 @@ export function getPosNavItem(
 ): NavItem {
   if (businessType === 'jasa') {
     if (supportsEventRegistration(businessType, businessSector)) {
-      return { href: '/calendar', label: nav.events, icon: PartyPopper };
+      return { href: '/calendar', label: nav.events, icon: EventsIcon };
     }
-    return { href: '/calendar', label: nav.calendar, icon: CalendarDays };
+    return { href: '/calendar', label: nav.calendar, icon: CalendarIcon };
   }
   if (isAssetConsoleSector(businessSector)) {
-    // Box = ikon yang sama persis dipakai tab Katalog di HubPage — nav
-    // sidebar & tab dalam halaman harus konsisten, bukan Store (ikon toko/POS
+    // CatalogIcon = ikon yang sama persis dipakai tab Katalog di HubPage — nav
+    // sidebar & tab dalam halaman harus konsisten, bukan StoreIcon (ikon toko/POS
     // yang tidak relevan lagi karena hub ini sudah tanpa Cashier).
-    return { href: '/point-of-sales', label: nav.catalog, icon: Box };
+    return { href: '/point-of-sales', label: nav.catalog, icon: CatalogIcon };
   }
-  return { href: '/point-of-sales', label: nav.pointOfSales, icon: Store };
+  return { href: '/point-of-sales', label: nav.pointOfSales, icon: StoreIcon };
 }
 
 /**
@@ -108,7 +111,7 @@ export function getPosNavItem(
 export const isAssetConsoleEnabled = isAssetConsoleSector;
 
 export function getAssetConsoleNavItem(nav: { assetConsole: string }): NavItem {
-  return { href: '/asset-console', label: nav.assetConsole, icon: Gamepad2 };
+  return { href: '/asset-console', label: nav.assetConsole, icon: AssetConsoleIcon };
 }
 
 /**
@@ -132,7 +135,7 @@ export function useNavData() {
       title: t.navHub.accountingTitle,
       subtitle: t.navHub.accountingSubtitle,
       href: '/accounting',
-      icon: Calculator,
+      icon: AccountingIcon,
       cta: { href: '/transactions/journal-entry', label: t.nav.journalEntry, icon: Plus },
       items: [
         { href: '/accounts', label: t.nav.chartOfAccounts, icon: BookOpen, description: t.navHub.desc.chartOfAccounts },
@@ -149,7 +152,7 @@ export function useNavData() {
       title: t.navHub.financialReportsTitle,
       subtitle: t.navHub.financialReportsSubtitle,
       href: '/financial-reports',
-      icon: Scale,
+      icon: ReportsIcon,
       items: [
         { href: '/income-statement', label: t.nav.profitLoss, icon: DollarSign, description: t.navHub.desc.profitLoss },
         { href: '/balance-sheet', label: t.nav.balanceSheet, icon: Scale, description: t.navHub.desc.balanceSheet },
@@ -163,7 +166,7 @@ export function useNavData() {
       title: t.navHub.analyticsTitle,
       subtitle: t.navHub.analyticsSubtitle,
       href: '/analytics',
-      icon: ChartNoAxesCombined,
+      icon: AnalyticsIcon,
       items: [
         { href: '/scenario-modeling', label: t.nav.scenarioModeling, icon: FlaskConical, description: t.navHub.desc.scenarioModeling },
         { href: '/roi-forecast', label: t.nav.budgetForecast, icon: Target, description: t.navHub.desc.budgetForecast },

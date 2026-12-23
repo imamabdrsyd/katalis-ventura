@@ -3,7 +3,8 @@
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Wallet, TrendingUp, Coins, PiggyBank, AlertTriangle, ChevronRight, Info, CandlestickChart, Gamepad2, Link2 } from 'lucide-react';
+import { Wallet, TrendingUp, Coins, PiggyBank, AlertTriangle, ChevronRight, Info, CandlestickChart, Link2 } from 'lucide-react';
+import { AssetConsoleIcon } from '@/lib/navIcons';
 import { useAssetConsole } from '@/hooks/useAssetConsole';
 import { useLanguage } from '@/context/LanguageContext';
 import { formatCurrency } from '@/lib/utils';
@@ -490,7 +491,7 @@ function PageHeader({
     <div className="flex flex-wrap items-start justify-between gap-4">
       <div>
         <h1 className="text-2xl font-bold text-gray-800 dark:text-gray-100 flex items-center gap-3">
-          <Gamepad2 className="w-7 h-7 text-indigo-500 dark:text-indigo-400" aria-hidden />
+          <AssetConsoleIcon className="w-7 h-7 text-indigo-500 dark:text-indigo-400" />
           {title}
         </h1>
         <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">{subtitle}</p>

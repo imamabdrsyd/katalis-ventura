@@ -6,18 +6,11 @@ import Image from 'next/image';
 import { useState, useEffect, Suspense } from 'react';
 import { useBusinessContext } from '@/context/BusinessContext';
 import { useLanguage } from '@/context/LanguageContext';
-import {
-  PieChart,
-  CreditCard,
-  Building2,
-  PanelLeft,
-  Plus,
-  Calendar,
-  Globe,
-} from 'lucide-react';
+import { CreditCard, PanelLeft, Plus, Calendar } from 'lucide-react';
 import { useDialogA11y } from '@/hooks/useDialogA11y';
 import { isManagerRole } from '@/lib/roles';
 import { useNavData, getPosNavItem, isAssetConsoleEnabled, getAssetConsoleNavItem } from '@/lib/navigation';
+import { BusinessIcon, DashboardIcon, SiteContentIcon } from '@/lib/navIcons';
 import { SidebarHubSection } from './SidebarHubSection';
 import { SidebarQuickBoxes } from './SidebarQuickBoxes';
 
@@ -192,7 +185,7 @@ export function Sidebar({
 
           {/* Dashboard — full width, section sama dengan Transactions */}
           {[
-            { href: '/dashboard', label: t.nav.dashboard, icon: PieChart },
+            { href: '/dashboard', label: t.nav.dashboard, icon: DashboardIcon },
           ].map((item) => {
             const Icon = item.icon;
             const isActive = pathname === item.href || pathname.startsWith(item.href + '/');
@@ -229,12 +222,12 @@ export function Sidebar({
             ...(isAssetConsoleEnabled(activeBusiness?.business_sector)
               ? [getAssetConsoleNavItem(t.nav)]
               : []),
-            { href: '/businesses', label: t.nav.manageBusiness, icon: Building2 },
+            { href: '/businesses', label: t.nav.manageBusiness, icon: BusinessIcon },
             // Konten situs publik bukan milik bisnis mana pun — hanya platform
             // admin yang melihatnya. Menyembunyikannya di sini cuma kerapian UI;
             // penjagaan sebenarnya ada di app/(dashboard)/admin/layout.tsx.
             ...(isSuperadmin
-              ? [{ href: '/admin', label: t.nav.siteContent, icon: Globe }]
+              ? [{ href: '/admin', label: t.nav.siteContent, icon: SiteContentIcon }]
               : []),
           ].map((item) => {
             const Icon = item.icon;

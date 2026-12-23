@@ -11,7 +11,8 @@ import { InviteCodeManager } from '@/components/business/InviteCodeManager';
 import { JoinRequestList } from '@/components/business/JoinRequestList';
 import { getBusinessMembers, type BusinessMember } from '@/lib/api/members';
 import Image from 'next/image';
-import { ArrowLeft, UserPlus, Users, Globe, MapPin, Building2, Palette, Heart, Wheat, UtensilsCrossed, Coins, Home, Banknote, LogOut, Blocks, Contact, CalendarDays, Rocket, Pencil, Check, X, Info, FileText, Landmark, MapPinned, MoreVertical, Loader2, Plus, DatabaseBackup } from 'lucide-react';
+import { ArrowLeft, UserPlus, Globe, MapPin, Building2, Palette, Heart, Wheat, UtensilsCrossed, Coins, Home, Banknote, LogOut, Blocks, CalendarDays, Rocket, Pencil, Check, X, Info, FileText, Landmark, MapPinned, MoreVertical, Loader2, Plus, DatabaseBackup } from 'lucide-react';
+import { ContactsIcon, MembersIcon } from '@/lib/navIcons';
 import { formatCurrency, getErrorMessage } from '@/lib/utils';
 import { Modal } from '@/components/ui/Modal';
 import { Tabs } from '@/components/ui/Tabs';
@@ -639,7 +640,7 @@ export default function BusinessMembersPage() {
             {
               value: 'members',
               label: t.businessConfig.tabMembers,
-              icon: <Users className="w-4 h-4" />,
+              icon: <MembersIcon className="w-4 h-4" />,
               badge: !loading ? (
                 <span className="px-1.5 py-0.5 bg-gray-100 dark:bg-gray-600 text-gray-500 dark:text-gray-300 rounded-full text-xs">
                   {members.length}
@@ -649,7 +650,7 @@ export default function BusinessMembersPage() {
             {
               value: 'contacts',
               label: t.businessConfig.tabContacts,
-              icon: <Contact className="w-4 h-4" />,
+              icon: <ContactsIcon className="w-4 h-4" />,
             },
             {
               value: 'omni-channel',

@@ -253,6 +253,12 @@
     @apply w-5 h-5 flex-shrink-0 text-gray-400 dark:text-gray-500 transition-colors duration-200 ease-out;
   }
 
+  /* Cincin & garis di ikon menu (src/lib/navIcons.ts). Selain di sini ikonnya
+     satu warna: judul halaman, tab, dan hasil pencarian bukan tempat aksen. */
+  .nav-icon .nav-icon-accent {
+    @apply stroke-primary-500 dark:stroke-primary-400;
+  }
+
   .nav-item-active,
   .nav-item-active .nav-icon {
     @apply text-primary-500 dark:text-primary-400;

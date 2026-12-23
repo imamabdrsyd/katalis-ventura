@@ -18,7 +18,8 @@ import type { TransactionCategory, Transaction } from '@/types';
 import { RecurringList } from '@/components/transactions/RecurringList';
 import { useRecurringTransactions } from '@/hooks/useRecurringTransactions';
 import { OPEN_QUICK_ADD_EVENT } from '@/components/transactions/FloatingQuickAdd';
-import { Plus, X, Trash2, BookOpen, CreditCard, CheckCircle2, Calculator, Printer, Loader2, Contact as ContactIcon, Receipt, ArrowDownUp, Paperclip, List, GitCommitVertical } from 'lucide-react';
+import { Plus, X, Trash2, BookOpen, CreditCard, CheckCircle2, Calculator, Printer, Loader2, Receipt, ArrowDownUp, Paperclip, List, GitCommitVertical } from 'lucide-react';
+import { ContactsIcon } from '@/lib/navIcons';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useState, useEffect, useCallback, Suspense, useMemo, useId } from 'react';
 import { motion } from 'framer-motion';
@@ -625,9 +626,18 @@ function TransactionsPageInner() {
   // (bukan dihapus: tinggi tombol ikut hitungan 44px di atas) supaya CTA utama
   // satu-satunya yang berbentuk tombol. Padding ringkas & normal sengaja di dua
   // cabang: dua kelas px di breakpoint yang sama tidak bisa diandalkan urutannya.
-  const headerActionClass = `btn-ghost flex min-h-[44px] min-w-[44px] items-center justify-center gap-2 whitespace-nowrap px-3 sm:px-4 md:min-h-0 md:min-w-0 md:border-transparent md:px-3 md:text-gray-600 md:hover:bg-white md:hover:text-gray-800 md:hover:shadow-card md:dark:border-transparent md:dark:text-gray-300 md:dark:hover:bg-gray-800 md:dark:hover:text-gray-100 lg:duration-200 motion-reduce:transition-none ${
+  // Teksnya senada menu sidebar yang diam (medium, abu-abu) dan baru tegas saat
+  // disorot. Yang berubah hanya warnanya: tebal huruf yang ikut berubah menggeser
+  // tombol di sebelahnya.
+  const headerActionClass = `btn-ghost group flex min-h-[44px] min-w-[44px] items-center justify-center gap-2 whitespace-nowrap px-3 sm:px-4 md:min-h-0 md:min-w-0 md:border-transparent md:px-3 md:font-medium md:text-gray-500 md:hover:bg-white md:hover:text-gray-800 md:hover:shadow-card md:dark:border-transparent md:dark:text-gray-400 md:dark:hover:bg-gray-800 md:dark:hover:text-gray-100 lg:duration-200 motion-reduce:transition-none ${
     compactHeader ? 'lg:px-2.5 lg:py-1' : 'min-[1400px]:px-4'
   }`;
+  // my-0.5: ikon setinggi baris teks (20px), jadi tombol ikon-saja sama tinggi
+  // dengan yang berlabel — hitungan 44px di atas bergantung padanya. Ikon lebih
+  // muda dari labelnya hanya selama labelnya tampil (1400px+); sebagai satu-satunya
+  // penanda tombol, gray-400 di latar terang terlalu pudar (2,5:1).
+  const headerActionIconClass =
+    'my-0.5 h-4 w-4 flex-shrink-0 transition-colors min-[1400px]:text-gray-400 min-[1400px]:group-hover:text-gray-600 min-[1400px]:dark:text-gray-500 min-[1400px]:dark:group-hover:text-gray-300';
   const listScrollClass = `${compactTransition} md:max-h-[70vh] ${compactHeader ? 'lg:max-h-[calc(70vh+2.75rem)]' : ''}`;
 
   // Daftar ↔ timeline. Di md+ duduk di baris tab; di HP baris itu sudah penuh,
@@ -682,9 +692,7 @@ function TransactionsPageInner() {
             title={t.attachmentGallery.navLabel}
             aria-label={t.attachmentGallery.navLabel}
           >
-            {/* my-0.5: ikon setinggi baris teks (20px), jadi tombol ikon-saja sama
-                tinggi dengan yang berlabel — hitungan 44px di atas bergantung padanya. */}
-            <Paperclip className="my-0.5 h-4 w-4 flex-shrink-0" />
+            <Paperclip className={headerActionIconClass} />
             <span className="hidden sm:inline md:hidden min-[1400px]:inline">{t.attachmentGallery.navLabel}</span>
           </button>
 
@@ -696,7 +704,7 @@ function TransactionsPageInner() {
                 title={t.transactions.importExcel}
                 aria-label={t.transactions.importExcel}
               >
-                <ArrowDownUp className="my-0.5 h-4 w-4 flex-shrink-0" />
+                <ArrowDownUp className={headerActionIconClass} />
                 <span className="hidden sm:inline md:hidden min-[1400px]:inline">{t.transactions.importExcel}</span>
               </button>
 
@@ -710,7 +718,7 @@ function TransactionsPageInner() {
                 title={t.transactions.journalEntry}
                 aria-label={t.transactions.journalEntry}
               >
-                <BookOpen className="my-0.5 h-4 w-4 flex-shrink-0" aria-hidden="true" />
+                <BookOpen className={headerActionIconClass} aria-hidden="true" />
                 <span className="md:hidden min-[1400px]:inline">{t.transactions.journalEntry}</span>
               </button>
 
@@ -870,7 +878,7 @@ function TransactionsPageInner() {
               className="ml-1 mb-1 flex-shrink-0 inline-flex min-h-[44px] min-w-[44px] items-center justify-center p-2 rounded-lg text-gray-400 dark:text-gray-500 hover:text-indigo-500 dark:hover:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-900/30 transition-colors md:hidden"
               title={t.transactionDetail.manageContacts}
             >
-              <ContactIcon className="w-4 h-4" />
+              <ContactsIcon className="w-4 h-4" />
             </button>
           )}
         </div>
