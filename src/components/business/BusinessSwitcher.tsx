@@ -82,7 +82,7 @@ export function BusinessSwitcher() {
 
   return (
     <>
-      <div className="relative min-w-0 flex-1 md:flex-none" ref={dropdownRef}>
+      <div className="relative min-w-0 flex-1 md:flex-initial" ref={dropdownRef}>
         <button
           onClick={() => setIsOpen((open) => !open)}
           className="flex w-full min-w-0 items-center gap-2 text-gray-800 dark:text-gray-200 hover:text-indigo-500 dark:hover:text-indigo-400 transition-colors"
@@ -109,11 +109,11 @@ export function BusinessSwitcher() {
               )}
             </div>
           )}
-          <span className="min-w-0 truncate font-semibold">
+          <span className="min-w-0 truncate font-semibold" title={activeBusiness?.business_name}>
             {activeBusiness?.business_name || t.nav.selectBusiness}
           </span>
           {businessTypeLabel && (
-            <span className="hidden md:inline-flex flex-shrink-0 text-[10px] font-medium px-1.5 py-0.5 rounded bg-gray-100 dark:bg-gray-700 text-gray-500 dark:text-gray-400 uppercase tracking-wide">
+            <span className="hidden lg:inline-flex flex-shrink-0 text-[10px] font-medium px-1.5 py-0.5 rounded bg-gray-100 dark:bg-gray-700 text-gray-500 dark:text-gray-400 uppercase tracking-wide">
               {businessTypeLabel}
             </span>
           )}

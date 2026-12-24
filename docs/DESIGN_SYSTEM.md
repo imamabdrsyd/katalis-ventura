@@ -3,7 +3,7 @@
 > **Live document** — setiap perubahan pada token, komponen kanonik, atau pattern UI wajib update dokumen ini di sesi yang sama.
 > Source of truth untuk semua keputusan visual di Katalis Ventura (branding: **AXION**).
 >
-> Terakhir diupdate: 24 Desember 2026 (§1.13 ikon menu dua gaya, dipilih di Pengaturan, aksen indigo hanya saat disorot atau aktif; §4.1 teks aksi sekunder lebih halus; §1.11 menu sidebar terangkat saat disorot, `.nav-item`; §1.2 warna nominal: hanya pendapatan yang berwarna; §3.9 sel dipangkas `ClampedText`, arah kas, menu Tag; §4.1 aksi sekunder tanpa kotak di md+); sebelumnya 22 Desember 2026 (§3.13 garis pemisah antar hari di Timeline HP; §4.1 header dengan beberapa aksi; §3.13: panah detail & "pilih semua" hanya menyentuh baris yang tampil); sebelumnya 21 Desember 2026 (§3.13 Timeline transaksi, tampilan kedua di `/transactions`; hari yang sama: §3.12 `FlipCard` — kartu KPI dashboard berputar jadi popup asal angka, sekaligus pengecualian ketiga di §1.11; sebelumnya 5 Desember 2026: §1.11 pengecualian kedua: kartu lipat `SectionCard` beranimasi tinggi 0↔auto; §8.6 pola landing Portofolio — motion sinematik + serif display, pengecualian terdokumentasi dari §8.5.6; sebelumnya 4 Desember 2026: §1.4a palet tipe akun kini satu modul `accountTypeColors.ts`, §3.1 warna track toggle, §4.3 reduced-motion global, §7.1 anti-slop +5 pola; sebelumnya §5 famili neutral tunggal, §6 ambang tap target, §1.12 avatar, §4.6 kartu KPI hero, §8.5.5 varian panel gelap)
+> Terakhir diupdate: 24 Desember 2026 (§4.1 bar atas aplikasi: urutan bagian yang menyusut di layar sempit; §1.13 ikon menu dua gaya, dipilih di Pengaturan, aksen indigo hanya saat disorot atau aktif; §4.1 teks aksi sekunder lebih halus; §1.11 menu sidebar terangkat saat disorot, `.nav-item`; §1.2 warna nominal: hanya pendapatan yang berwarna; §3.9 sel dipangkas `ClampedText`, arah kas, menu Tag; §4.1 aksi sekunder tanpa kotak di md+); sebelumnya 22 Desember 2026 (§3.13 garis pemisah antar hari di Timeline HP; §4.1 header dengan beberapa aksi; §3.13: panah detail & "pilih semua" hanya menyentuh baris yang tampil); sebelumnya 21 Desember 2026 (§3.13 Timeline transaksi, tampilan kedua di `/transactions`; hari yang sama: §3.12 `FlipCard` — kartu KPI dashboard berputar jadi popup asal angka, sekaligus pengecualian ketiga di §1.11; sebelumnya 5 Desember 2026: §1.11 pengecualian kedua: kartu lipat `SectionCard` beranimasi tinggi 0↔auto; §8.6 pola landing Portofolio — motion sinematik + serif display, pengecualian terdokumentasi dari §8.5.6; sebelumnya 4 Desember 2026: §1.4a palet tipe akun kini satu modul `accountTypeColors.ts`, §3.1 warna track toggle, §4.3 reduced-motion global, §7.1 anti-slop +5 pola; sebelumnya §5 famili neutral tunggal, §6 ambang tap target, §1.12 avatar, §4.6 kartu KPI hero, §8.5.5 varian panel gelap)
 
 ---
 
@@ -969,6 +969,19 @@ Struktur standar:
 - **Di HP, jangan ulang CTA "tambah"** yang sudah ada sebagai FAB Entri Cepat di
   `app/(dashboard)/layout.tsx`: tombol header seperti itu `hidden md:flex`.
 - Ukur, jangan menebak: cek 320–1440px di kedua bahasa (label Inggris lebih panjang).
+
+**Bar atas aplikasi** ([`Header.tsx`](../src/components/layout/Header.tsx)). Semua isinya anak langsung
+satu baris flex. Kalau ruangnya kurang, yang mengalah selalu dengan urutan ini:
+1. **Pencarian** menyusut dulu, dari 360px sampai 160px. Di `md` tinggal ikonnya.
+2. Setelah itu **nama bisnis** dipotong (`truncate`, nama lengkapnya di `title`). Label jenis bisnis
+   baru tampil mulai `lg`.
+3. **Nama dan peran user** baru tampil mulai `xl`, paling lebar 160px. Di bawah itu tetap terbaca
+   pembaca layar (`sr-only xl:not-sr-only`).
+
+Entri Cepat, lonceng, dan profil tidak pernah menyusut (`flex-shrink-0`), jadi pintu ke Pengaturan dan
+Keluar selalu terlihat. Elemen baru di bar ini wajib punya aturan yang sama: tidak menyusut, dan jelas
+mulai lebar berapa ia tampil. Uji dengan nama bisnis dan nama user yang panjang, sidebar lebar dan
+diciutkan; dengan nama pendek saja masalahnya tidak kelihatan.
 
 ### 4.2 Empty State
 

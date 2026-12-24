@@ -77,7 +77,7 @@ export function Header({ onMenuClick, onQuickAddClick, isCollapsed }: { onMenuCl
 
   return (
     <>
-      <header className={`fixed top-0 left-0 right-0 h-[calc(4rem+var(--safe-area-top))] pt-[var(--safe-area-top)] bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700 z-30 flex items-center justify-between gap-2 min-w-0 px-4 md:px-6 transition-[left] duration-300 ease-in-out ${isCollapsed ? 'md:left-16' : 'md:left-56'}`}>
+      <header className={`fixed top-0 left-0 right-0 h-[calc(4rem+var(--safe-area-top))] pt-[var(--safe-area-top)] bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700 z-30 flex items-center gap-2 lg:gap-4 min-w-0 px-4 md:px-6 transition-[left] duration-300 ease-in-out ${isCollapsed ? 'md:left-16' : 'md:left-56'}`}>
       {/* Mobile Menu Button — wujud "collapsed" sidebar di HP: saat drawer
           tertutup yang terlihat hanya ikon merek di sini. Tap (atau geser ke
           kanan di layar) membukanya; tap di luar drawer menutupnya lagi. */}
@@ -98,135 +98,135 @@ export function Header({ onMenuClick, onQuickAddClick, isCollapsed }: { onMenuCl
       {/* Business Switcher */}
       <BusinessSwitcher />
 
-      {/* Right Side Actions */}
-      <div className="flex flex-shrink-0 items-center gap-2 md:gap-4">
-        {/* Search */}
+      {/* Search — bagian yang pertama mengalah saat header sesak: menyusut dulu
+          sampai 160px, baru nama bisnis dipotong. Di md tinggal ikonnya. */}
+      <button
+        onClick={() => setIsSearchOpen(true)}
+        aria-label={t.nav.searchPlaceholder}
+        title={t.nav.searchPlaceholder}
+        className="hidden md:flex flex-shrink-0 ml-auto items-center justify-center gap-2 w-9 h-9 lg:flex-1 lg:justify-start lg:min-w-[160px] lg:max-w-[360px] lg:h-auto lg:px-4 lg:py-1.5 text-sm text-gray-500 dark:text-gray-400 bg-gray-50 dark:bg-gray-700/60 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-full transition-colors border border-gray-300 dark:border-gray-600"
+      >
+        <Search className="w-4 h-4 flex-shrink-0" />
+        <span className="hidden lg:block truncate">{t.nav.searchPlaceholder}</span>
+        <kbd className="hidden lg:block flex-shrink-0 ml-auto px-1.5 py-0.5 text-[10px] font-medium text-gray-600 dark:text-gray-300 bg-white dark:bg-gray-800 rounded border border-gray-300 dark:border-gray-500">
+          ⌘K
+        </kbd>
+      </button>
+
+      {/* Quick Entry Button — disembunyikan di /transactions: CTA utama
+          "Tambah Transaksi" di halaman itu membuka form yang sama persis. */}
+      {canManage && activeBusiness && pathname !== '/transactions' && (
         <button
-          onClick={() => setIsSearchOpen(true)}
-          className="hidden md:flex items-center gap-2 px-4 py-1.5 text-sm text-gray-500 dark:text-gray-400 bg-gray-50 dark:bg-gray-700/60 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-full transition-colors border border-gray-300 dark:border-gray-600 min-w-[220px] lg:min-w-[360px]"
+          onClick={onQuickAddClick}
+          className="hidden md:flex flex-shrink-0 btn-outline items-center gap-2 text-gray-500 dark:text-gray-400 border-[1.5px] border-primary-300 dark:border-primary-800 hover:border-primary-500 dark:hover:border-primary-400 hover:text-primary-500 dark:hover:text-primary-400 hover:shadow-md hover:shadow-primary-500/20 dark:hover:shadow-primary-500/15"
         >
-          <Search className="w-4 h-4" />
-          <span>{t.nav.searchPlaceholder}</span>
-          <kbd className="ml-auto px-1.5 py-0.5 text-[10px] font-medium text-gray-600 dark:text-gray-300 bg-white dark:bg-gray-800 rounded border border-gray-300 dark:border-gray-500">
-            ⌘K
-          </kbd>
+          <Zap className="h-4 w-4 text-primary-500 dark:text-primary-400" />
+          {t.nav.quickEntry}
+        </button>
+      )}
+
+      {/* Ikon AI — HP saja. Di HP FAB AI tidak tampil (slot FAB dipakai "+"
+          Entri Cepat), jadi ini pintu masuk panel AI. Ikut preferensi yang
+          sama dengan FAB AI di /settings. */}
+      {activeBusinessId && showAIFab && (
+        <button
+          type="button"
+          onClick={() => window.dispatchEvent(new Event(OPEN_AI_CHAT_EVENT))}
+          aria-label={t.nav.openAI}
+          title={t.nav.openAI}
+          className="md:hidden flex-shrink-0 min-w-[44px] min-h-[44px] -mr-1 flex items-center justify-center rounded-xl text-gray-500 dark:text-gray-400 hover:text-indigo-500 dark:hover:text-indigo-400 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"
+        >
+          <Bot className="w-5 h-5" aria-hidden="true" />
+        </button>
+      )}
+
+      {/* Notification Bell — hanya untuk manager/superadmin */}
+      {canManage && (
+        <div className="flex-shrink-0 -mr-1">
+          <NotificationBell
+            count={pendingCount}
+            leadCountsByBusiness={leadCounts.byBusiness}
+            businesses={businesses}
+            activeBusinessId={activeBusinessId}
+            onSwitchBusiness={setActiveBusiness}
+            href="/businesses"
+            userId={user?.id || ''}
+            onChange={refreshNotifications}
+          />
+        </div>
+      )}
+
+      {/* Profile Dropdown */}
+      <div className="relative flex-shrink-0" ref={profileDropdownRef}>
+        <button
+          onClick={() => setIsProfileDropdownOpen(!isProfileDropdownOpen)}
+          className="flex items-center gap-3 p-1.5 rounded-xl hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors cursor-pointer"
+        >
+          <div className="w-9 h-9 bg-primary-500 rounded-full flex items-center justify-center text-white font-semibold text-sm overflow-hidden shadow-sm ring-1 ring-black/5 dark:ring-white/10">
+            {user?.user_metadata?.avatar_url ? (
+              <Image
+                src={user.user_metadata.avatar_url}
+                alt={userName}
+                width={36}
+                height={36}
+                className="w-full h-full object-cover"
+              />
+            ) : (
+              <span>{userName.charAt(0).toUpperCase()}</span>
+            )}
+          </div>
+          <div className="sr-only xl:not-sr-only text-left">
+            <p className="max-w-[160px] truncate text-sm font-medium text-gray-800 dark:text-gray-200">{userName}</p>
+            {labelRole && (
+              <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-gray-100 dark:bg-gray-700/60 text-gray-700 dark:text-gray-300 ring-1 ring-inset ring-gray-500/20">
+                {roleLabels[labelRole]}
+              </span>
+            )}
+          </div>
+          <ChevronDown className={`w-4 h-4 text-gray-400 dark:text-gray-500 transition-transform ${isProfileDropdownOpen ? 'rotate-180' : ''}`} />
         </button>
 
-        {/* Quick Entry Button — disembunyikan di /transactions: CTA utama
-            "Tambah Transaksi" di halaman itu membuka form yang sama persis. */}
-        {canManage && activeBusiness && pathname !== '/transactions' && (
-          <button
-            onClick={onQuickAddClick}
-            className="hidden md:flex btn-outline items-center gap-2 text-gray-500 dark:text-gray-400 border-[1.5px] border-primary-300 dark:border-primary-800 hover:border-primary-500 dark:hover:border-primary-400 hover:text-primary-500 dark:hover:text-primary-400 hover:shadow-md hover:shadow-primary-500/20 dark:hover:shadow-primary-500/15"
-          >
-            <Zap className="h-4 w-4 text-primary-500 dark:text-primary-400" />
-            {t.nav.quickEntry}
-          </button>
-        )}
-
-        {/* Ikon AI — HP saja. Di HP FAB AI tidak tampil (slot FAB dipakai "+"
-            Entri Cepat), jadi ini pintu masuk panel AI. Ikut preferensi yang
-            sama dengan FAB AI di /settings. */}
-        {activeBusinessId && showAIFab && (
-          <button
-            type="button"
-            onClick={() => window.dispatchEvent(new Event(OPEN_AI_CHAT_EVENT))}
-            aria-label={t.nav.openAI}
-            title={t.nav.openAI}
-            className="md:hidden min-w-[44px] min-h-[44px] -mr-1 flex items-center justify-center rounded-xl text-gray-500 dark:text-gray-400 hover:text-indigo-500 dark:hover:text-indigo-400 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"
-          >
-            <Bot className="w-5 h-5" aria-hidden="true" />
-          </button>
-        )}
-
-        {/* Notification Bell — hanya untuk manager/superadmin */}
-        {canManage && (
-          <div className="-mr-1">
-            <NotificationBell
-              count={pendingCount}
-              leadCountsByBusiness={leadCounts.byBusiness}
-              businesses={businesses}
-              activeBusinessId={activeBusinessId}
-              onSwitchBusiness={setActiveBusiness}
-              href="/businesses"
-              userId={user?.id || ''}
-              onChange={refreshNotifications}
-            />
-          </div>
-        )}
-
-        {/* Profile Dropdown */}
-        <div className="relative" ref={profileDropdownRef}>
-          <button
-            onClick={() => setIsProfileDropdownOpen(!isProfileDropdownOpen)}
-            className="flex items-center gap-3 p-1.5 rounded-xl hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors cursor-pointer"
-          >
-            <div className="w-9 h-9 bg-primary-500 rounded-full flex items-center justify-center text-white font-semibold text-sm overflow-hidden shadow-sm ring-1 ring-black/5 dark:ring-white/10">
-              {user?.user_metadata?.avatar_url ? (
-                <Image
-                  src={user.user_metadata.avatar_url}
-                  alt={userName}
-                  width={36}
-                  height={36}
-                  className="w-full h-full object-cover"
-                />
-              ) : (
-                <span>{userName.charAt(0).toUpperCase()}</span>
-              )}
-            </div>
-            <div className="hidden md:block text-left">
-              <p className="text-sm font-medium text-gray-800 dark:text-gray-200">{userName}</p>
-              {labelRole && (
-                <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-gray-100 dark:bg-gray-700/60 text-gray-700 dark:text-gray-300 ring-1 ring-inset ring-gray-500/20">
-                  {roleLabels[labelRole]}
-                </span>
-              )}
-            </div>
-            <ChevronDown className={`w-4 h-4 text-gray-400 dark:text-gray-500 transition-transform ${isProfileDropdownOpen ? 'rotate-180' : ''}`} />
-          </button>
-
-          {isProfileDropdownOpen && (
-            <>
-              <div className="fixed inset-0 z-40" onClick={() => setIsProfileDropdownOpen(false)} />
-              <div className="absolute top-full right-0 mt-2 w-52 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl shadow-2xl z-50 overflow-hidden py-1">
-                <Link
-                  href="/settings"
-                  onClick={() => setIsProfileDropdownOpen(false)}
-                  className="flex items-center gap-3 px-4 py-2.5 text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
-                >
-                  <Settings className="w-4 h-4" />
-                  {t.nav.settings}
-                </Link>
-                <div className="border-t border-gray-100 dark:border-gray-700 my-1" />
-                {/* Theme Toggle */}
-                <div className="px-4 py-2 flex items-center justify-between">
-                  <ThemeToggle inDropdown />
-                </div>
-                {/* Language Toggle */}
-                <div className="px-4 py-2 flex items-center justify-between">
-                  <Languages className="w-4 h-4 text-gray-400 dark:text-gray-500" />
-                  <SegmentedToggle
-                    value={locale}
-                    onChange={(v) => setLocale(v as 'id' | 'en')}
-                    options={[
-                      { value: 'id', label: 'ID' },
-                      { value: 'en', label: 'EN' },
-                    ]}
-                    ariaLabel={t.nav.language}
-                  />
-                </div>
-                <div className="border-t border-gray-100 dark:border-gray-700 my-1" />
-                <button
-                  onClick={handleLogout}
-                  className="flex items-center gap-3 w-full px-4 py-2.5 text-sm text-red-500 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/30 transition-colors"
-                >
-                  <LogOut className="w-4 h-4" />
-                  {t.nav.logout}
-                </button>
+        {isProfileDropdownOpen && (
+          <>
+            <div className="fixed inset-0 z-40" onClick={() => setIsProfileDropdownOpen(false)} />
+            <div className="absolute top-full right-0 mt-2 w-52 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl shadow-2xl z-50 overflow-hidden py-1">
+              <Link
+                href="/settings"
+                onClick={() => setIsProfileDropdownOpen(false)}
+                className="flex items-center gap-3 px-4 py-2.5 text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
+              >
+                <Settings className="w-4 h-4" />
+                {t.nav.settings}
+              </Link>
+              <div className="border-t border-gray-100 dark:border-gray-700 my-1" />
+              {/* Theme Toggle */}
+              <div className="px-4 py-2 flex items-center justify-between">
+                <ThemeToggle inDropdown />
               </div>
-            </>
-          )}
-        </div>
+              {/* Language Toggle */}
+              <div className="px-4 py-2 flex items-center justify-between">
+                <Languages className="w-4 h-4 text-gray-400 dark:text-gray-500" />
+                <SegmentedToggle
+                  value={locale}
+                  onChange={(v) => setLocale(v as 'id' | 'en')}
+                  options={[
+                    { value: 'id', label: 'ID' },
+                    { value: 'en', label: 'EN' },
+                  ]}
+                  ariaLabel={t.nav.language}
+                />
+              </div>
+              <div className="border-t border-gray-100 dark:border-gray-700 my-1" />
+              <button
+                onClick={handleLogout}
+                className="flex items-center gap-3 w-full px-4 py-2.5 text-sm text-red-500 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/30 transition-colors"
+              >
+                <LogOut className="w-4 h-4" />
+                {t.nav.logout}
+              </button>
+            </div>
+          </>
+        )}
       </div>
     </header>
 
