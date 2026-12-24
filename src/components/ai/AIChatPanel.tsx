@@ -7,6 +7,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { X, Send, User, Loader2, RotateCcw, MessageSquare, PlusCircle, Check, Paperclip, FileSpreadsheet, Brain, ChevronRight, ChevronDown, ExternalLink, Zap } from 'lucide-react';
 import { formatCurrency } from '@/lib/utils';
 import { parseExcelFile, parseExcelRaw, applyColumnMapping, validateFile, type ColumnMapping } from '@/lib/import/excelParser';
+import { parseImportAmount } from '@/lib/import/importAmount';
 import { parseImportDate } from '@/lib/import/importDate';
 import { validateRowsSmart } from '@/lib/import/excelValidator';
 import { smartResolveTransaction } from '@/lib/import/smartResolver';
@@ -23,47 +24,6 @@ import { todayLocal, toLocalDateString } from '@/lib/utils/date';
 import { toast } from 'sonner';
 
 type ChatMode = 'ask' | 'record';
-
-/**
- * Parse nominal uang dari berbagai format tanpa keliru memotong digit.
- * Mendukung:
- * - Indonesia: "1.234.567" (titik=ribuan) → 1234567 · "1.234.567,89" → 1234567.89
- * - Internasional: "$1,234.56" (koma=ribuan, titik=desimal) → 1234.56
- * - Plain: 1234567 / "1234567" → 1234567
- * Heuristik: pemisah yang muncul TERAKHIR & diikuti 1-2 digit = desimal; sisanya ribuan.
- */
-function sanitizeAmountFlexible(value: number | string): number {
-  if (typeof value === 'number') return value;
-  let s = String(value).trim();
-  if (!s) return NaN;
-
-  // Buang simbol mata uang & spasi, simpan digit, titik, koma, minus.
-  s = s.replace(/[^\d.,-]/g, '');
-  if (!s) return NaN;
-
-  const lastDot = s.lastIndexOf('.');
-  const lastComma = s.lastIndexOf(',');
-
-  if (lastDot === -1 && lastComma === -1) {
-    return parseFloat(s);
-  }
-
-  // Pemisah desimal = yang posisinya paling akhir.
-  const decimalSep = lastComma > lastDot ? ',' : '.';
-  const thousandSep = decimalSep === ',' ? '.' : ',';
-
-  // Buang semua pemisah ribuan, ubah desimal jadi titik.
-  const cleaned = s
-    .split(thousandSep).join('')
-    .replace(decimalSep, '.');
-
-  // Kalau "desimal" ternyata >2 digit, kemungkinan itu ribuan (mis. "1.234" Indonesia).
-  const decimalPart = cleaned.split('.')[1];
-  if (decimalPart && decimalPart.length > 2) {
-    return parseFloat(cleaned.replace('.', ''));
-  }
-  return parseFloat(cleaned);
-}
 
 /**
  * Konversi berbagai format tanggal → ISO "YYYY-MM-DD" (format wajib server).
@@ -849,7 +809,7 @@ export function AIChatPanel({ isOpen, onClose, businessId, businessName, onQuick
         const debit = accByCode.get(resolved.debit_account_code);
         const credit = accByCode.get(resolved.credit_account_code);
         if (!debit || !credit || debit.id === credit.id) continue;
-        const amountNum = sanitizeAmountFlexible(tx.amount);
+        const amountNum = parseImportAmount(tx.amount);
         if (!Number.isFinite(amountNum) || amountNum <= 0) continue;
 
         ready.push({
@@ -981,7 +941,7 @@ export function AIChatPanel({ isOpen, onClose, businessId, businessName, onQuick
           if (!debit || !credit || debit.id === credit.id) continue;
 
           // Sanitize amount: handle format Indonesia (1.234.567) & internasional ($1,234.56)
-          const amountNum = sanitizeAmountFlexible(r.amount);
+          const amountNum = parseImportAmount(r.amount);
           if (!Number.isFinite(amountNum) || amountNum <= 0) continue;
 
           // Normalisasi tanggal → ISO (server WAJIB YYYY-MM-DD). Yang ambigu dibaca
@@ -1106,7 +1066,7 @@ export function AIChatPanel({ isOpen, onClose, businessId, businessName, onQuick
 
       const ocr = json.data as OcrResult;
       const p = ocr.parsed;
-      const amountNum = sanitizeAmountFlexible(p.total ?? 0);
+      const amountNum = parseImportAmount(p.total ?? 0);
 
       if (!Number.isFinite(amountNum) || amountNum <= 0) {
         setMessages(prev => {

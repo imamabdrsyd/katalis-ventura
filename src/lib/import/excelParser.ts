@@ -1,4 +1,5 @@
 import * as XLSX from 'xlsx';
+import { parseImportAmount } from './importAmount';
 import { serialToIsoDate } from './importDate';
 import { ParsedRow, ImportMode } from './types';
 
@@ -9,14 +10,27 @@ function isDateFormat(format: unknown): boolean {
 }
 
 /**
+ * Teks yang tampil di sel angka Excel bisa salah dibaca kembali: 1,125 tampil
+ * "1.125", dan 1234567 bisa tampil "1.23E+06". Hanya untuk sel seperti itu teksnya
+ * diganti nilai aslinya. Selisih sampai 0,5 berarti selnya cuma menyembunyikan
+ * desimal, jadi angka yang tampil tetap dipakai.
+ */
+function unambiguousNumberText(text: string | undefined, value: number): string | undefined {
+  if (!text || !/[.,]|\de[+-]?\d/i.test(text) || /[:%]/.test(text)) return text;
+  if (Math.abs(parseImportAmount(text) - value) <= 0.5) return text;
+  // Nol tambahan supaya tiga angka desimal tidak terbaca sebagai ribuan
+  return String(value).replace(/(\.\d{3})$/, '$10');
+}
+
+/**
  * Isi sheet pertama, tiap sel sebagai teks yang tampil di file, kecuali tanggal.
  *
  * Teks tanggal dari library tidak bisa dipercaya: di Excel ikut format selnya
  * ("1/5/26" untuk 5 Januari), sedangkan di CSV dan tabel HTML library menebak
  * sendiri dengan urutan Amerika. Jadi tanggal Excel diambil dari nilai selnya, dan
  * untuk CSV/HTML file dibaca sekali lagi apa adanya (`raw`) untuk teks aslinya.
- * Sel selain tanggal tidak boleh ikut `raw`: nominal "1,500,000.00" di tabel HTML
- * sudah dijadikan angka oleh library.
+ * Angka di CSV/HTML juga memakai teks aslinya, karena library membaca "1.500"
+ * sebagai satu setengah.
  */
 function readFirstSheet(data: string | ArrayBuffer): Record<string, any>[] {
   const workbook = XLSX.read(data, { type: 'array', cellNF: true });
@@ -26,9 +40,11 @@ function readFirstSheet(data: string | ArrayBuffer): Record<string, any>[] {
   const date1904 = Boolean(workbook.Workbook?.WBProps?.date1904);
 
   for (const [address, cell] of Object.entries(worksheet)) {
-    if (address.startsWith('!') || cell.t !== 'n' || !isDateFormat(cell.z)) continue;
+    if (address.startsWith('!') || cell.t !== 'n') continue;
     const source = written[address];
-    cell.w = source.t === 's' ? source.v : serialToIsoDate(cell.v, date1904) ?? cell.w;
+    if (source.t === 's') cell.w = source.v;
+    else if (isDateFormat(cell.z)) cell.w = serialToIsoDate(cell.v, date1904) ?? cell.w;
+    else cell.w = unambiguousNumberText(cell.w, cell.v);
   }
 
   return XLSX.utils.sheet_to_json(worksheet, {

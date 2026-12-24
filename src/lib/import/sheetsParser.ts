@@ -17,10 +17,9 @@ import type { ParsedRow } from './types';
  * Satu sel dari Sheets API dengan `valueRenderOption=UNFORMATTED_VALUE`.
  *
  * PENTING — kenapa UNFORMATTED_VALUE, bukan FORMATTED_VALUE:
- * `sanitizeAmount` di `excelValidator.ts` membuang koma DULU lalu membuang
- * semua titik, sehingga string berformat Indonesia "1.500.000,50" berubah
- * jadi 150000050 (salah 100×). Dengan UNFORMATTED_VALUE, angka datang sebagai
- * `number` asli dan `sanitizeAmount` langsung short-circuit di baris pertama.
+ * teks "1.500" bisa berarti seribu lima ratus atau satu setengah. Dengan
+ * UNFORMATTED_VALUE, angka datang sebagai `number` asli dan `parseImportAmount`
+ * di `importAmount.ts` memakainya apa adanya.
  * Tanggal ikut datang sebagai serial number, dan `parseImportDate` di
  * `importDate.ts` sudah menanganinya dengan epoch 1899-12-30 yang sama.
  */

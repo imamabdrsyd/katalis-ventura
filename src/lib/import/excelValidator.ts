@@ -1,6 +1,7 @@
 import { TransactionCategory, Account } from '@/types';
 import { toLocalDateString } from '@/lib/utils/date';
 import { ParsedRow, RowValidation, ValidationError, ValidationResult } from './types';
+import { parseImportAmount } from './importAmount';
 import { parseImportDate } from './importDate';
 
 const VALID_CATEGORIES: TransactionCategory[] = ['EARN', 'OPEX', 'VAR', 'CAPEX', 'TAX', 'FIN'];
@@ -241,7 +242,7 @@ function validateAmountField(value: any, row: number): ValidationError | null {
   }
 
   // Try to parse the amount (handle currency formatting)
-  const amount = sanitizeAmount(value);
+  const amount = parseImportAmount(value);
 
   if (isNaN(amount)) {
     return {
@@ -350,22 +351,6 @@ export function suggestCategory(input: string): string | undefined {
 
   const normalized = input.toLowerCase().trim();
   return suggestions[normalized];
-}
-
-/**
- * Sanitize amount (remove currency symbols and formatting)
- */
-export function sanitizeAmount(value: any): number {
-  if (typeof value === 'number') {
-    return value;
-  }
-
-  // Remove currency symbols and formatting
-  const cleaned = String(value)
-    .replace(/[Rp$€£¥,\s]/g, '') // Remove currency symbols and commas
-    .replace(/\./g, ''); // Remove thousand separators (for Indonesian format)
-
-  return parseFloat(cleaned);
 }
 
 /**

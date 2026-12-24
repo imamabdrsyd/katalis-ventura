@@ -6,7 +6,8 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import * as XLSX from 'xlsx';
 import { parseExcelFile, parseExcelRaw } from '@/lib/import/excelParser';
-import { sanitizeAmount, validateRowsSmart } from '@/lib/import/excelValidator';
+import { validateRowsSmart } from '@/lib/import/excelValidator';
+import { parseImportAmount } from '@/lib/import/importAmount';
 import { detectDateOrder, normalizeRowDates, parseImportDate } from '@/lib/import/importDate';
 import { parseSheetValues } from '@/lib/import/sheetsParser';
 
@@ -148,7 +149,7 @@ describe('kolom selain tanggal tidak berubah', () => {
     const cells = (...values: string[]) => `<tr>${values.map((value) => `<td>${value}</td>`).join('')}</tr>`;
     const html = `<html><body><table>${cells(...HEADERS)}${cells('05/01/2026', 'Sewa', '1,500,000.00')}${cells('15/01/2026', 'Gaji', '2.000.000')}</table></body></html>`;
     const rows = normalizeRowDates(await parseExcelFile(new File([html], 'mutasi.xls')));
-    expect(rows.map((row) => [row.date, sanitizeAmount(row.amount)])).toEqual([
+    expect(rows.map((row) => [row.date, parseImportAmount(row.amount)])).toEqual([
       ['2026-01-05', 1_500_000],
       ['2026-01-15', 2_000_000],
     ]);

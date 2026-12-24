@@ -23,8 +23,8 @@ describe('parseSheetValues', () => {
   });
 
   it('mempertahankan angka sebagai number (bukan string berformat)', () => {
-    // Ini alasan kita memakai valueRenderOption=UNFORMATTED_VALUE: string
-    // "1.500.000,50" akan dirusak oleh sanitizeAmount jadi 150000050.
+    // Ini alasan kita memakai valueRenderOption=UNFORMATTED_VALUE: teks
+    // "1.500" bisa berarti seribu lima ratus atau satu setengah.
     const values: SheetCell[][] = [
       ['Tanggal', 'Deskripsi', 'Nominal'],
       ['2026-02-01', 'Penjualan', 1500000.5],

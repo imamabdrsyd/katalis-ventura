@@ -9,7 +9,8 @@ import { ChannelImportTab } from '@/components/agent/ChannelImportTab';
 import { Tabs } from '@/components/ui/Tabs';
 import { parseExcelFile, validateFile, detectImportMode } from '@/lib/import/excelParser';
 import { normalizeRowDates } from '@/lib/import/importDate';
-import { validateRows, validateRowsSmart, sanitizeAmount, sanitizeText } from '@/lib/import/excelValidator';
+import { validateRows, validateRowsSmart, sanitizeText } from '@/lib/import/excelValidator';
+import { parseImportAmount } from '@/lib/import/importAmount';
 import { downloadTemplate, downloadSmartTemplate, downloadErrorReport } from '@/lib/import/templateGenerator';
 import { smartResolveTransaction } from '@/lib/import/smartResolver';
 import { createTransactionsBulk, type TransactionInsert } from '@/lib/api/transactions';
@@ -376,7 +377,7 @@ export default function TransactionImportModal({
           category: (row.category || 'OPEX').toUpperCase().trim() as TransactionCategory,
           name: sanitizeText(String(row.name || row.description.slice(0, 50))),
           description: sanitizeText(String(row.description)),
-          amount: sanitizeAmount(row.amount),
+          amount: parseImportAmount(row.amount),
           account: isDoubleEntry ? (debitAccount?.account_name || '') : '',
         };
 
@@ -391,8 +392,8 @@ export default function TransactionImportModal({
         }
 
         // Build unit_breakdown meta when qty + unit_price are present
-        const qty = row.qty !== undefined && row.qty !== '' ? sanitizeAmount(row.qty) : null;
-        const unitPrice = row.unit_price !== undefined && row.unit_price !== '' ? sanitizeAmount(row.unit_price) : null;
+        const qty = row.qty !== undefined && row.qty !== '' ? parseImportAmount(row.qty) : null;
+        const unitPrice = row.unit_price !== undefined && row.unit_price !== '' ? parseImportAmount(row.unit_price) : null;
         if (qty && unitPrice) {
           transaction.meta = {
             unit_breakdown: {
@@ -529,7 +530,7 @@ export default function TransactionImportModal({
           category: row.data.category.toUpperCase().trim() as TransactionCategory,
           name: sanitizeText(String(row.data.name)),
           description: sanitizeText(String(row.data.description)),
-          amount: sanitizeAmount(row.data.amount),
+          amount: parseImportAmount(row.data.amount),
           account: sanitizeText(String(row.data.account)),
         };
 
@@ -933,10 +934,10 @@ export default function TransactionImportModal({
                               </div>
                             </td>
                             <td className="px-3 py-2 text-right text-gray-900 dark:text-gray-100 whitespace-nowrap font-medium">
-                              {formatCurrency(sanitizeAmount(row.amount))}
+                              {formatCurrency(parseImportAmount(row.amount))}
                               {row.qty && row.unit_price && (
                                 <div className="text-[10px] text-gray-400 dark:text-gray-500 font-normal mt-0.5">
-                                  {String(row.qty)} × {formatCurrency(sanitizeAmount(row.unit_price))}
+                                  {String(row.qty)} × {formatCurrency(parseImportAmount(row.unit_price))}
                                 </div>
                               )}
                             </td>
@@ -1115,7 +1116,7 @@ export default function TransactionImportModal({
                                 <td className="px-4 py-2 text-gray-900 dark:text-gray-100">{row.data.name}</td>
                                 <td className="px-4 py-2 text-gray-900 dark:text-gray-100">{row.data.description}</td>
                                 <td className="px-4 py-2 text-right text-gray-900 dark:text-gray-100">
-                                  {sanitizeAmount(row.data.amount).toLocaleString('id-ID')}
+                                  {parseImportAmount(row.data.amount).toLocaleString('id-ID')}
                                 </td>
                                 <td className="px-4 py-2 text-gray-900 dark:text-gray-100">{row.data.account}</td>
                                 {showDoubleEntry && (
