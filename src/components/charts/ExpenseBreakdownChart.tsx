@@ -57,7 +57,7 @@ export default function ExpenseBreakdownChart({
   const activePeriodLabel = periodLabel
     ?? (selectedMonth === null
       ? `${selectedYear}`
-      : new Intl.DateTimeFormat('id-ID', { month: 'long', year: 'numeric' }).format(new Date(selectedYear, selectedMonth, 1)));
+      : `${t.dashboard.months[selectedMonth]} ${selectedYear}`);
 
   const allExpenseData = useMemo(() => {
     const expenseMap = new Map<string, number>();

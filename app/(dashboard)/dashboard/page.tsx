@@ -20,6 +20,7 @@ import { TransactionDetailModal } from '@/components/transactions/TransactionDet
 import { amountToneClass } from '@/components/transactions/RowBadges';
 import { isTradeReceivableTransaction, isSettled, isSettlementEntry, getOutstandingAmount } from '@/lib/accounting/guidance/receivableSettlement';
 import type { Transaction } from '@/types';
+import type { Locale } from '@/lib/i18n/types';
 import { buildMonthlyProfitAndLossSeries } from '@/lib/monitoring';
 import { lastDayOfMonthLocal } from '@/lib/utils/date';
 
@@ -79,7 +80,7 @@ function DeltaBadge({ value, title }: { value: number; title: string }) {
   );
 }
 
-function formatRelativeTime(createdAt: string, txDate: string): string {
+function formatRelativeTime(createdAt: string, txDate: string, locale: Locale): string {
   const now = new Date();
   const created = new Date(createdAt);
   const diffMs = now.getTime() - created.getTime();
@@ -94,7 +95,7 @@ function formatRelativeTime(createdAt: string, txDate: string): string {
   if (diffHour < 24) return `${diffHour}h ago`;
   if (diffDay < 7) return `${diffDay}d ago`;
   if (diffWeek === 1) return `${diffWeek}w ago`;
-  return formatDateShort(txDate);
+  return formatDateShort(txDate, locale);
 }
 
 export default function DashboardPage() {
@@ -112,7 +113,7 @@ export default function DashboardPage() {
   } = useDashboard();
 
   const router = useRouter();
-  const { t } = useLanguage();
+  const { t, locale } = useLanguage();
   const shouldReduceMotion = useReducedMotion();
   const monthPillId = useId();
 
@@ -997,7 +998,7 @@ export default function DashboardPage() {
                           muat di layar telepon dan memaksa tabel geser mendatar.
                           Isinya dipindah jadi baris kecil di kolom deskripsi. */}
                       <td className="hidden sm:table-cell py-3 pr-4 text-sm text-gray-500 dark:text-gray-400 whitespace-nowrap">
-                        {formatRelativeTime(transaction.created_at, transaction.date)}
+                        {formatRelativeTime(transaction.created_at, transaction.date, locale)}
                       </td>
                       <td className="py-3 pr-3 md:pr-4 max-w-[150px] sm:max-w-[220px]">
                         <div className="truncate text-sm font-medium text-gray-800 dark:text-gray-200">
@@ -1009,7 +1010,7 @@ export default function DashboardPage() {
                           </div>
                         )}
                         <div className="mt-0.5 truncate text-xs text-gray-400 dark:text-gray-500 sm:hidden">
-                          {formatRelativeTime(transaction.created_at, transaction.date)}
+                          {formatRelativeTime(transaction.created_at, transaction.date, locale)}
                         </div>
                       </td>
                       <td className="py-3 pr-3 md:pr-4">

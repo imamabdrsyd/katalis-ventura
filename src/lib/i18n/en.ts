@@ -1839,6 +1839,8 @@ export const en: Translations = {
     totalCredit: 'Total Credit',
     closingBalance: 'Closing Balance',
     openingBalance: 'Opening Period Balance',
+    asOf: 'As of {date}',
+    periodRange: 'Period: {start} — {end}',
     entries: '{n} entries',
     legacyNotice: '{n} legacy transactions are not displayed here because they don\'t use the double-entry system. These transactions are still included in financial reports.',
     sortNewest: 'Newest',

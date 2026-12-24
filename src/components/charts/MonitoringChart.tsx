@@ -44,7 +44,7 @@ interface MonitoringChartProps {
 }
 
 export default function MonitoringChart({ transactions, loading = false, selectedYear }: MonitoringChartProps) {
-  const { t } = useLanguage();
+  const { t, locale } = useLanguage();
   const tc = t.charts;
   const [period, setPeriod] = useState<MonitoringPeriod>('monthly');
   const [interval, setInterval] = useState<MonitoringInterval>('1m');
@@ -55,8 +55,8 @@ export default function MonitoringChart({ transactions, loading = false, selecte
   }, [period]);
 
   const chartDataPoints = useMemo(
-    () => buildMonitoringDataPoints({ transactions, period, interval, selectedYear }),
-    [transactions, period, interval, selectedYear]
+    () => buildMonitoringDataPoints({ transactions, period, interval, selectedYear, locale }),
+    [transactions, period, interval, selectedYear, locale]
   );
 
   const pointRadius = chartDataPoints.length > 30 ? 3 : 6;

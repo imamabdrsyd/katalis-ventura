@@ -13,7 +13,7 @@ export function formatNumber(num: number): string {
 
 // Formatter tanggal di bawah tetap bahasa Indonesia bila `locale` tidak diberikan:
 // banyak pemanggil (laporan, PDF) belum mengirim bahasa aktif.
-const intlLocale = (locale: Locale) => (locale === 'id' ? 'id-ID' : 'en-US');
+export const intlLocale = (locale: Locale) => (locale === 'id' ? 'id-ID' : 'en-US');
 
 // "20 Desember 2026" / "December 20, 2026"
 export function formatDate(date: string | Date, locale: Locale = 'id'): string {

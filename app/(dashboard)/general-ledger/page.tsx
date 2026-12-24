@@ -38,7 +38,7 @@ function GeneralLedgerPageInner() {
     filteredTransactions,
   } = useGeneralLedger();
 
-  const { t } = useLanguage();
+  const { t, locale } = useLanguage();
   const [viewTransaction, setViewTransaction] = useState<Transaction | null>(null);
   // Entries selalu dihitung ascending (perlu running balance kronologis) —
   // 'desc' hanya membalik urutan TAMPILAN, saldo per baris tidak dihitung ulang.
@@ -343,8 +343,10 @@ function GeneralLedgerPageInner() {
                     </h2>
                     <p className="text-xs text-gray-400 dark:text-gray-500 mt-0.5">
                       {isAllTime
-                        ? `As of ${formatDateShort(todayLocal())}`
-                        : `Periode: ${startDate ? formatDateShort(startDate) : '—'} — ${endDate ? formatDateShort(endDate) : '—'}`
+                        ? t.generalLedger.asOf.replace('{date}', formatDateShort(todayLocal(), locale))
+                        : t.generalLedger.periodRange
+                            .replace('{start}', startDate ? formatDateShort(startDate, locale) : '—')
+                            .replace('{end}', endDate ? formatDateShort(endDate, locale) : '—')
                       }
                     </p>
                   </div>
@@ -448,7 +450,7 @@ function GeneralLedgerPageInner() {
                             className="hover:bg-gray-50 dark:hover:bg-gray-700/30 transition-colors cursor-pointer"
                           >
                             <td className="py-2.5 px-3 text-sm text-gray-500 dark:text-gray-400 whitespace-nowrap">
-                              {formatDateShort(entry.date)}
+                              {formatDateShort(entry.date, locale)}
                             </td>
                             <td className="py-2.5 px-3 text-sm text-gray-800 dark:text-gray-200 max-w-[200px]">
                               <p className="truncate font-medium">{entry.description}</p>

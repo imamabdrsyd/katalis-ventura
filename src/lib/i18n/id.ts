@@ -1851,6 +1851,8 @@ export const id = {
     totalCredit: 'Total Kredit',
     closingBalance: 'Saldo Akhir',
     openingBalance: 'Saldo Awal Periode',
+    asOf: 'Per {date}',
+    periodRange: 'Periode: {start} — {end}',
     entries: '{n} entri',
     legacyNotice: '{n} transaksi lama tidak ditampilkan di sini karena tidak menggunakan sistem double-entry. Transaksi tersebut tetap dihitung di laporan keuangan.',
     sortNewest: 'Terbaru',

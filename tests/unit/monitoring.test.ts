@@ -1,5 +1,10 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { buildMonitoringDataPoints, buildMonthlyProfitAndLossSeries } from '@/lib/monitoring';
+import {
+  buildMonitoringDataPoints,
+  buildMonthlyProfitAndLossSeries,
+  type MonitoringInterval,
+} from '@/lib/monitoring';
+import type { Locale } from '@/lib/i18n/types';
 import { ACC, doubleEntryTxn, multiLineTxn, resetSeq } from './fixtures';
 
 beforeEach(resetSeq);
@@ -31,6 +36,7 @@ describe('monitoring data aggregation', () => {
       period: 'monthly',
       interval: '1m',
       selectedYear: 2026,
+      locale: 'id',
     });
 
     expect(points).toEqual([
@@ -70,6 +76,7 @@ describe('monitoring data aggregation', () => {
       period: 'monthly',
       interval: '1m',
       selectedYear: 2026,
+      locale: 'id',
     });
 
     expect(point.expense).toBe(500_000);
@@ -94,9 +101,29 @@ describe('monitoring data aggregation', () => {
       period: 'monthly',
       interval: '1m',
       selectedYear: 2099,
+      locale: 'id',
     });
 
-    expect(points).toEqual([{ label: 'Dec', earning: 1_358_379, expense: 233_709 }]);
+    expect(points).toEqual([{ label: 'Des', earning: 1_358_379, expense: 233_709 }]);
+  });
+
+  it('writes month labels in the active language', () => {
+    // Bulan yang namanya beda di kedua bahasa. Tengah bulan, supaya bulannya sama di
+    // zona waktu mana pun ('YYYY-MM-DD' dibaca sebagai UTC).
+    const transactions = ['2026-05-15', '2026-10-15', '2026-12-15'].map((date) =>
+      doubleEntryTxn({ date, category: 'EARN', amount: 100_000, debit: ACC.kas, credit: ACC.revenue })
+    );
+    const labels = (locale: Locale, interval: MonitoringInterval) =>
+      buildMonitoringDataPoints({ transactions, period: 'monthly', interval, selectedYear: 2026, locale })
+        .map((point) => point.label);
+
+    expect(labels('id', '1m')).toEqual(['Mei', 'Okt', 'Des']);
+    expect(labels('en', '1m')).toEqual(['May', 'Oct', 'Dec']);
+
+    for (const interval of ['1d', '3d', '1w'] as const) {
+      expect(labels('id', interval)[2]).toMatch(/^\d+ Des$/);
+      expect(labels('en', interval)[2]).toMatch(/^Dec \d+$/);
+    }
   });
 
   it('keeps dashboard monthly sparklines consistent with multi-line revenue', () => {

@@ -1,5 +1,7 @@
 import type { Transaction } from '@/types';
 import { calculateFinancialSummary } from '@/lib/calculations';
+import { intlLocale } from '@/lib/utils';
+import type { Locale } from '@/lib/i18n/types';
 
 export type MonitoringPeriod = 'monthly' | 'yearly';
 export type MonitoringInterval = '1m' | '1d' | '3d' | '1w';
@@ -16,8 +18,6 @@ export interface MonthlyProfitAndLossSeries {
   netProfit: number[];
 }
 
-const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-
 function dayOfYear(date: Date, yearStart: Date): number {
   return Math.floor((date.getTime() - yearStart.getTime()) / (1000 * 60 * 60 * 24));
 }
@@ -31,14 +31,23 @@ export function buildMonitoringDataPoints({
   period,
   interval,
   selectedYear,
+  locale,
 }: {
   transactions: Transaction[];
   period: MonitoringPeriod;
   interval: MonitoringInterval;
   selectedYear: number;
+  /** Bahasa aktif — menentukan nama bulan di label sumbu X. */
+  locale: Locale;
 }): MonitoringDataPoint[] {
   const buckets = new Map<string, { label: string; transactions: Transaction[] }>();
   const yearStart = new Date(selectedYear, 0, 1);
+  // "Des" / "Dec", atau "24 Des" / "Dec 24". Dibuat sekali: membuat formatter per
+  // transaksi terasa lambat di ledger besar.
+  const labelFormat = new Intl.DateTimeFormat(
+    intlLocale(locale),
+    interval === '1m' ? { month: 'short' } : { day: 'numeric', month: 'short' }
+  );
 
   for (const transaction of transactions) {
     const date = new Date(transaction.date);
@@ -54,20 +63,20 @@ export function buildMonitoringDataPoints({
       if (interval === '1m') {
         const month = date.getMonth();
         key = `${selectedYear}-${String(month).padStart(2, '0')}`;
-        label = MONTH_NAMES[month];
+        label = labelFormat.format(date);
       } else if (interval === '1d') {
         key = transaction.date;
-        label = `${date.getDate()} ${MONTH_NAMES[date.getMonth()]}`;
+        label = labelFormat.format(date);
       } else if (interval === '3d') {
         const blockIndex = Math.floor(day / 3);
         key = `${selectedYear}-3d-${String(blockIndex).padStart(3, '0')}`;
         const blockStart = new Date(yearStart.getTime() + blockIndex * 3 * 24 * 60 * 60 * 1000);
-        label = `${blockStart.getDate()} ${MONTH_NAMES[blockStart.getMonth()]}`;
+        label = labelFormat.format(blockStart);
       } else {
         const weekIndex = Math.floor(day / 7);
         key = `${selectedYear}-1w-${String(weekIndex).padStart(3, '0')}`;
         const weekStart = new Date(yearStart.getTime() + weekIndex * 7 * 24 * 60 * 60 * 1000);
-        label = `${weekStart.getDate()} ${MONTH_NAMES[weekStart.getMonth()]}`;
+        label = labelFormat.format(weekStart);
       }
     } else {
       key = `${date.getFullYear()}`;
