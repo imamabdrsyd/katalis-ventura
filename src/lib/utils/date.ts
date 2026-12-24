@@ -23,13 +23,18 @@ export function todayLocal(): string {
 // WIB = UTC+7, tanpa daylight saving
 const WIB_OFFSET_MS = 7 * 60 * 60 * 1000;
 
+/** Tanggal di WIB untuk suatu saat (mis. waktu order dari marketplace), untuk kode SERVER. */
+export function toWibDateString(date: Date): string {
+  return new Date(date.getTime() + WIB_OFFSET_MS).toISOString().slice(0, 10);
+}
+
 /**
  * Tanggal hari ini di WIB sebagai 'YYYY-MM-DD', untuk kode SERVER (Route
  * Handler, bot Telegram, konteks AI). Server berjalan di UTC dan tidak tahu zona
  * waktu pengguna, jadi semua bisnis memakai WIB. Di browser pakai `todayLocal()`.
  */
 export function todayWib(now: Date = new Date()): string {
-  return new Date(now.getTime() + WIB_OFFSET_MS).toISOString().slice(0, 10);
+  return toWibDateString(now);
 }
 
 /**

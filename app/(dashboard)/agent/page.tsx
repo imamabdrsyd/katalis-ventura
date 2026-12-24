@@ -509,7 +509,7 @@ export default function AgentPage() {
               }
             }
 
-            if (event.type === 'result' && event.data && !event.data.needsAccountConfirmation) {
+            if (event.type === 'result' && event.data) {
               updateRun(runId, {
                 result: {
                   inserted: event.data.inserted ?? 0,

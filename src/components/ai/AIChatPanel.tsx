@@ -7,6 +7,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { X, Send, User, Loader2, RotateCcw, MessageSquare, PlusCircle, Check, Paperclip, FileSpreadsheet, Brain, ChevronRight, ChevronDown, ExternalLink, Zap } from 'lucide-react';
 import { formatCurrency } from '@/lib/utils';
 import { parseExcelFile, parseExcelRaw, applyColumnMapping, validateFile, type ColumnMapping } from '@/lib/import/excelParser';
+import { parseImportDate } from '@/lib/import/importDate';
 import { validateRowsSmart } from '@/lib/import/excelValidator';
 import { smartResolveTransaction } from '@/lib/import/smartResolver';
 import { getAccounts } from '@/lib/api/accounts';
@@ -983,9 +984,9 @@ export function AIChatPanel({ isOpen, onClose, businessId, businessName, onQuick
           const amountNum = sanitizeAmountFlexible(r.amount);
           if (!Number.isFinite(amountNum) || amountNum <= 0) continue;
 
-          // Normalisasi tanggal → ISO (server WAJIB YYYY-MM-DD). File asing
-          // (Airbnb = MM/DD/YYYY) ditolak server kalau tidak dikonversi.
-          const isoDate = toISODate(r.date) ?? today;
+          // Normalisasi tanggal → ISO (server WAJIB YYYY-MM-DD). Yang ambigu dibaca
+          // bulan dulu, karena file yang masuk lewat chat umumnya Airbnb (MM/DD/YYYY).
+          const isoDate = parseImportDate(r.date, 'mdy') ?? today;
 
           ready.push({
             business_id: businessId,

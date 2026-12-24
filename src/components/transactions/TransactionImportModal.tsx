@@ -8,6 +8,7 @@ import { X, Upload, FileText, AlertCircle, CheckCircle, Download, Sparkles, Tabl
 import { ChannelImportTab } from '@/components/agent/ChannelImportTab';
 import { Tabs } from '@/components/ui/Tabs';
 import { parseExcelFile, validateFile, detectImportMode } from '@/lib/import/excelParser';
+import { normalizeRowDates } from '@/lib/import/importDate';
 import { validateRows, validateRowsSmart, sanitizeAmount, sanitizeText } from '@/lib/import/excelValidator';
 import { downloadTemplate, downloadSmartTemplate, downloadErrorReport } from '@/lib/import/templateGenerator';
 import { smartResolveTransaction } from '@/lib/import/smartResolver';
@@ -21,7 +22,6 @@ import { getAccounts } from '@/lib/api/accounts';
 import type { ValidationResult, ImportProgress, SmartResolvedRow, ImportMode } from '@/lib/import/types';
 import { TransactionExportTab } from './TransactionExportTab';
 import type { Account, TransactionCategory } from '@/types';
-import { parseDate } from '@/lib/import/excelParser';
 import { formatCurrency } from '@/lib/utils';
 
 const CATEGORIES: TransactionCategory[] = ['EARN', 'OPEX', 'VAR', 'CAPEX', 'TAX', 'FIN'];
@@ -187,7 +187,7 @@ export default function TransactionImportModal({
         message: ti.msgReadingFile,
       });
 
-      const data = await parseExcelFile(selectedFile);
+      const data = normalizeRowDates(await parseExcelFile(selectedFile));
 
       if (data.length === 0) {
         setProgress({
@@ -361,9 +361,6 @@ export default function TransactionImportModal({
       });
 
       const transactions: TransactionInsert[] = smartRows.map((row) => {
-        const date = parseDate(row.date);
-        const dateStr = date ? date.toISOString().split('T')[0] : new Date().toISOString().split('T')[0];
-
         const debitCode = row.debit_account?.trim();
         const creditCode = row.credit_account?.trim();
 
@@ -375,7 +372,7 @@ export default function TransactionImportModal({
         const transaction: TransactionInsert = {
           business_id: businessId,
           created_by: userId,
-          date: dateStr,
+          date: row.date,
           category: (row.category || 'OPEX').toUpperCase().trim() as TransactionCategory,
           name: sanitizeText(String(row.name || row.description.slice(0, 50))),
           description: sanitizeText(String(row.description)),
@@ -517,9 +514,6 @@ export default function TransactionImportModal({
       });
 
       const transactions: TransactionInsert[] = validationResult.validRows.map((row) => {
-        const date = parseDate(row.data.date);
-        const dateStr = date ? date.toISOString().split('T')[0] : new Date().toISOString().split('T')[0];
-
         const debitCode = row.data.debit_account?.trim();
         const creditCode = row.data.credit_account?.trim();
 
@@ -531,7 +525,7 @@ export default function TransactionImportModal({
         const transaction: TransactionInsert = {
           business_id: businessId,
           created_by: userId,
-          date: dateStr,
+          date: row.data.date,
           category: row.data.category.toUpperCase().trim() as TransactionCategory,
           name: sanitizeText(String(row.data.name)),
           description: sanitizeText(String(row.data.description)),

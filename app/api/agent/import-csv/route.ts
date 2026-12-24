@@ -34,6 +34,10 @@ function encodeSSE(event: SSEEvent): string {
   return `data: ${JSON.stringify(event)}\n\n`;
 }
 
+function missingAccountsMessage(missingAccounts: string[]): string {
+  return `Belum ada yang diimpor: bisnis ini belum punya ${missingAccounts.join(' dan ')}. Tambahkan dulu di Bagan Akun, lalu impor lagi.`;
+}
+
 export async function POST(req: NextRequest) {
   const user = await getAuthenticatedUser();
   if (!user) {
@@ -105,8 +109,6 @@ export async function POST(req: NextRequest) {
 
         if (accountsError || !accounts) {
           send({ type: 'error', message: 'Gagal mengambil data akun dari database' });
-          send({ type: 'done' });
-          controller.close();
           return;
         }
 
@@ -117,8 +119,6 @@ export async function POST(req: NextRequest) {
           await handleMarketplaceImport({
             csvText, businessId, accounts: accounts as Account[], accountOverrides, instruction, send,
           });
-          send({ type: 'done' });
-          controller.close();
           return;
         }
 
@@ -130,15 +130,11 @@ export async function POST(req: NextRequest) {
           parseResult = parseAirbnbCSV(csvText);
         } else {
           send({ type: 'error', message: `Channel "${channel}" belum didukung. Saat ini hanya Airbnb dan TikTok Shop / Tokopedia.` });
-          send({ type: 'done' });
-          controller.close();
           return;
         }
 
         if (parseResult.errors.length > 0 && parseResult.bookings.length === 0) {
           send({ type: 'error', message: parseResult.errors.join('; ') });
-          send({ type: 'done' });
-          controller.close();
           return;
         }
 
@@ -164,23 +160,7 @@ export async function POST(req: NextRequest) {
           const resolveResult = resolveAirbnbAccounts(accounts as Account[]);
 
           if (!resolveResult.confident || !resolveResult.config) {
-            // Tidak yakin — minta konfirmasi user
-            send({
-              type: 'result',
-              message: 'Perlu konfirmasi akun',
-              data: {
-                needsAccountConfirmation: true,
-                missingAccounts: resolveResult.missingAccounts,
-                availableAccounts: (accounts as Account[]).map(a => ({
-                  id: a.id,
-                  code: a.account_code,
-                  name: a.account_name,
-                  type: a.account_type,
-                })),
-              },
-            });
-            send({ type: 'done' });
-            controller.close();
+            send({ type: 'error', message: missingAccountsMessage(resolveResult.missingAccounts) });
             return;
           }
 
@@ -344,12 +324,14 @@ export async function POST(req: NextRequest) {
             skipped: parseResult.skipped,
           },
         });
-        send({ type: 'done' });
       } catch (err) {
         const msg = err instanceof Error ? err.message : 'Terjadi kesalahan tidak terduga';
         send({ type: 'error', message: msg });
-        send({ type: 'done' });
       } finally {
+        // Satu-satunya tempat aliran ditutup, termasuk untuk `return` di atas. Menutup
+        // dua kali melempar error dan membuang event yang belum terkirim, sehingga
+        // impor yang berhasil tampil sebagai "network error" (Issue #60).
+        send({ type: 'done' });
         controller.close();
       }
     },
@@ -464,17 +446,7 @@ async function handleMarketplaceImport(opts: {
   } else {
     const resolveResult = resolveMarketplaceAccounts(accounts);
     if (!resolveResult.confident || !resolveResult.config) {
-      send({
-        type: 'result',
-        message: 'Perlu konfirmasi akun',
-        data: {
-          needsAccountConfirmation: true,
-          missingAccounts: resolveResult.missingAccounts,
-          availableAccounts: accounts.map(a => ({
-            id: a.id, code: a.account_code, name: a.account_name, type: a.account_type,
-          })),
-        },
-      });
+      send({ type: 'error', message: missingAccountsMessage(resolveResult.missingAccounts) });
       return;
     }
     accountConfig = resolveResult.config;

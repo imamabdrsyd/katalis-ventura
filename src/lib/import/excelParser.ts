@@ -1,5 +1,41 @@
 import * as XLSX from 'xlsx';
+import { serialToIsoDate } from './importDate';
 import { ParsedRow, ImportMode } from './types';
+
+/** Format sel yang menampilkan hari atau tahun. Format jam saja dan mata uang tidak termasuk. */
+function isDateFormat(format: unknown): boolean {
+  // Buang dulu teks harfiah: "Rp", [$-421], \-
+  return typeof format === 'string' && /[dy]/i.test(format.replace(/"[^"]*"|\[[^\]]*\]|\\./g, ''));
+}
+
+/**
+ * Isi sheet pertama, tiap sel sebagai teks yang tampil di file, kecuali tanggal.
+ *
+ * Teks tanggal dari library tidak bisa dipercaya: di Excel ikut format selnya
+ * ("1/5/26" untuk 5 Januari), sedangkan di CSV dan tabel HTML library menebak
+ * sendiri dengan urutan Amerika. Jadi tanggal Excel diambil dari nilai selnya, dan
+ * untuk CSV/HTML file dibaca sekali lagi apa adanya (`raw`) untuk teks aslinya.
+ * Sel selain tanggal tidak boleh ikut `raw`: nominal "1,500,000.00" di tabel HTML
+ * sudah dijadikan angka oleh library.
+ */
+function readFirstSheet(data: string | ArrayBuffer): Record<string, any>[] {
+  const workbook = XLSX.read(data, { type: 'array', cellNF: true });
+  const firstSheetName = workbook.SheetNames[0];
+  const worksheet = workbook.Sheets[firstSheetName];
+  const written = XLSX.read(data, { type: 'array', raw: true }).Sheets[firstSheetName];
+  const date1904 = Boolean(workbook.Workbook?.WBProps?.date1904);
+
+  for (const [address, cell] of Object.entries(worksheet)) {
+    if (address.startsWith('!') || cell.t !== 'n' || !isDateFormat(cell.z)) continue;
+    const source = written[address];
+    cell.w = source.t === 's' ? source.v : serialToIsoDate(cell.v, date1904) ?? cell.w;
+  }
+
+  return XLSX.utils.sheet_to_json(worksheet, {
+    raw: false, // teks yang tampil, bukan nilai mentah
+    defval: '', // sel kosong
+  });
+}
 
 /**
  * Parse Excel file to JSON array
@@ -16,23 +52,7 @@ export async function parseExcelFile(file: File): Promise<ParsedRow[]> {
           return;
         }
 
-        // Read the workbook
-        const workbook = XLSX.read(data, { type: 'array' });
-
-        // Get first sheet
-        const firstSheetName = workbook.SheetNames[0];
-        const worksheet = workbook.Sheets[firstSheetName];
-
-        // Convert to JSON with header row
-        const jsonData = XLSX.utils.sheet_to_json<any>(worksheet, {
-          raw: false, // Don't use raw values (handle dates properly)
-          defval: '', // Default value for empty cells
-        });
-
-        // Normalize headers and data
-        const normalizedData = normalizeRows(jsonData);
-
-        resolve(normalizedData);
+        resolve(normalizeRows(readFirstSheet(data)));
       } catch (error) {
         reject(new Error(`Failed to parse Excel file: ${error instanceof Error ? error.message : 'Unknown error'}`));
       }
@@ -75,12 +95,7 @@ export async function parseExcelRaw(
           reject(new Error('Failed to read file'));
           return;
         }
-        const workbook = XLSX.read(data, { type: 'array' });
-        const worksheet = workbook.Sheets[workbook.SheetNames[0]];
-        const rows = XLSX.utils.sheet_to_json<Record<string, any>>(worksheet, {
-          raw: false,
-          defval: '',
-        });
+        const rows = readFirstSheet(data);
         const headers = rows.length > 0 ? Object.keys(rows[0]) : [];
         resolve({ headers, rows });
       } catch (error) {
@@ -224,67 +239,6 @@ export function detectImportMode(rows: ParsedRow[]): ImportMode {
 
   // If majority of sample rows match smart pattern
   return smartCount >= Math.ceil(sampleSize / 2) ? 'smart' : 'full';
-}
-
-/**
- * Convert Excel date serial to ISO date string
- */
-export function excelDateToISO(serial: number): string {
-  // Excel dates are days since 1900-01-01 (with bug: 1900 is treated as leap year)
-  const excelEpoch = new Date(1899, 11, 30); // Dec 30, 1899
-  const date = new Date(excelEpoch.getTime() + serial * 86400000);
-
-  // Format as YYYY-MM-DD
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, '0');
-  const day = String(date.getDate()).padStart(2, '0');
-
-  return `${year}-${month}-${day}`;
-}
-
-/**
- * Parse date from various formats
- */
-export function parseDate(value: any): Date | null {
-  if (!value) return null;
-
-  // If it's already a Date object
-  if (value instanceof Date) return value;
-
-  // If it's a number (Excel serial date)
-  if (typeof value === 'number') {
-    const isoDate = excelDateToISO(value);
-    return new Date(isoDate);
-  }
-
-  // If it's a string
-  if (typeof value === 'string') {
-    const trimmed = value.trim();
-
-    // Try parsing as ISO date (YYYY-MM-DD)
-    if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
-      return new Date(trimmed);
-    }
-
-    // Try parsing as DD/MM/YYYY
-    if (/^\d{2}\/\d{2}\/\d{4}$/.test(trimmed)) {
-      const [day, month, year] = trimmed.split('/');
-      return new Date(`${year}-${month}-${day}`);
-    }
-
-    // Try parsing as MM/DD/YYYY
-    if (/^\d{2}\/\d{2}\/\d{4}$/.test(trimmed)) {
-      return new Date(trimmed);
-    }
-
-    // Try general date parsing
-    const parsed = new Date(trimmed);
-    if (!isNaN(parsed.getTime())) {
-      return parsed;
-    }
-  }
-
-  return null;
 }
 
 /**

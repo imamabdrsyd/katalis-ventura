@@ -194,7 +194,7 @@ export function ChannelImportTab({ businessId, onImportComplete }: ChannelImport
               }
             }
 
-            if (event.type === 'result' && event.data && !event.data.needsAccountConfirmation) {
+            if (event.type === 'result' && event.data) {
               setImportResult({
                 inserted: event.data.inserted ?? 0,
                 failed: event.data.failed ?? 0,
@@ -211,7 +211,7 @@ export function ChannelImportTab({ businessId, onImportComplete }: ChannelImport
               total: event.total,
             });
 
-            if (event.type === 'result' && event.data && !event.data.needsAccountConfirmation) {
+            if (event.type === 'result' && event.data) {
               updateAgentImportSession(businessId, { status: 'completed' });
             }
             if (event.type === 'error') {

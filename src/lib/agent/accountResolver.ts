@@ -5,7 +5,7 @@
  * 1. Cari by kode akun exact (4200, 5900, 1200, 1100)
  * 2. Cari by default_category + account_type
  * 3. Cari by kata kunci nama akun
- * 4. Fallback: kembalikan null → LLM akan tanya user
+ * 4. Fallback: kembalikan null → impor berhenti dan menyebut akun yang kurang
  */
 
 import type { Account } from '@/types';
@@ -22,9 +22,9 @@ export interface ChannelAccountConfig {
 
 export interface AccountResolveResult {
   config: ChannelAccountConfig | null;
-  /** Akun yang tidak ditemukan dan perlu dikonfirmasi user */
+  /** Akun yang tidak ditemukan, untuk disebut di pesan ke user */
   missingAccounts: string[];
-  /** Apakah resolver yakin (tidak perlu konfirmasi) */
+  /** false bila ada akun wajib yang tidak ditemukan */
   confident: boolean;
 }
 

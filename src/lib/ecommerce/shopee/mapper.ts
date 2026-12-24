@@ -1,3 +1,4 @@
+import { toWibDateString } from '@/lib/utils/date';
 import type { ShopeeOrderDetail } from './types';
 
 /**
@@ -54,7 +55,7 @@ export function mapOrderToTransaction(
   businessId: string,
   accounts: AccountIds
 ): MappedTransaction {
-  const date = new Date(order.create_time * 1000).toISOString().split('T')[0];
+  const date = toWibDateString(new Date(order.create_time * 1000));
 
   return {
     business_id: businessId,

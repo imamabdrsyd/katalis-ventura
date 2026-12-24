@@ -1,8 +1,8 @@
 /**
  * Tanggal yang ditentukan server mengikuti WIB.
  * Server berjalan di UTC, jadi sebelum pukul 07.00 WIB `new Date()` di sana masih
- * menunjuk kemarin, dan di tanggal 1 masih bulan kemarin (Issue #59). Bagian yang
- * dihitung di browser diuji di `tanggalLokalPencatatan.test.ts`.
+ * menunjuk kemarin, dan di tanggal 1 masih bulan kemarin (Issue #59, Shopee di
+ * Issue #60). Bagian yang dihitung di browser diuji di `tanggalLokalPencatatan.test.ts`.
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { NextRequest } from 'next/server';
@@ -60,6 +60,8 @@ import { buildFinancialContext } from '@/lib/ai/financialContext';
 import { generateTextGeminiVertex } from '@/lib/ai/provider';
 import { parseAirbnbCSV } from '@/lib/agent/airbnbParser';
 import { parseTikTokTokopediaCSV } from '@/lib/agent/tiktokTokopediaParser';
+import { mapOrderToTransaction } from '@/lib/ecommerce/shopee/mapper';
+import type { ShopeeOrderDetail } from '@/lib/ecommerce/shopee/types';
 import { interpretImportInstruction } from '@/lib/agent/instructionInterpreter';
 import { parseDate as parseReceiptDate } from '@/lib/ocr/parser';
 import { POST as parseTransaction } from '@/app/api/ai/parse-transaction/route';
@@ -196,6 +198,12 @@ describe.each(moments)('pukul %s WIB', (_jam, instant, today, displayed) => {
       'Order ID,Order Status,SKU Subtotal After Discount,Created Time,Paid Time\n1001,Selesai,85000,,'
     );
     expect(marketplace.orders).toMatchObject([{ date: today, revenue: 85_000 }]);
+  });
+
+  it('order Shopee dicatat di hari order itu dibuat', () => {
+    const order = { order_sn: 'SN1', create_time: Date.parse(instant) / 1000, total_amount: 85_000 } as ShopeeOrderDetail;
+    const accounts = { cashOrBankAccountId: 'acc-1100', revenueAccountId: 'acc-4100' };
+    expect(mapOrderToTransaction(order, BUSINESS_ID, accounts).date).toBe(today);
   });
 
   it('modal awal bisnis baru dicatat hari itu', async () => {

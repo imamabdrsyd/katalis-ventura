@@ -21,8 +21,8 @@ import type { ParsedRow } from './types';
  * semua titik, sehingga string berformat Indonesia "1.500.000,50" berubah
  * jadi 150000050 (salah 100×). Dengan UNFORMATTED_VALUE, angka datang sebagai
  * `number` asli dan `sanitizeAmount` langsung short-circuit di baris pertama.
- * Tanggal ikut datang sebagai serial number, dan `parseDate` → `excelDateToISO`
- * sudah menanganinya dengan epoch 1899-12-30 yang sama.
+ * Tanggal ikut datang sebagai serial number, dan `parseImportDate` di
+ * `importDate.ts` sudah menanganinya dengan epoch 1899-12-30 yang sama.
  */
 export type SheetCell = string | number | boolean | null;
 

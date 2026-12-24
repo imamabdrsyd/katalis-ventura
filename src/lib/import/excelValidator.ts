@@ -1,6 +1,7 @@
 import { TransactionCategory, Account } from '@/types';
+import { toLocalDateString } from '@/lib/utils/date';
 import { ParsedRow, RowValidation, ValidationError, ValidationResult } from './types';
-import { parseDate } from './excelParser';
+import { parseImportDate } from './importDate';
 
 const VALID_CATEGORIES: TransactionCategory[] = ['EARN', 'OPEX', 'VAR', 'CAPEX', 'TAX', 'FIN'];
 
@@ -149,8 +150,8 @@ function validateDateField(value: any, row: number): ValidationError | null {
     };
   }
 
-  const date = parseDate(value);
-  if (!date || isNaN(date.getTime())) {
+  const date = parseImportDate(value);
+  if (!date) {
     return {
       row,
       column: 'date',
@@ -164,7 +165,7 @@ function validateDateField(value: any, row: number): ValidationError | null {
   const oneYearFromNow = new Date();
   oneYearFromNow.setFullYear(oneYearFromNow.getFullYear() + 1);
 
-  if (date > oneYearFromNow) {
+  if (date > toLocalDateString(oneYearFromNow)) {
     return {
       row,
       column: 'date',
@@ -178,7 +179,7 @@ function validateDateField(value: any, row: number): ValidationError | null {
   const tenYearsAgo = new Date();
   tenYearsAgo.setFullYear(tenYearsAgo.getFullYear() - 10);
 
-  if (date < tenYearsAgo) {
+  if (date < toLocalDateString(tenYearsAgo)) {
     return {
       row,
       column: 'date',
