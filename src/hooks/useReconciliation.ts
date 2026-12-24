@@ -17,6 +17,7 @@ import { getTransactions } from '@/lib/api/transactions';
 import { isCashAccount } from '@/lib/accounting/classification';
 import type { Transaction } from '@/types';
 import { getErrorMessage } from '@/lib/utils';
+import { firstDayOfMonthLocal, lastDayOfMonthLocal } from '@/lib/utils/date';
 
 /**
  * Check if a transaction touches a cash/bank account.
@@ -43,11 +44,9 @@ export function useReconciliation() {
   const [saving, setSaving] = useState(false);
   const [dateRange, setDateRange] = useState<{ start: string; end: string }>(() => {
     const now = new Date();
-    const start = new Date(now.getFullYear(), now.getMonth(), 1);
-    const end = new Date(now.getFullYear(), now.getMonth() + 1, 0);
     return {
-      start: start.toISOString().split('T')[0],
-      end: end.toISOString().split('T')[0],
+      start: firstDayOfMonthLocal(now.getFullYear(), now.getMonth()),
+      end: lastDayOfMonthLocal(now.getFullYear(), now.getMonth()),
     };
   });
 
