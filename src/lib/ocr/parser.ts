@@ -1,4 +1,5 @@
 import type { OcrParsed, OcrLineItem, OcrCharge } from './types';
+import { todayWib } from '@/lib/utils/date';
 
 type TransactionCategory = 'EARN' | 'OPEX' | 'VAR' | 'CAPEX' | 'TAX' | 'FIN';
 
@@ -54,7 +55,7 @@ export function parseDate(text: string): string | undefined {
     const m = MONTH_MAP[monthRaw.toLowerCase()];
     const year = yRaw
       ? yRaw.length === 2 ? `20${yRaw}` : yRaw
-      : String(new Date().getFullYear());
+      : todayWib().slice(0, 4);
     return `${year}-${String(m).padStart(2, '0')}-${d.padStart(2, '0')}`;
   }
 

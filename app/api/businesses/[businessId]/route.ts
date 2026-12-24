@@ -3,6 +3,7 @@ import { canManageBusiness, createServerClient, getAuthenticatedUser } from '@/l
 import { businessIdSchema, updateBusinessSchema } from '@/lib/validations';
 import { badRequest, forbidden, notFound, serverError, unauthorized, validationError } from '@/lib/api/server/responses';
 import { invalidatePublicPages } from '@/lib/api/server/publicPages';
+import { todayWib } from '@/lib/utils/date';
 
 interface RouteParams {
   params: Promise<{ businessId: string }>;
@@ -96,7 +97,7 @@ export async function PATCH(request: NextRequest, { params }: RouteParams) {
         if (cash && equity) {
           await supabase.from('transactions').insert({
             business_id: idParsed.data,
-            date: new Date().toISOString().split('T')[0],
+            date: todayWib(),
             category: 'FIN',
             name: 'Modal Investasi Awal',
             description: 'Setoran modal investasi awal dari pemilik',

@@ -9,6 +9,7 @@
  */
 
 import type { Transaction, TransactionCategory } from '@/types';
+import { todayLocal } from '@/lib/utils/date';
 
 /** Data transaksi pelunasan yang dikirim ke RPC `settle_transaction`. */
 export interface SettlementPrefill {
@@ -104,7 +105,7 @@ export function buildSettlementEntry(
   original: Transaction,
   fields: SettlementEntryFields
 ): SettlementPrefill {
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todayLocal();
   const { settlement_amount, ...rest } = fields;
   return {
     ...rest,

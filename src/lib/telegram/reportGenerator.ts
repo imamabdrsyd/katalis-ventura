@@ -11,6 +11,7 @@ import {
 } from '@/lib/calculations';
 import type { Transaction, Account } from '@/types';
 import { formatCurrency } from '@/lib/utils';
+import { startOfTodayWib } from '@/lib/utils/date';
 
 async function fetchTransactionsForPeriod(
   businessId: string,
@@ -62,7 +63,7 @@ function addFooter(doc: jsPDF) {
     doc.setFontSize(8);
     doc.setTextColor(150, 150, 150);
     doc.text(
-      `Digenerate via AXION Bot — ${new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}`,
+      `Digenerate via AXION Bot — ${startOfTodayWib().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}`,
       pageWidth / 2,
       pageHeight - 10,
       { align: 'center' }

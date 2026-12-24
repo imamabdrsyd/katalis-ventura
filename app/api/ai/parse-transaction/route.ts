@@ -8,6 +8,7 @@ import { smartResolveTransaction } from '@/lib/import/smartResolver';
 import { extractTransactionFromText, resolveTransactionDate } from '@/lib/ai/parseTransaction';
 import { generateTextGeminiVertex } from '@/lib/ai/provider';
 import { BIANCA_CHAT_PROMPT } from '@/lib/ai/prompts';
+import { todayWib } from '@/lib/utils/date';
 import type { Account, TransactionCategory } from '@/types';
 
 const bodySchema = z.object({
@@ -132,8 +133,7 @@ export async function POST(req: NextRequest) {
     extracted.category_hint ?? carriedHint ?? undefined
   );
 
-  const today = new Date().toISOString().split('T')[0];
-  const date = resolveTransactionDate(extracted.date, carriedDate, today);
+  const date = resolveTransactionDate(extracted.date, carriedDate, todayWib());
 
   const draft: ParsedDraft = {
     name: resolved.name || name,

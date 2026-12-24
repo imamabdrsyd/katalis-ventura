@@ -4,6 +4,7 @@ import { createBusinessSchema } from '@/lib/validations';
 import { serverError, unauthorized, validationError } from '@/lib/api/server/responses';
 import { normalizeRole } from '@/lib/roles';
 import { DEFAULT_CASH_CODE } from '@/lib/accounting/constants';
+import { todayWib } from '@/lib/utils/date';
 
 const OWNERS_CAPITAL_CODE = '3100';
 const OWNERS_CAPITAL_PARENT = '3000';
@@ -114,7 +115,7 @@ export async function POST(request: NextRequest) {
       if (cashAcc) {
         await supabase.from('transactions').insert({
           business_id: business.id,
-          date: new Date().toISOString().split('T')[0],
+          date: todayWib(),
           category: 'FIN',
           name: 'Modal Investasi Awal',
           description: 'Setoran modal investasi awal dari pemilik',

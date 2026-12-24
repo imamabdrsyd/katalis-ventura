@@ -8,6 +8,12 @@ import {
 } from '@/lib/calculations';
 import { calculateDepreciationSummary } from '@/lib/accounting/depreciation';
 import type { Transaction, Account, FinancialSummary } from '@/types';
+import {
+  firstDayOfMonthLocal,
+  lastDayOfMonthLocal,
+  startOfTodayWib,
+  toLocalDateString,
+} from '@/lib/utils/date';
 
 /**
  * Helper untuk membangun konteks keuangan yang diinject ke prompt AXION Agent.
@@ -67,7 +73,7 @@ export function monthlyIncomeStatement(
 ): string {
   const start = `${month}-01`;
   const [y, m] = month.split('-').map(Number);
-  const end = new Date(y, m, 0).toISOString().split('T')[0]; // last day of month
+  const end = lastDayOfMonthLocal(y, m - 1);
   const inMonth = filterTransactionsByDateRange(allTransactions, start, end);
   if (inMonth.length === 0) return '';
 
@@ -81,19 +87,21 @@ export function monthlyIncomeStatement(
 /**
  * Bangun blok teks konteks keuangan untuk diinject ke prompt Gemini.
  * Output ringkas (~1-2KB) — transaksi mentah TIDAK dikirim ke AI, hanya hasil agregat.
+ * "Hari ini" dihitung dari `now` di WIB, karena server berjalan di UTC.
  */
 export function buildFinancialContext(
   businessName: string,
   businessSector: string,
   transactions: Transaction[],
   accounts: Account[],
-  today: Date
+  now: Date
 ): string {
   if (transactions.length === 0) {
     return `BISNIS: ${businessName} (${businessSector})\nBelum ada data transaksi.`;
   }
 
-  const endDate = today.toISOString().split('T')[0];
+  const today = startOfTodayWib(now);
+  const endDate = toLocalDateString(today);
   // All-time summary: depresiasi dihitung dari awal data sampai hari ini.
   const firstDate = transactions
     .map((t) => t.date)
@@ -115,8 +123,7 @@ export function buildFinancialContext(
     .join('\n');
 
   // Top 5 transaksi terbesar 3 bulan terakhir (untuk konteks "apa yang besar")
-  const threeMonthsAgo = new Date(today.getFullYear(), today.getMonth() - 3, 1)
-    .toISOString().split('T')[0];
+  const threeMonthsAgo = firstDayOfMonthLocal(today.getFullYear(), today.getMonth() - 3);
   const recent = filterTransactionsByDateRange(transactions, threeMonthsAgo, endDate);
   const topTx = [...recent]
     .sort((a, b) => b.amount - a.amount)

@@ -14,6 +14,8 @@
  * Check: Paid out + Service fee = Gross earnings
  */
 
+import { todayWib } from '@/lib/utils/date';
+
 export interface AirbnbRow {
   date: string;
   type: string;
@@ -61,7 +63,7 @@ function parseAmount(val: string | undefined): number {
 }
 
 function parseAirbnbDate(val: string | undefined): string {
-  if (!val) return new Date().toISOString().split('T')[0];
+  if (!val) return todayWib();
   // Airbnb format: "MM/DD/YYYY" atau "DD/MM/YYYY" atau "YYYY-MM-DD"
   const trimmed = val.trim();
 

@@ -32,6 +32,8 @@ function matches(row: Row, column: string, condition: string): boolean {
       return value !== null && String(value) >= operand;
     case 'lte':
       return value !== null && String(value) <= operand;
+    case 'in':
+      return operand.slice(1, -1).split(',').includes(String(value));
     case 'not':
       return !matches(row, column, operand);
     case 'ilike': {
@@ -55,6 +57,7 @@ export function createFakeSupabase(
   { maxRows = 1000, afterRequest }: FakePostgrestOptions = {}
 ) {
   const requests: URL[] = [];
+  let insertedRows = 0;
 
   const fakeFetch: typeof fetch = async (input, init) => {
     const url = new URL(input instanceof Request ? input.url : String(input));
@@ -65,7 +68,7 @@ export function createFakeSupabase(
     let rows = [...(tables[table] ?? [])];
 
     for (const [key, condition] of params) {
-      if (['select', 'order', 'limit', 'offset'].includes(key)) continue;
+      if (['select', 'order', 'limit', 'offset', 'columns'].includes(key)) continue;
       // `or=(…)`, atau `debit_account.or=(…)` untuk kolom milik tabel ter-embed
       if (key === 'or' || key.endsWith('.or')) {
         const embed = key.slice(0, -2);
@@ -83,18 +86,22 @@ export function createFakeSupabase(
 
     // UPDATE/DELETE hanya mengenai baris yang lolos filter — persis yang diuji oleh
     // tes otorisasi (filter pemilik yang lupa = baris bisnis lain ikut berubah).
+    // Pemanggilan fungsi (`/rpc/…`) juga POST, tapi bukan INSERT.
     const method = init?.method ?? 'GET';
-    if (method === 'PATCH' || method === 'DELETE') {
-      if (method === 'PATCH') {
+    const isInsert = method === 'POST' && !url.pathname.includes('/rpc/');
+    if (isInsert || method === 'PATCH' || method === 'DELETE') {
+      if (isInsert) {
+        const values = JSON.parse(String(init?.body)) as Row | Row[];
+        rows = [values].flat().map((row) => ({ id: fakeUuid(++insertedRows), ...row }));
+        tables[table] = [...(tables[table] ?? []), ...rows];
+      } else if (method === 'PATCH') {
         const values = JSON.parse(String(init?.body ?? '{}')) as Row;
         rows.forEach((row) => Object.assign(row, values));
       } else {
         tables[table] = (tables[table] ?? []).filter((row) => !rows.includes(row));
       }
       const wantsRows = new Headers(init?.headers).get('Prefer')?.includes('return=representation');
-      return wantsRows
-        ? new Response(JSON.stringify(rows), { status: 200, headers: { 'Content-Type': 'application/json' } })
-        : new Response(null, { status: 204 });
+      if (!wantsRows) return new Response(null, { status: 204 });
     }
 
     const order = (params.get('order') ?? '').split(',').filter(Boolean);

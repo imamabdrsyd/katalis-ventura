@@ -1,6 +1,8 @@
 // Parser tanggal natural language Indonesia
 // Return: string 'YYYY-MM-DD' atau null jika tidak bisa diparse
 
+import { startOfTodayWib } from '@/lib/utils/date';
+
 const MONTH_NAMES: Record<string, number> = {
   'januari': 0, 'jan': 0,
   'februari': 1, 'feb': 1, 'pebruari': 1,
@@ -30,8 +32,7 @@ export interface ParsedDate {
 
 export function parseDateFromText(text: string): ParsedDate | null {
   const lower = text.toLowerCase().trim();
-  const now = new Date();
-  now.setHours(0, 0, 0, 0);
+  const now = startOfTodayWib();
 
   // Relative: hari ini, sekarang
   if (/\b(hari ini|skrg|sekarang|today)\b/.test(lower)) {

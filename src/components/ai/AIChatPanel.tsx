@@ -18,6 +18,7 @@ import { useLanguage } from '@/context/LanguageContext';
 import { useBusinessContext } from '@/context/BusinessContext';
 import { CATEGORY_BADGE_CLASSES } from '@/lib/categoryColors';
 import { MODEL_LABELS } from '@/lib/ai/provider';
+import { todayLocal, toLocalDateString } from '@/lib/utils/date';
 import { toast } from 'sonner';
 
 type ChatMode = 'ask' | 'record';
@@ -75,7 +76,7 @@ function sanitizeAmountFlexible(value: number | string): number {
 function toISODate(value: unknown): string | null {
   if (!value) return null;
   if (value instanceof Date) {
-    return Number.isNaN(value.getTime()) ? null : value.toISOString().split('T')[0];
+    return Number.isNaN(value.getTime()) ? null : toLocalDateString(value);
   }
   const s = String(value).trim();
   if (!s) return null;
@@ -104,7 +105,7 @@ function toISODate(value: unknown): string | null {
 
   // Fallback: coba Date parser bawaan (mis. "Dec 30 2024")
   const parsed = new Date(s);
-  return Number.isNaN(parsed.getTime()) ? null : parsed.toISOString().split('T')[0];
+  return Number.isNaN(parsed.getTime()) ? null : toLocalDateString(parsed);
 }
 
 const MODE_PAGE_VARIANTS = {
@@ -837,7 +838,7 @@ export function AIChatPanel({ isOpen, onClose, businessId, businessName, onQuick
       // Resolve akun debit/kredit untuk tiap transaksi LLM.
       const accounts = await getAccounts(businessId);
       const accByCode = new Map(accounts.map(a => [a.account_code, a]));
-      const today = new Date().toISOString().split('T')[0];
+      const today = todayLocal();
       const ready: TransactionInsert[] = [];
       let lowConfidenceCount = 0;
 
@@ -955,7 +956,7 @@ export function AIChatPanel({ isOpen, onClose, businessId, businessName, onQuick
     try {
       const accounts = await getAccounts(businessId);
       const accByCode = new Map(accounts.map(a => [a.account_code, a]));
-      const today = new Date().toISOString().split('T')[0];
+      const today = todayLocal();
 
       // Helper: konversi ParsedRow[] → transaksi siap impor.
       // defaultCategory (opsional, dari LLM) jadi hint kategori untuk SEMUA baris
@@ -1121,7 +1122,7 @@ export function AIChatPanel({ isOpen, onClose, businessId, businessName, onQuick
       // 3. Resolve akun debit/kredit dari keyword OCR.
       const accounts = await getAccounts(businessId);
       const accByCode = new Map(accounts.map(a => [a.account_code, a]));
-      const today = new Date().toISOString().split('T')[0];
+      const today = todayLocal();
 
       const description = p.vendor || p.line_items?.[0]?.description || t.aiChat.panel.receiptTransaction;
       const categoryHint = p.category;

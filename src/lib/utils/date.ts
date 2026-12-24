@@ -20,6 +20,27 @@ export function todayLocal(): string {
   return toLocalDateString(new Date());
 }
 
+// WIB = UTC+7, tanpa daylight saving
+const WIB_OFFSET_MS = 7 * 60 * 60 * 1000;
+
+/**
+ * Tanggal hari ini di WIB sebagai 'YYYY-MM-DD', untuk kode SERVER (Route
+ * Handler, bot Telegram, konteks AI). Server berjalan di UTC dan tidak tahu zona
+ * waktu pengguna, jadi semua bisnis memakai WIB. Di browser pakai `todayLocal()`.
+ */
+export function todayWib(now: Date = new Date()): string {
+  return new Date(now.getTime() + WIB_OFFSET_MS).toISOString().slice(0, 10);
+}
+
+/**
+ * Hari ini di WIB sebagai Date tengah malam lokal, supaya hitungan dengan
+ * `getMonth()` / `setDate()` di server mulai dari hari yang benar.
+ */
+export function startOfTodayWib(now: Date = new Date()): Date {
+  const [year, month, day] = todayWib(now).split('-').map(Number);
+  return new Date(year, month - 1, day);
+}
+
 /**
  * Hari terakhir bulan sebagai 'YYYY-MM-DD'.
  * @param year  tahun penuh, mis. 2026

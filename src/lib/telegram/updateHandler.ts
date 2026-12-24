@@ -45,6 +45,7 @@ import {
 } from './types';
 import { scanReceipt, OcrQuotaExceededError } from '@/lib/ocr';
 import type { OcrProvider } from '@/lib/ocr/types';
+import { startOfTodayWib, todayWib } from '@/lib/utils/date';
 import type { Account } from '@/types';
 
 export async function handleTelegramUpdate(update: TelegramUpdate): Promise<void> {
@@ -162,7 +163,7 @@ async function handleTransactionMessage(chatId: number, text: string): Promise<v
           pending_expires_at: new Date(Date.now() + 5 * 60 * 1000).toISOString(),
         })
         .eq('telegram_chat_id', chatId);
-      const today = new Date().toLocaleDateString('id-ID', { day: '2-digit', month: '2-digit', year: 'numeric' });
+      const today = startOfTodayWib().toLocaleDateString('id-ID', { day: '2-digit', month: '2-digit', year: 'numeric' });
       await sendMessage(
         chatId,
         `✏️ Kategori diubah ke *${correctedCategory}*\n\n${formatTransactionConfirmation(updatedPending as ParsedTransaction, today)}`,
@@ -304,7 +305,7 @@ async function handleTransactionMessage(chatId: number, text: string): Promise<v
     raw: text,
   };
 
-  const today = new Date().toLocaleDateString('id-ID', {
+  const today = startOfTodayWib().toLocaleDateString('id-ID', {
     day: '2-digit',
     month: '2-digit',
     year: 'numeric',
@@ -366,7 +367,7 @@ async function saveTransaction(
   }
 
   // Cek period lock
-  const today = new Date().toISOString().split('T')[0];
+  const today = todayWib();
   const { data: biz } = await admin
     .from('businesses')
     .select('business_name, closed_until_date')
@@ -748,7 +749,7 @@ async function saveOcrTransaction(
   }
 
   // Cek period lock
-  const today = new Date().toISOString().split('T')[0];
+  const today = todayWib();
   const { data: biz } = await admin
     .from('businesses')
     .select('business_name, closed_until_date')

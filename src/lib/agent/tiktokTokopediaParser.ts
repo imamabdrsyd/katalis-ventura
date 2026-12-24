@@ -27,6 +27,8 @@
  * Discount saja. Ongkir/diskon/fee disimpan di meta untuk audit.
  */
 
+import { todayWib } from '@/lib/utils/date';
+
 export interface TikTokOrderLine {
   /** SKU ID numerik — identitas produk yang stabil */
   skuId: string;
@@ -204,7 +206,7 @@ export function parseTikTokTokopediaCSV(csvText: string): TikTokParseResult {
       const date =
         parseOrderDate(get(idx.paidTime)) ||
         parseOrderDate(get(idx.createdTime)) ||
-        new Date().toISOString().split('T')[0];
+        todayWib();
 
       order = {
         orderId,

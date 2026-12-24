@@ -10,6 +10,7 @@
  */
 
 import { generateTextGeminiVertex } from '@/lib/ai/provider';
+import { todayWib } from '@/lib/utils/date';
 
 export interface ImportInstructionConfig {
   /** Status transaksi hasil impor */
@@ -43,7 +44,7 @@ export const DEFAULT_IMPORT_CONFIG: ImportInstructionConfig = {
   summary: '',
 };
 
-const SYSTEM_PROMPT = `Kamu adalah interpreter instruksi impor CSV untuk aplikasi akuntansi.
+const buildSystemPrompt = () => `Kamu adalah interpreter instruksi impor CSV untuk aplikasi akuntansi.
 Tugasmu: ubah instruksi user menjadi OBJEK KONFIGURASI JSON. Kamu TIDAK menghitung
 angka apa pun — hanya menentukan filter & setelan impor.
 
@@ -63,7 +64,7 @@ Aturan:
 - debitMode default "bank". Pakai "receivable" bila user menyebut dana belum cair / masih di
   saldo marketplace / catat sebagai piutang / belum masuk rekening / piutang usaha dulu.
 - channelFilter hanya diisi bila user eksplisit menyebut salah satu channel saja (TikTok ATAU Tokopedia).
-- dateFrom/dateTo diisi bila user menyebut periode/bulan. Tahun konteks: ${new Date().getFullYear()}.
+- dateFrom/dateTo diisi bila user menyebut periode/bulan. Tahun konteks: ${todayWib().slice(0, 4)}.
 - bankAccountHint = kata kunci nama akun bila user minta akun kas/bank tertentu (mis "pakai BCA" -> "bca").
 - summary = 1 kalimat bahasa Indonesia menjelaskan konfigurasi yang kamu pilih.
 - Jika instruksi kosong/tidak relevan, kembalikan default: status "posted", debitMode "bank", sisanya null, summary "".`;
@@ -135,7 +136,7 @@ export async function interpretImportInstruction(
   // Provider Vertex (sesuai standar AXION Agent). Vertex sudah set
   // responseMimeType JSON, jadi output rapi. Bila Vertex tak tersedia → rule-based.
   const result = await generateTextGeminiVertex(
-    SYSTEM_PROMPT,
+    buildSystemPrompt(),
     [{ role: 'user', content: trimmed }],
     { temperature: 0, maxTokens: 300 }
   );

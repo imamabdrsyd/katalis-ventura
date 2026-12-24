@@ -1,15 +1,17 @@
 /**
  * Tanggal yang tersimpan mengikuti hari di jam pengguna, bukan UTC.
  * Di WIB, `new Date().toISOString()` masih menunjuk kemarin sampai pukul 07.00,
- * jadi pembayaran booking dan invoice yang dibuat dini hari mundur sehari
- * (Issue #58). Kasir memakai helper yang sama lewat `useCashier`.
+ * jadi pembayaran booking dan invoice (Issue #58) serta pelunasan (Issue #59)
+ * yang dibuat dini hari mundur sehari. Kasir memakai helper yang sama lewat
+ * `useCashier`. Tanggal yang dihitung server diuji di `tanggalServerWib.test.ts`.
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Booking } from '@/types';
+import type { Booking, Transaction } from '@/types';
 import { createMultiLineTransaction } from '@/lib/api/transactions';
 import { markBookingPaid } from '@/lib/api/bookings';
 import { buildInvoicePrefill } from '@/lib/accounting/guidance/invoiceFromTransaction';
-import { makeAccount } from './fixtures';
+import { SETTLEMENT_KINDS, type SettlementKind } from '@/lib/accounting/guidance/settlement';
+import { ACC, doubleEntryTxn, makeAccount } from './fixtures';
 
 const booking = vi.hoisted(() => ({
   id: 'bk-1',
@@ -49,6 +51,13 @@ const accounts = [
   { ...makeAccount({ code: '4100', name: 'Pendapatan Sewa', type: 'REVENUE' }), parent_account_id: 'acc-4000' },
 ];
 
+const dividendPayable = makeAccount({ code: '2300', name: 'Hutang Dividen', type: 'LIABILITY', is_dividend_payable: true });
+const unsettled: [string, SettlementKind, Transaction][] = [
+  ['piutang', 'receivable', doubleEntryTxn({ category: 'EARN', amount: 900_000, debit: ACC.piutang, credit: ACC.revenue })],
+  ['hutang', 'payable', doubleEntryTxn({ category: 'OPEX', amount: 700_000, debit: ACC.opexExpense, credit: ACC.payable })],
+  ['dividen', 'dividend', doubleEntryTxn({ category: 'FIN', amount: 500_000, debit: ACC.prive, credit: dividendPayable })],
+];
+
 /** [jam di WIB, saat yang sama dalam UTC, tanggal yang benar, jatuh tempo +7 hari] */
 const moments = [
   ['00.05', '2026-12-24T17:05:00Z', '2026-12-25', '2027-01-01'],
@@ -81,6 +90,14 @@ describe.each(moments)('pukul %s WIB', (_jam, instant, today, dueDate) => {
     const prefill = buildInvoicePrefill({ transactions: [] });
     expect(prefill.invoice_date).toBe(today);
     expect(prefill.due_date).toBe(dueDate);
+  });
+
+  it.each(unsettled)('pelunasan %s, penuh dan sebagian, bertanggal hari itu', (_label, kind, original) => {
+    const { buildFull, buildPartial } = SETTLEMENT_KINDS[kind];
+    for (const settlement of [buildFull(original, accounts), buildPartial(original, 100_000, accounts)]) {
+      expect(settlement.date).toBe(today);
+      expect(settlement.fx_rate_date).toBe(today);
+    }
   });
 });
 

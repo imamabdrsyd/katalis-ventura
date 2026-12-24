@@ -1,6 +1,8 @@
 // Parser periode natural language Indonesia
 // Return: { startDate, endDate, label } atau null
 
+import { startOfTodayWib } from '@/lib/utils/date';
+
 const MONTH_NAMES: Record<string, number> = {
   'januari': 0, 'jan': 0,
   'februari': 1, 'feb': 1, 'pebruari': 1,
@@ -36,7 +38,7 @@ export interface ParsedPeriod {
 
 export function parsePeriodFromText(text: string): ParsedPeriod | null {
   const lower = text.toLowerCase().trim();
-  const now = new Date();
+  const now = startOfTodayWib();
   const year = now.getFullYear();
   const month = now.getMonth();
 
