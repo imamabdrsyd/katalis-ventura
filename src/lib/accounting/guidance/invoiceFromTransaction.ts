@@ -20,6 +20,7 @@ import {
   isSettlementEntry,
   getOutstandingAmount,
 } from './receivableSettlement';
+import { todayLocal } from '@/lib/utils/date';
 
 /**
  * Returns true if a transaction can be invoiced.
@@ -126,7 +127,7 @@ export function buildInvoicePrefill(params: BuildInvoicePrefillParams): InvoiceF
     today,
   } = params;
 
-  const todayStr = today ?? new Date().toISOString().slice(0, 10);
+  const todayStr = today ?? todayLocal();
   const dueDate = new Date(todayStr);
   dueDate.setDate(dueDate.getDate() + defaultDueDays);
   const dueDateStr = dueDate.toISOString().slice(0, 10);

@@ -3,6 +3,7 @@
 import { useState, useMemo } from 'react';
 import type { Invoice, InvoiceFormData, InvoiceTaxType } from '@/types';
 import { formatCurrency } from '@/lib/utils';
+import { todayLocal } from '@/lib/utils/date';
 import { InvoiceLineItemEditor } from './InvoiceLineItemEditor';
 import { useLanguage } from '@/context/LanguageContext';
 
@@ -57,7 +58,7 @@ export function InvoiceForm({
   defaultTaxType = 'none',
   businessCategory,
 }: InvoiceFormProps) {
-  const today = new Date().toISOString().split('T')[0];
+  const today = todayLocal();
 
   // prefillData is ignored in edit mode (invoice is set) — edit always loads existing
   const initPrefill = invoice ? null : prefillData;

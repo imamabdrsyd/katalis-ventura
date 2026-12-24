@@ -7,6 +7,7 @@ import {
   resolveDefaultRevenueAccount,
   type PaymentMethod,
 } from '@/lib/accounting/salesCheckout';
+import { todayLocal } from '@/lib/utils/date';
 
 const SELECT_WITH_RELATIONS = `
   *,
@@ -344,7 +345,7 @@ export async function markBookingPaid(
   const created = await createMultiLineTransaction({
     business_id: fresh.business_id,
     created_by: userId,
-    date: new Date().toISOString().slice(0, 10),
+    date: todayLocal(),
     category: 'EARN',
     name: guestName,
     description: `Booking ${unitName} — ${fresh.nights} malam (${stayLabel})`,

@@ -31,6 +31,7 @@ import {
   planCogsPosting,
   type PaymentMethod,
 } from '@/lib/accounting/salesCheckout';
+import { todayLocal } from '@/lib/utils/date';
 
 // Re-export agar konsumen lama (PaymentModal) tetap import dari '@/hooks/useCashier'.
 export type { PaymentMethod };
@@ -154,6 +155,9 @@ export function useCashier({ businessId, userId, accounts }: CheckoutContext) {
 
     const name = customerName.trim() || 'Pelanggan';
     const itemsLabel = cart.map((l) => `${l.item.name} x${l.qty}`).join(', ');
+    // Diambil sekali supaya penjualan dan jurnal HPP-nya selalu bertanggal sama,
+    // juga bila checkout melewati tengah malam.
+    const saleDate = todayLocal();
 
     setSubmitting(true);
     let cogsWarning: string | undefined;
@@ -161,7 +165,7 @@ export function useCashier({ businessId, userId, accounts }: CheckoutContext) {
       const sale = await createMultiLineTransaction({
         business_id: businessId,
         created_by: userId,
-        date: new Date().toISOString().slice(0, 10),
+        date: saleDate,
         category: 'EARN',
         name,
         description: `Penjualan POS — ${itemsLabel}`,
@@ -189,7 +193,7 @@ export function useCashier({ businessId, userId, accounts }: CheckoutContext) {
           await createTransaction({
             business_id: businessId,
             created_by: userId,
-            date: new Date().toISOString().slice(0, 10),
+            date: saleDate,
             category: 'VAR',
             name: 'Penjualan POS',
             description: `HPP — ${itemsLabel}`,
