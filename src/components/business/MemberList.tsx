@@ -134,7 +134,7 @@ function KebabMenu({
 }
 
 export function MemberList({ members, loading, businessId, isCreator, onMemberRemoved }: MemberListProps) {
-  const { t } = useLanguage();
+  const { t, locale } = useLanguage();
   const [removeConfirm, setRemoveConfirm] = useState<{ memberId: string; memberName: string } | null>(null);
   const [removing, setRemoving] = useState(false);
   const [removeError, setRemoveError] = useState<string | null>(null);
@@ -303,7 +303,7 @@ export function MemberList({ members, loading, businessId, isCreator, onMemberRe
                       <span className="text-gray-300 dark:text-gray-600">•</span>
                     </>
                   )}
-                  <span className="truncate">{t.members.joinedAt.replace('{date}', formatDate(member.joined_at))}</span>
+                  <span className="truncate">{t.members.joinedAt.replace('{date}', formatDate(member.joined_at, locale))}</span>
                 </div>
               </div>
 

@@ -387,7 +387,7 @@ function mlParseNumber(s: string): number {
 export default function JournalEntryPage() {
   const router = useRouter();
   const { user, activeBusiness, activeBusinessId: businessId } = useBusinessContext();
-  const { t } = useLanguage();
+  const { t, locale } = useLanguage();
   const entryTypes = useMemo(() => buildEntryTypes(t), [t]);
   const confirm = useConfirm();
 
@@ -1164,6 +1164,7 @@ export default function JournalEntryPage() {
         showTransactionSavedToast({
           message: t.journalEntry.form.savedToast,
           createdAt: savedTransaction.created_at,
+          locale,
           onOpenDetail: () => router.push(`/transactions?detail=${transactionId}`),
         });
       }

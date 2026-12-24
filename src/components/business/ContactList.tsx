@@ -151,7 +151,7 @@ function IdCardImage({ attachment, contactName }: { attachment: TransactionAttac
 }
 
 export const ContactList = forwardRef<ContactListHandle, ContactListProps>(function ContactList({ businessId, userId, canManage }, ref) {
-  const { t } = useLanguage();
+  const { t, locale } = useLanguage();
   const tcn = t.contacts;
   // Label tipe kontak dipisah dari CONTACT_TYPE_CONFIG (ikon & warna) karena
   // konstanta modul-level tak bisa membaca hook bahasa.
@@ -830,7 +830,7 @@ export const ContactList = forwardRef<ContactListHandle, ContactListProps>(funct
                             </span>
                           </div>
                           <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
-                            {formatDate(txn.date)}
+                            {formatDate(txn.date, locale)}
                             {txn.debit_account && txn.credit_account && (
                               <span className="ml-1.5 text-gray-400 dark:text-gray-500">
                                 {txn.debit_account.account_name} &rarr; {txn.credit_account.account_name}

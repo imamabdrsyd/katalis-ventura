@@ -40,6 +40,8 @@ import { isManagerRole } from '@/lib/roles';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { ColorPickerField } from '@/components/ui/ColorPickerField';
 import { DEFAULT_BRAND_COLOR } from '@/lib/colorUtils';
+import type { Locale } from '@/lib/i18n';
+import { intlLocale } from '@/lib/utils';
 import { getOmniChannel, revalidatePublicPage, upsertOmniChannel } from '@/lib/api/omniChannel';
 import {
   addEventDate,
@@ -78,18 +80,18 @@ const STATUS_BADGE: Record<EventSessionStatus, string> = {
 };
 const STATUS_BADGE_GHOST_BASE = 'px-2 py-0.5 rounded-full text-xs font-semibold border';
 
-function formatDayName(iso: string): string {
-  return new Intl.DateTimeFormat('id-ID', { weekday: 'long' }).format(new Date(`${iso}T00:00:00`));
+function formatDayName(iso: string, locale: Locale): string {
+  return new Intl.DateTimeFormat(intlLocale(locale), { weekday: 'long' }).format(new Date(`${iso}T00:00:00`));
 }
 
-function formatDayMonth(iso: string): string {
-  return new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short' }).format(
+function formatDayMonth(iso: string, locale: Locale): string {
+  return new Intl.DateTimeFormat(intlLocale(locale), { day: 'numeric', month: 'short' }).format(
     new Date(`${iso}T00:00:00`)
   );
 }
 
-function formatFullDate(iso: string): string {
-  return new Intl.DateTimeFormat('id-ID', {
+function formatFullDate(iso: string, locale: Locale): string {
+  return new Intl.DateTimeFormat(intlLocale(locale), {
     weekday: 'long',
     day: 'numeric',
     month: 'long',
@@ -99,7 +101,7 @@ function formatFullDate(iso: string): string {
 
 export function EventManagerLauncher({ headerSlot }: Props) {
   const { activeBusinessId, user, userRole } = useBusinessContext();
-  const { t } = useLanguage();
+  const { t, locale } = useLanguage();
   const confirm = useConfirm();
   const e = t.events;
   const canManage = isManagerRole(userRole);
@@ -309,7 +311,7 @@ export function EventManagerLauncher({ headerSlot }: Props) {
   }
 
   async function handleMarkWinner(date: EventSessionDate) {
-    if (!(await confirm({ title: e.markWinnerConfirm.replace('{date}', formatFullDate(date.event_date)) }))) return;
+    if (!(await confirm({ title: e.markWinnerConfirm.replace('{date}', formatFullDate(date.event_date, locale)) }))) return;
     setBusy(true);
     try {
       await markEventDateWinner(date.id);
@@ -647,10 +649,10 @@ export function EventManagerLauncher({ headerSlot }: Props) {
                           className="w-full text-left"
                         >
                           <p className="text-[11px] uppercase tracking-wide text-gray-400 dark:text-gray-500">
-                            {formatDayName(date.event_date)}
+                            {formatDayName(date.event_date, locale)}
                           </p>
                           <p className="text-base font-bold text-gray-900 dark:text-gray-100">
-                            {formatDayMonth(date.event_date)}
+                            {formatDayMonth(date.event_date, locale)}
                           </p>
 
                           <div className="mt-2 h-1.5 rounded-full bg-gray-100 dark:bg-gray-700 overflow-hidden">
@@ -750,7 +752,7 @@ export function EventManagerLauncher({ headerSlot }: Props) {
                     <div>
                       <h3 className="text-sm font-bold text-gray-800 dark:text-gray-100">{e.gridTitle}</h3>
                       <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
-                        {formatFullDate(selectedDate.event_date)}
+                        {formatFullDate(selectedDate.event_date, locale)}
                       </p>
                     </div>
                     <span className="text-xs text-gray-400 dark:text-gray-500 tabular-nums shrink-0">

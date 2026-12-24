@@ -7,6 +7,7 @@ import { Modal } from '@/components/ui/Modal';
 import { useLanguage } from '@/context/LanguageContext';
 import { useGoogleSheetsConnection } from '@/hooks/useGoogleSheetsConnection';
 import { disconnectGoogleSheets } from '@/lib/api/googleSheets';
+import { formatDate } from '@/lib/utils';
 
 /**
  * Kartu koneksi Google Sheets di halaman Pengaturan.
@@ -16,7 +17,7 @@ import { disconnectGoogleSheets } from '@/lib/api/googleSheets';
  * Instagram/WhatsApp.
  */
 export function GoogleSheetsCard({ canManage }: { canManage: boolean }) {
-  const { t } = useLanguage();
+  const { t, locale } = useLanguage();
   const ts = t.settings;
   const { status, isConnected, needsReconnect, loading, refresh } = useGoogleSheetsConnection();
   const [confirmOpen, setConfirmOpen] = useState(false);
@@ -112,12 +113,7 @@ export function GoogleSheetsCard({ canManage }: { canManage: boolean }) {
               </p>
               {status.connected_at && (
                 <p className="text-xs text-gray-500 dark:text-gray-400">
-                  {ts.googleSheetsSince}{' '}
-                  {new Intl.DateTimeFormat('id-ID', {
-                    day: 'numeric',
-                    month: 'long',
-                    year: 'numeric',
-                  }).format(new Date(status.connected_at))}
+                  {ts.googleSheetsSince} {formatDate(status.connected_at, locale)}
                 </p>
               )}
             </div>

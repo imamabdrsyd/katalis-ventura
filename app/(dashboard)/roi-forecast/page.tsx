@@ -13,13 +13,13 @@ import { BudgetInputGrid } from '@/components/budget/BudgetInputGrid';
 import { BudgetVsActualChart } from '@/components/budget/BudgetVsActualChart';
 import { BudgetTrendChart } from '@/components/budget/BudgetTrendChart';
 import { BudgetVarianceTable } from '@/components/budget/BudgetVarianceTable';
-import { formatCurrency } from '@/lib/utils';
+import { formatCurrency, intlLocale } from '@/lib/utils';
 import { useLanguage } from '@/context/LanguageContext';
 import { AnimatedDialog } from '@/components/ui/AnimatedDialog';
 import { Tabs } from '@/components/ui/Tabs';
 
 function BudgetForecastPageInner() {
-  const { t } = useLanguage();
+  const { t, locale } = useLanguage();
   const {
     budgets,
     selectedBudget,
@@ -139,9 +139,9 @@ function BudgetForecastPageInner() {
                 onUpdateStatus={handleUpdateStatus}
               />
               <span className="text-xs text-gray-400 dark:text-gray-500">
-                {new Date(selectedBudget.start_date).toLocaleDateString('id-ID', { month: 'short', year: 'numeric' })}
+                {new Date(selectedBudget.start_date).toLocaleDateString(intlLocale(locale), { month: 'short', year: 'numeric' })}
                 {' - '}
-                {new Date(selectedBudget.end_date).toLocaleDateString('id-ID', { month: 'short', year: 'numeric' })}
+                {new Date(selectedBudget.end_date).toLocaleDateString(intlLocale(locale), { month: 'short', year: 'numeric' })}
               </span>
             </div>
             {canManage && selectedBudget.status === 'draft' && (

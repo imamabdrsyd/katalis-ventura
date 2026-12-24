@@ -5,6 +5,7 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { useEffect, useMemo, useState } from 'react';
 import { Modal } from '@/components/ui/Modal';
 import { useBusinessContext } from '@/context/BusinessContext';
+import { useLanguage } from '@/context/LanguageContext';
 import { useInvoiceFromTransactions } from '@/hooks/useInvoiceFromTransactions';
 import { getTransactions } from '@/lib/api/transactions';
 import {
@@ -43,6 +44,7 @@ export function TransactionPickerModal({
   onProceed,
 }: TransactionPickerModalProps) {
   const { activeBusinessId: businessId } = useBusinessContext();
+  const { locale } = useLanguage();
   const { linkedTransactionIds, loadingLinks } = useInvoiceFromTransactions();
 
   const [transactions, setTransactions] = useState<Transaction[]>([]);
@@ -261,7 +263,7 @@ export function TransactionPickerModal({
                       <div className="flex items-center gap-2 text-xs text-gray-500 dark:text-gray-400 mt-0.5">
                         <span>{customerLabel}</span>
                         <span>·</span>
-                        <span>{formatDate(t.date)}</span>
+                        <span>{formatDate(t.date, locale)}</span>
                         <span>·</span>
                         <span className="font-mono">{t.debit_account?.account_code}</span>
                       </div>

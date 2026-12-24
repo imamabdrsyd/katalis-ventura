@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { useBusinessContext } from '@/context/BusinessContext';
+import { useLanguage } from '@/context/LanguageContext';
 import { isManagerRole } from '@/lib/roles';
 import * as transactionsApi from '@/lib/api/transactions';
 import * as recurringApi from '@/lib/api/recurring';
@@ -58,6 +59,7 @@ function createRecurringTemplate(
  */
 export function useTransactions() {
   const { user, activeBusinessId: businessId, activeBusiness, loading: businessLoading, error: businessError, userRole, canDeleteTransactions } = useBusinessContext();
+  const { locale } = useLanguage();
   const canManageTransactions = isManagerRole(userRole);
   const filterState = useTransactionFilters();
   const { filters, currentPage, rowsPerPage } = filterState;
@@ -169,6 +171,7 @@ export function useTransactions() {
       showTransactionSavedToast({
         message: 'Transaksi berhasil disimpan',
         createdAt: createdTransaction.created_at,
+        locale,
         onOpenDetail: () => openCreatedTransactionDetail(createdTransaction),
       });
     } catch (err) {
@@ -176,7 +179,7 @@ export function useTransactions() {
     } finally {
       setSaving(false);
     }
-  }, [businessId, user, invalidateTransactions, invalidateRecurring, openCreatedTransactionDetail, markSavedHighlight]);
+  }, [businessId, user, locale, invalidateTransactions, invalidateRecurring, openCreatedTransactionDetail, markSavedHighlight]);
 
   const handleAddMultiLineTransaction = useCallback(async (data: MultiLineFormData) => {
     if (!businessId || !user) return;
@@ -201,6 +204,7 @@ export function useTransactions() {
       showTransactionSavedToast({
         message: 'Jurnal multi-line berhasil disimpan',
         createdAt: createdTransaction.created_at,
+        locale,
         onOpenDetail: () => openCreatedTransactionDetail(createdTransaction),
       });
     } catch (err) {
@@ -208,7 +212,7 @@ export function useTransactions() {
     } finally {
       setSaving(false);
     }
-  }, [businessId, user, invalidateTransactions, openCreatedTransactionDetail, markSavedHighlight]);
+  }, [businessId, user, locale, invalidateTransactions, openCreatedTransactionDetail, markSavedHighlight]);
 
   const handleEditMultiLineTransaction = useCallback(async (data: MultiLineFormData) => {
     if (!editTransaction || !businessId) return;

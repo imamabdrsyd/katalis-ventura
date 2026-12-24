@@ -93,7 +93,7 @@ export function OutstandingSettlementPicker({
   onSettled,
   onManualEntry,
 }: OutstandingSettlementPickerProps) {
-  const { t: i18n } = useLanguage();
+  const { t: i18n, locale } = useLanguage();
   const tp = i18n.journalEntry.picker;
 
   const strategy = SETTLEMENT_KINDS[side];
@@ -309,7 +309,7 @@ export function OutstandingSettlementPicker({
                     {t.description || t.name || tp.untitled}
                   </p>
                   <div className="flex items-center gap-1.5 min-w-0 text-xs text-gray-500 dark:text-gray-400">
-                    <span className="shrink-0">{formatDate(t.date)}</span>
+                    <span className="shrink-0">{formatDate(t.date, locale)}</span>
 
                     {t.description && t.name && (
                       <>

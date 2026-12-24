@@ -15,7 +15,7 @@ import {
   Landmark,
 } from 'lucide-react';
 import { useReconciliation } from '@/hooks/useReconciliation';
-import { formatCurrency } from '@/lib/utils';
+import { formatCurrency, intlLocale } from '@/lib/utils';
 import { useLanguage } from '@/context/LanguageContext';
 import type { Transaction } from '@/types';
 import { CATEGORY_BADGE_CLASSES } from '@/lib/categoryColors';
@@ -27,7 +27,7 @@ import { Tabs } from '@/components/ui/Tabs';
 import { getCashDirection } from '@/lib/accounting/classification';
 
 function ReconciliationPageInner() {
-  const { t } = useLanguage();
+  const { t, locale } = useLanguage();
   const [importOpen, setImportOpen] = useState(false);
   const [mode, setMode] = useState<'balance' | 'match'>('balance');
   const [showDateDropdown, setShowDateDropdown] = useState(false);
@@ -267,7 +267,7 @@ function ReconciliationPageInner() {
               >
                 <Calendar className="w-3.5 h-3.5 shrink-0 text-gray-400" />
                 {dateRange.start || dateRange.end
-                  ? `${dateRange.start ? new Date(dateRange.start).toLocaleDateString('id-ID', { day: '2-digit', month: 'short' }) : '…'} — ${dateRange.end ? new Date(dateRange.end).toLocaleDateString('id-ID', { day: '2-digit', month: 'short' }) : '…'}`
+                  ? `${dateRange.start ? new Date(dateRange.start).toLocaleDateString(intlLocale(locale), { day: '2-digit', month: 'short' }) : '…'} — ${dateRange.end ? new Date(dateRange.end).toLocaleDateString(intlLocale(locale), { day: '2-digit', month: 'short' }) : '…'}`
                   : t.reconciliation.periodLabel}
                 <svg className="w-3 h-3 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />

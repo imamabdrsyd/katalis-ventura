@@ -73,7 +73,7 @@ export function OcrResultPreviewModal({
   onChooseMultiLine,
   onClose,
 }: OcrResultPreviewPanelProps) {
-  const { t } = useLanguage();
+  const { t, locale } = useLanguage();
   const [collapsed, setCollapsed] = useState(false);
   const chargeLabel = (type: OcrCharge['type']) =>
     type === 'tax' ? t.ocrPreview.chargeTax
@@ -211,7 +211,7 @@ export function OcrResultPreviewModal({
                 icon={Calendar}
                 label={t.ocrPreview.date}
                 value={parsed.date}
-                display={formatDate(parsed.date)}
+                display={formatDate(parsed.date, locale)}
               />
             )}
           </div>

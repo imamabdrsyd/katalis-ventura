@@ -13,7 +13,7 @@ import { getBusinessMembers, type BusinessMember } from '@/lib/api/members';
 import Image from 'next/image';
 import { ArrowLeft, UserPlus, Globe, MapPin, Building2, Palette, Heart, Wheat, UtensilsCrossed, Coins, Home, Banknote, LogOut, Blocks, CalendarDays, Rocket, Pencil, Check, X, Info, FileText, Landmark, MapPinned, MoreVertical, Loader2, Plus, DatabaseBackup } from 'lucide-react';
 import { ContactsIcon, MembersIcon } from '@/lib/navIcons';
-import { formatCurrency, getErrorMessage } from '@/lib/utils';
+import { formatCurrency, formatDate, getErrorMessage } from '@/lib/utils';
 import { Modal } from '@/components/ui/Modal';
 import { Tabs } from '@/components/ui/Tabs';
 import * as businessesApi from '@/lib/api/businesses';
@@ -261,7 +261,7 @@ function BusinessDetailCard({
   onLeave?: () => void;
   onBusinessUpdated?: (updated: Business) => void;
 }) {
-  const { t } = useLanguage();
+  const { t, locale } = useLanguage();
   const legalEntityTypes = LEGAL_ENTITY_VALUES.map((v) => ({ value: v, label: t.businessConfig.legalEntityTypes[v] ?? v }));
   const icon = BUSINESS_TYPE_ICONS[business.business_sector ?? ''] || <Building2 className="w-6 h-6" />;
   const sectorLabel = BUSINESS_SECTOR_LABELS[business.business_sector ?? ''] || business.business_sector;
@@ -281,9 +281,6 @@ function BusinessDetailCard({
     document.addEventListener('mousedown', handler);
     return () => document.removeEventListener('mousedown', handler);
   }, [kebabOpen]);
-
-  const formatDateID = (iso: string) =>
-    new Date(iso).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
 
   const saveField = async (patch: Partial<Business>) => {
     const updated = await businessesApi.updateBusiness(business.id, patch);
@@ -448,7 +445,7 @@ function BusinessDetailCard({
               <div className="min-w-0">
                 <p className="text-xs text-gray-500 dark:text-gray-400">{t.businessConfig.createdAt}</p>
                 <p className="text-sm text-gray-800 dark:text-gray-200">
-                  {formatDateID(business.created_at)}
+                  {formatDate(business.created_at, locale)}
                 </p>
               </div>
             </div>
@@ -458,7 +455,7 @@ function BusinessDetailCard({
             icon={<Rocket className="w-4 h-4" />}
             label={t.businessConfig.operationsStart}
             value={business.operations_start_date}
-            displayValue={business.operations_start_date ? formatDateID(business.operations_start_date) : undefined}
+            displayValue={business.operations_start_date ? formatDate(business.operations_start_date, locale) : undefined}
             canEdit={fieldEditable}
             inputType="date"
             allowClear

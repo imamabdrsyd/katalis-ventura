@@ -42,7 +42,7 @@ export function FloatingQuickAdd({
   const router = useRouter();
   const { user, activeBusinessId: businessId, userRole } = useBusinessContext();
   const canManage = isManagerRole(userRole);
-  const { t } = useLanguage();
+  const { t, locale } = useLanguage();
 
   const [internalIsOpen, setInternalIsOpen] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -83,6 +83,7 @@ export function FloatingQuickAdd({
         showTransactionSavedToast({
           message: t.journalEntry.form.savedToast,
           createdAt: createdTransaction.created_at,
+          locale,
           onOpenDetail: () => router.push(`/transactions?detail=${createdTransaction.id}`),
         });
         return true;
@@ -93,7 +94,7 @@ export function FloatingQuickAdd({
         setSaving(false);
       }
     },
-    [businessId, router, setIsOpen, user, t]
+    [businessId, router, setIsOpen, user, t, locale]
   );
 
   const handleSubmit = useCallback(
@@ -153,6 +154,7 @@ export function FloatingQuickAdd({
         showTransactionSavedToast({
           message: t.quickForm.multiLineSavedToast,
           createdAt: created.created_at,
+          locale,
           onOpenDetail: () => router.push(`/transactions?detail=${created.id}`),
         });
       } catch (err) {
@@ -161,7 +163,7 @@ export function FloatingQuickAdd({
         setSaving(false);
       }
     },
-    [businessId, router, setIsOpen, user, t]
+    [businessId, router, setIsOpen, user, t, locale]
   );
 
   const handleCloseModal = useCallback(() => {

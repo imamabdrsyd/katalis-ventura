@@ -6,7 +6,7 @@ import { TrendingUp, TrendingDown, Info, DollarSign, ChevronRight, Building2, Sl
 import { motion, useInView, useReducedMotion } from 'framer-motion';
 import { useIncomeStatement } from '@/hooks/useIncomeStatement';
 import { useLanguage } from '@/context/LanguageContext';
-import { formatCurrency } from '@/lib/utils';
+import { formatCurrency, intlLocale } from '@/lib/utils';
 import type { Transaction } from '@/types';
 import type { AccountLineItem } from '@/lib/calculations';
 import { TransactionDetailModal } from '@/components/transactions/TransactionDetailModal';
@@ -19,6 +19,7 @@ import { ReportSkeleton } from '@/components/ui/PageSkeleton';
 import { AnimatedNumber } from '@/components/ui/AnimatedNumber';
 
 function TransactionRow({ tx, onClick }: { tx: Transaction; onClick: (tx: Transaction) => void }) {
+  const { locale } = useLanguage();
   return (
     <div onClick={() => onClick(tx)} className="flex items-start gap-3 py-2.5 px-4 hover:bg-gray-50 dark:hover:bg-gray-800/50 transition-colors cursor-pointer">
       <div className="flex-1 min-w-0">
@@ -34,7 +35,7 @@ function TransactionRow({ tx, onClick }: { tx: Transaction; onClick: (tx: Transa
               {formatCurrency(tx.amount)}
             </p>
             <p className="text-xs text-gray-400 dark:text-gray-500">
-              {new Date(tx.date).toLocaleDateString('id-ID', { day: 'numeric', month: 'short' })}
+              {new Date(tx.date).toLocaleDateString(intlLocale(locale), { day: 'numeric', month: 'short' })}
             </p>
           </div>
         </div>
@@ -542,7 +543,7 @@ function IncomeStatementPageInner() {
   // terhubung — kalau belum, item-nya tidak muncul sama sekali (tanpa jalan buntu).
   const { isConnected: googleConnected } = useGoogleSheetsConnection();
 
-  const { t } = useLanguage();
+  const { t, locale } = useLanguage();
   const [selectedTransaction, setSelectedTransaction] = useState<Transaction | null>(null);
   const [showConfigModal, setShowConfigModal] = useState(false);
 
@@ -690,7 +691,7 @@ function IncomeStatementPageInner() {
                   {t.incomeStatement.statementTitle}
                 </h2>
                 <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5 tabular-nums">
-                  {new Date(startDate).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })} — {new Date(endDate).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })}
+                  {new Date(startDate).toLocaleDateString(intlLocale(locale), { day: 'numeric', month: 'short', year: 'numeric' })} — {new Date(endDate).toLocaleDateString(intlLocale(locale), { day: 'numeric', month: 'short', year: 'numeric' })}
                 </p>
               </div>
               <button

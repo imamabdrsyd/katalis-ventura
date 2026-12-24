@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { useLanguage } from '@/context/LanguageContext';
 import type { Transaction } from '@/types';
 import { formatCurrency, formatDate } from '@/lib/utils';
 import { Package, Check, ChevronDown, ChevronUp } from 'lucide-react';
@@ -23,6 +24,7 @@ export function InventoryPicker({
   selectedIds,
   onToggle,
 }: InventoryPickerProps) {
+  const { locale } = useLanguage();
   const [expanded, setExpanded] = useState(true);
 
   if (stockTransactions.length === 0) return null;
@@ -96,7 +98,7 @@ export function InventoryPicker({
                     </div>
                     <div className="flex items-center gap-2 mt-0.5">
                       <span className="text-xs text-gray-500 dark:text-gray-400">
-                        {formatDate(tx.date)}
+                        {formatDate(tx.date, locale)}
                       </span>
                       {tx.debit_account && (
                         <span className="text-xs text-blue-600 dark:text-blue-400 font-mono">

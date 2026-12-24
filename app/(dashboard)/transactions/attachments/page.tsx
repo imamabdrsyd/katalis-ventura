@@ -28,7 +28,7 @@ import { formatDateShort } from '@/lib/utils';
 const PAGE_SIZE = 48;
 
 export default function AttachmentGalleryPage() {
-  const { t } = useLanguage();
+  const { t, locale } = useLanguage();
   const { items, counts, kind, setKind, search, setSearch, loading, error } = useAttachmentGallery();
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
   const [previewIndex, setPreviewIndex] = useState<number | null>(null);
@@ -172,7 +172,7 @@ export default function AttachmentGalleryPage() {
           index={previewIndex}
           onIndexChange={setPreviewIndex}
           onClose={() => setPreviewIndex(null)}
-          caption={`${formatDateShort(items[previewIndex].transaction.date)} · ${items[previewIndex].transaction.name}`}
+          caption={`${formatDateShort(items[previewIndex].transaction.date, locale)} · ${items[previewIndex].transaction.name}`}
         />
       )}
     </div>
@@ -285,13 +285,13 @@ function FileCard({ item, onOpen }: { item: GalleryAttachment; onOpen: () => voi
 
 /** Keterangan asal lampiran — tanggal, kategori, dan tautan ke transaksinya. */
 function CardCaption({ item, className = '' }: { item: GalleryAttachment; className?: string }) {
-  const { t } = useLanguage();
+  const { t, locale } = useLanguage();
   const { transaction } = item;
 
   return (
     <div className={`min-w-0 ${className}`}>
       <div className="flex items-center gap-1.5 text-xs text-gray-500 dark:text-gray-400">
-        <span className="flex-shrink-0">{formatDateShort(transaction.date)}</span>
+        <span className="flex-shrink-0">{formatDateShort(transaction.date, locale)}</span>
         <CategoryBadge category={transaction.category} size="xs" className="flex-shrink-0" />
       </div>
       <Link

@@ -7,6 +7,7 @@ import Image from 'next/image';
 import { CheckCircle, XCircle, Clock, UserCheck, Loader2 } from 'lucide-react';
 import { getBusinessJoinRequests, type JoinRequest, type JoinRequestedRole } from '@/lib/api/joinRequests';
 import { useLanguage } from '@/context/LanguageContext';
+import { intlLocale } from '@/lib/utils';
 import { ApproveJoinRequestModal } from './ApproveJoinRequestModal';
 
 interface JoinRequestListProps {
@@ -163,7 +164,7 @@ function RequestCard({
   onApprove?: () => void;
   onReject?: () => void;
 }) {
-  const { t } = useLanguage();
+  const { t, locale } = useLanguage();
   const isPending = request.status === 'pending';
   const name = request.requester?.full_name || 'Pengguna';
   const avatar = request.requester?.avatar_url;
@@ -172,7 +173,7 @@ function RequestCard({
   const timestamp = request.status === 'pending'
     ? request.created_at
     : request.reviewed_at || request.updated_at || request.created_at;
-  const dateTime = new Date(timestamp).toLocaleString('id-ID', {
+  const dateTime = new Date(timestamp).toLocaleString(intlLocale(locale), {
     day: 'numeric',
     month: 'short',
     year: 'numeric',

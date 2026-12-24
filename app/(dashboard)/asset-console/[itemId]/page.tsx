@@ -36,7 +36,7 @@ import {
 import type { AssetEventType } from '@/lib/assetConsole';
 
 export default function AssetInstrumentPage() {
-  const { t } = useLanguage();
+  const { t, locale } = useLanguage();
   const confirm = useConfirm();
   const ta = t.assetConsole;
   const params = useParams<{ itemId: string }>();
@@ -126,7 +126,7 @@ export default function AssetInstrumentPage() {
                 {holding.priceUnit ? ` / ${holding.priceUnit}` : ''}
                 {' · '}
                 {holding.lastPriceUpdatedAt
-                  ? `${ta.priceUpdatedAt} ${formatDateShort(holding.lastPriceUpdatedAt)}`
+                  ? `${ta.priceUpdatedAt} ${formatDateShort(holding.lastPriceUpdatedAt, locale)}`
                   : ta.priceNeverUpdated}
               </>
             ) : (
@@ -311,7 +311,7 @@ export default function AssetInstrumentPage() {
               <tbody>
                 {holding.events.map((e) => (
                   <tr key={e.transactionId} className="border-b border-gray-200 dark:border-gray-700 last:border-0">
-                    <Td>{formatDateShort(e.date)}</Td>
+                    <Td>{formatDateShort(e.date, locale)}</Td>
                     <td className="px-4 py-3.5">
                       <span
                         className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold border ${

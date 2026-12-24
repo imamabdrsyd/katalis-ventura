@@ -7,6 +7,7 @@ import { History, ArrowDown, ArrowUp, RefreshCw } from 'lucide-react';
 import { useBusinessContext } from '@/context/BusinessContext';
 import { useLanguage } from '@/context/LanguageContext';
 import { getStockLogs, type StockLogEntry } from '@/lib/api/catalog';
+import { intlLocale } from '@/lib/utils';
 
 /**
  * Panel riwayat perubahan stok katalog (aside kanan hub POS, di bawah
@@ -20,7 +21,7 @@ import { getStockLogs, type StockLogEntry } from '@/lib/api/catalog';
  */
 export function StockLogPanel({ refreshKey = 0 }: { refreshKey?: number }) {
   const { activeBusiness } = useBusinessContext();
-  const { t } = useLanguage();
+  const { t, locale } = useLanguage();
   const tc = t.catalog;
   const businessId = activeBusiness?.id;
 
@@ -111,7 +112,7 @@ export function StockLogPanel({ refreshKey = 0 }: { refreshKey?: number }) {
                     {log.changedByName ? ` · ${log.changedByName}` : ''}
                   </p>
                   <p className="text-xs text-gray-400 dark:text-gray-500">
-                    {new Date(log.changedAt).toLocaleString('id-ID', {
+                    {new Date(log.changedAt).toLocaleString(intlLocale(locale), {
                       day: 'numeric',
                       month: 'short',
                       hour: '2-digit',

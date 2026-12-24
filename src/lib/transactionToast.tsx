@@ -2,10 +2,13 @@
 
 import { toast } from 'sonner';
 import { CheckCircle2, Trash2 } from 'lucide-react';
+import type { Locale } from '@/lib/i18n';
+import { intlLocale } from '@/lib/utils';
 
 type TransactionSavedToastOptions = {
   message: string;
   createdAt?: string | Date | null;
+  locale: Locale;
   onOpenDetail?: () => void | Promise<void>;
 };
 
@@ -22,21 +25,25 @@ function normalizeToastDate(value?: string | Date | null): Date {
   return Number.isNaN(date.getTime()) ? new Date() : date;
 }
 
-function formatToastTimestamp(date: Date): string {
-  const weekday = new Intl.DateTimeFormat('id-ID', { weekday: 'long' }).format(date);
-  const month = new Intl.DateTimeFormat('en-US', { month: 'long' }).format(date);
-  const day = date.getDate();
-  const year = date.getFullYear();
-  const time = new Intl.DateTimeFormat('id-ID', { hour: '2-digit', minute: '2-digit', hour12: false }).format(date);
-  return `${weekday}, ${month} ${day}, ${year} pada ${time}`;
+// "Kamis, 7 Mei 2026 pukul 14.05" / "Thursday, May 7, 2026 at 02:05 PM"
+function formatToastTimestamp(date: Date, locale: Locale): string {
+  return new Intl.DateTimeFormat(intlLocale(locale), {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  }).format(date);
 }
 
 export function showTransactionSavedToast({
   message,
   createdAt,
+  locale,
   onOpenDetail,
 }: TransactionSavedToastOptions) {
-  const createdTime = formatToastTimestamp(normalizeToastDate(createdAt));
+  const createdTime = formatToastTimestamp(normalizeToastDate(createdAt), locale);
 
   return toast.custom((id) => {
     const handleClick = () => {

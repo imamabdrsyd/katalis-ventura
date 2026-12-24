@@ -8,7 +8,7 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { TableSkeleton } from '@/components/ui/PageSkeleton';
 import { useArApAging } from '@/hooks/useArApAging';
 import { useLanguage } from '@/context/LanguageContext';
-import { formatCurrency } from '@/lib/utils';
+import { formatCurrency, intlLocale } from '@/lib/utils';
 import type { Period } from '@/hooks/useReportData';
 import type { ArApSummary, AgingRow, RepaymentSummary } from '@/types';
 
@@ -166,7 +166,7 @@ function SummaryCards({ arSummary, apSummary, netArTotal, netApTotal }: {
 // ─── Repayment History Table ────────────────────────────────────
 
 function RepaymentTable({ summary }: { summary: RepaymentSummary }) {
-  const { t } = useLanguage();
+  const { t, locale } = useLanguage();
 
   if (summary.rows.length === 0) {
     return (
@@ -212,7 +212,7 @@ function RepaymentTable({ summary }: { summary: RepaymentSummary }) {
           {summary.rows.map((row) => (
             <tr key={row.id} className="border-b border-gray-100 dark:border-gray-800 hover:bg-gray-50 dark:hover:bg-gray-800/50 transition-colors">
               <td className="py-3 px-4 text-gray-600 dark:text-gray-400 whitespace-nowrap">
-                {new Date(row.date).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })}
+                {new Date(row.date).toLocaleDateString(intlLocale(locale), { day: 'numeric', month: 'short', year: 'numeric' })}
               </td>
               <td className="py-3 px-4">
                 <div className="flex items-center gap-2">

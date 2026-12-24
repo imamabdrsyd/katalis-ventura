@@ -4,6 +4,7 @@ import { EmptyState } from '@/components/ui/EmptyState';
 
 import { FileText, Pencil, Trash2, Download } from 'lucide-react';
 import type { Invoice } from '@/types';
+import { useLanguage } from '@/context/LanguageContext';
 import { formatCurrency, formatDateShort } from '@/lib/utils';
 import { InvoiceStatusBadge } from './InvoiceStatusBadge';
 
@@ -24,6 +25,7 @@ export function InvoiceList({
   onDelete,
   onDownloadPDF,
 }: InvoiceListProps) {
+  const { locale } = useLanguage();
   const showActions = !!(onEdit || onDelete || onDownloadPDF);
 
   if (loading) {
@@ -104,10 +106,10 @@ export function InvoiceList({
                 {invoice.customer_name}
               </td>
               <td className="py-3 px-2 md:py-4 text-sm text-gray-700 dark:text-gray-300 whitespace-nowrap">
-                {formatDateShort(invoice.invoice_date)}
+                {formatDateShort(invoice.invoice_date, locale)}
               </td>
               <td className="py-3 px-2 md:py-4 text-sm text-gray-700 dark:text-gray-300 whitespace-nowrap">
-                {invoice.due_date ? formatDateShort(invoice.due_date) : '-'}
+                {invoice.due_date ? formatDateShort(invoice.due_date, locale) : '-'}
               </td>
               <td className="py-3 px-2 md:py-4 text-sm font-medium text-gray-900 dark:text-gray-100 whitespace-nowrap">
                 {formatCurrency(invoice.total_amount)}

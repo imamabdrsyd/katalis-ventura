@@ -17,7 +17,7 @@ import { Modal } from '@/components/ui/Modal';
 import { SegmentedToggle } from '@/components/ui/SegmentedToggle';
 import FloatingField, { FloatingSelect } from '@/components/ui/FloatingField';
 import { ContactAutocomplete } from '@/components/transactions/ContactAutocomplete';
-import { formatCurrency, formatNumber } from '@/lib/utils';
+import { formatCurrency, formatDateShort, formatNumber } from '@/lib/utils';
 import { getDailyRates } from '@/lib/api/dailyRates';
 import { quoteStayV2, groupIntoRanges, type StayQuote, type UnitBaseRates } from '@/lib/rates';
 import { getBookingDisplayState, BOOKING_DOT_CLASSES, type BookingDisplayState } from '@/lib/bookingStatus';
@@ -87,7 +87,7 @@ export function BookingModal({
   onDelete,
   checkOverlap,
 }: BookingModalProps) {
-  const { t } = useLanguage();
+  const { t, locale } = useLanguage();
   const c = t.calendar;
   const isExternal = !!booking?.is_external;
   const isPaid = booking?.payment_status === 'paid';
@@ -419,8 +419,8 @@ export function BookingModal({
         {!isEditing && (
           <div className="space-y-3">
             <div className="grid grid-cols-2 gap-x-4 gap-y-3">
-              <ViewRow label={c.bmCheckIn} value={checkIn ? format(parseISO(checkIn), 'dd MMM yyyy') : '—'} />
-              <ViewRow label={c.bmCheckOut} value={checkOut ? format(parseISO(checkOut), 'dd MMM yyyy') : '—'} />
+              <ViewRow label={c.bmCheckIn} value={checkIn ? formatDateShort(parseISO(checkIn), locale) : '—'} />
+              <ViewRow label={c.bmCheckOut} value={checkOut ? formatDateShort(parseISO(checkOut), locale) : '—'} />
               <ViewRow label={c.bmGuest} value={guestName || '—'} />
               <ViewRow label={c.bmGuestCount} value={guestCount || '—'} />
               <ViewRow label={c.bmPricePerNight} value={formatCurrency(price)} />

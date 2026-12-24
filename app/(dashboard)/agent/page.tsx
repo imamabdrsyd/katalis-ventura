@@ -19,6 +19,7 @@ import {
 import type { AgentStep } from '@/components/agent/AgentProgressToast';
 import type { BusinessTypeKey } from '@/lib/salesChannels';
 import { isManagerRole } from '@/lib/roles';
+import { intlLocale } from '@/lib/utils';
 import {
   Bot, AlertCircle, Send, ArrowUp, Sparkles, CheckCircle, XCircle, Loader2, Paperclip, Brain, ChevronRight, Globe,
   X, Network, Briefcase, MessagesSquare, Plus, Clock, MessageCircle, FileText, FileSpreadsheet, File, Trash2, Check, Ban
@@ -105,7 +106,7 @@ const nextId = () =>
 
 export default function AgentPage() {
   const router = useRouter();
-  const { t } = useLanguage();
+  const { t, locale } = useLanguage();
   const confirm = useConfirm();
   const headerTools = buildAgentTools(t.aiChat.agentPage);
   const { activeBusinessId, userRole, activeBusiness, user } = useBusinessContext();
@@ -1092,7 +1093,7 @@ export default function AgentPage() {
                           </span>
                         </div>
                         <span className="text-xs text-gray-400 dark:text-gray-500">
-                          {new Date(mem.created_at).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' })}
+                          {new Date(mem.created_at).toLocaleString(intlLocale(locale), { dateStyle: 'medium', timeStyle: 'short' })}
                         </span>
                       </div>
                       <p className="text-sm text-gray-700 dark:text-gray-300 whitespace-pre-wrap leading-relaxed">

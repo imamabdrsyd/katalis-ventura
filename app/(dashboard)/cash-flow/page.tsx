@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { TrendingUp, TrendingDown, Wallet, ChevronRight, ArrowUpCircle, ArrowDownCircle, ArrowLeftRight, Info, ExternalLink, Building2 } from 'lucide-react';
 import { useCashFlow } from '@/hooks/useCashFlow';
 import { useLanguage } from '@/context/LanguageContext';
-import { formatCurrency } from '@/lib/utils';
+import { formatCurrency, intlLocale } from '@/lib/utils';
 import { AnimatedNumber } from '@/components/ui/AnimatedNumber';
 import type { CashFlowTransaction, Transaction } from '@/types';
 import { TransactionDetailModal } from '@/components/transactions/TransactionDetailModal';
@@ -15,6 +15,7 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { ReportSkeleton } from '@/components/ui/PageSkeleton';
 
 function TransactionRow({ tx, onClick }: { tx: CashFlowTransaction; onClick: (tx: CashFlowTransaction) => void }) {
+  const { locale } = useLanguage();
   const isIn = tx.amount >= 0;
   return (
     <div onClick={() => onClick(tx)} className="flex items-start gap-3 py-2.5 px-4 hover:bg-gray-50 dark:hover:bg-gray-800/50 transition-colors cursor-pointer">
@@ -52,7 +53,7 @@ function TransactionRow({ tx, onClick }: { tx: CashFlowTransaction; onClick: (tx
               {isIn ? '+' : ''}{formatCurrency(tx.amount)}
             </p>
             <p className="text-xs text-gray-400 dark:text-gray-500">
-              {new Date(tx.date).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })}
+              {new Date(tx.date).toLocaleDateString(intlLocale(locale), { day: 'numeric', month: 'short', year: 'numeric' })}
             </p>
           </div>
         </div>
@@ -158,7 +159,7 @@ function CashFlowPageInner() {
     handleExportExcel,
   } = useCashFlow();
 
-  const { t } = useLanguage();
+  const { t, locale } = useLanguage();
   const [selectedTransaction, setSelectedTransaction] = useState<Transaction | null>(null);
 
   const handleTransactionClick = (tx: CashFlowTransaction) => {
@@ -171,7 +172,7 @@ function CashFlowPageInner() {
     if (!dateStr) return '';
     const d = new Date(dateStr);
     if (isNaN(d.getTime())) return '';
-    return d.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
+    return d.toLocaleDateString(intlLocale(locale), { day: 'numeric', month: 'short', year: 'numeric' });
   };
 
   // Berubah saat periode ganti → total headline berdetak ulang dari 0.

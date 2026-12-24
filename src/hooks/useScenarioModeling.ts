@@ -2,6 +2,8 @@
 
 import { useState, useEffect, useMemo } from 'react';
 import { useReportData } from './useReportData';
+import { useLanguage } from '@/context/LanguageContext';
+import { intlLocale } from '@/lib/utils';
 import {
   calculateFinancialSummary,
   calculateIncomeStatementMetrics,
@@ -88,6 +90,7 @@ function applyScenario(
 }
 
 export function useScenarioModeling() {
+  const { locale } = useLanguage();
   const reportData = useReportData();
   const { activeBusiness, filteredTransactions, transactions, startDate, endDate } = reportData;
 
@@ -200,7 +203,7 @@ export function useScenarioModeling() {
 
     for (let i = 1; i <= projectionMonths; i++) {
       const date = new Date(now.getFullYear(), now.getMonth() + i, 1);
-      const monthLabel = date.toLocaleDateString('id-ID', { month: 'short', year: 'numeric' });
+      const monthLabel = date.toLocaleDateString(intlLocale(locale), { month: 'short', year: 'numeric' });
 
       // Apply custom growth rate to projections
       const growthFactor = Math.pow(1 + customAssumptions.revenueGrowth / 100 / 12, i);
@@ -217,7 +220,7 @@ export function useScenarioModeling() {
     }
 
     return months;
-  }, [monthlyData, projectionMonths, customAssumptions.revenueGrowth]);
+  }, [monthlyData, projectionMonths, customAssumptions.revenueGrowth, locale]);
 
   return {
     ...reportData,

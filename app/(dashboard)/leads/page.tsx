@@ -6,6 +6,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { toast } from 'sonner';
 import { useLeads } from '@/hooks/useLeads';
 import { useBusinessContext } from '@/context/BusinessContext';
+import { useLanguage } from '@/context/LanguageContext';
 import {
   CHANNEL_LABELS,
   LEAD_CHANNEL_TO_SALES_CHANNEL,
@@ -22,13 +23,15 @@ import {
   Inbox, Bot, User, UserRound, Sparkles, ChevronDown, Plug, Blocks, Paperclip, Info,
 } from 'lucide-react';
 import { LeadsIcon } from '@/lib/navIcons';
+import type { Locale } from '@/lib/i18n';
+import { intlLocale } from '@/lib/utils';
 
 const ALL_CHANNELS = Object.keys(CHANNEL_LABELS) as LeadChannel[];
 const ALL_STATUSES = Object.keys(LEAD_STATUS_LABELS) as LeadStatus[];
 
-function formatMessageTime(iso: string): string {
+function formatMessageTime(iso: string, locale: Locale): string {
   const date = new Date(iso);
-  return date.toLocaleString('id-ID', {
+  return date.toLocaleString(intlLocale(locale), {
     day: 'numeric',
     month: 'short',
     hour: '2-digit',
@@ -70,6 +73,7 @@ function LeadListItem({
   unread: boolean;
   onClick: () => void;
 }) {
+  const { locale } = useLanguage();
   return (
     <button
       onClick={onClick}
@@ -101,7 +105,7 @@ function LeadListItem({
         </div>
         {lead.last_message_at && (
           <span className="text-[11px] text-gray-400 dark:text-gray-500 whitespace-nowrap flex-shrink-0">
-            {formatMessageTime(lead.last_message_at)}
+            {formatMessageTime(lead.last_message_at, locale)}
           </span>
         )}
       </div>
@@ -126,6 +130,7 @@ function MessageBubble({
   onApprove: (m: LeadMessage) => void;
   onDiscard: (m: LeadMessage) => void;
 }) {
+  const { locale } = useLanguage();
   const inbound = message.direction === 'inbound';
   const draft = isDraft(message);
 
@@ -183,7 +188,7 @@ function MessageBubble({
             </span>
           )}
           <span className="text-[11px] text-gray-400 dark:text-gray-500">
-            {formatMessageTime(message.created_at)}
+            {formatMessageTime(message.created_at, locale)}
           </span>
         </div>
         {draft && (
