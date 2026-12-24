@@ -116,7 +116,7 @@ export function Sidebar({
               </button>
 
               {/* Logo — fade out saat collapsed */}
-              <div className="flex items-center overflow-hidden">
+              <div className="flex flex-col items-start overflow-hidden">
                 <Image
                   src="/images/axion.png"
                   alt="Axion Logo"
@@ -131,6 +131,11 @@ export function Sidebar({
                   height={32}
                   className="object-contain hidden dark:block"
                 />
+                {/* Penanda generasi kedua: sejak menu memakai ikon merek AXION.
+                    Margin negatif menutup ruang kosong bawaan di bawah wordmark. */}
+                <span className="-mt-2.5 text-[10px] leading-none font-medium text-gray-500 dark:text-gray-400 whitespace-nowrap">
+                  {t.nav.versionLabel}
+                </span>
               </div>
             </>
           )}

@@ -129,6 +129,7 @@ export const id = {
     collapseSidebar: 'Kecilkan sidebar',
     openMenu: 'Buka menu',
     closeMenu: 'Tutup menu',
+    versionLabel: 'Versi 2.0',
     sidebarLabel: 'Bilah sisi',
     mainNavLabel: 'Navigasi utama',
     skipToContent: 'Lewati ke konten utama',

@@ -121,6 +121,7 @@ export const en: Translations = {
     collapseSidebar: 'Collapse sidebar',
     openMenu: 'Open menu',
     closeMenu: 'Close menu',
+    versionLabel: 'Version 2.0',
     sidebarLabel: 'Sidebar',
     mainNavLabel: 'Main navigation',
     skipToContent: 'Skip to main content',
