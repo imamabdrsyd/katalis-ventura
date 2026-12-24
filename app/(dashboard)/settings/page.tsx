@@ -7,7 +7,7 @@ import { useLanguage } from '@/context/LanguageContext';
 import { useUIPreferences } from '@/context/UIPreferencesContext';
 import { createClient } from '@/lib/supabase';
 import { LOCALE_LABELS, LOCALE_FLAGS, type Locale } from '@/lib/i18n';
-import { Camera, User, Mail, Briefcase, Save, Globe, CheckCircle2, XCircle, Copy, RefreshCw, FileEdit, CheckCheck, Database, Bot, Loader2 } from 'lucide-react';
+import { Camera, User, Mail, Briefcase, Save, Globe, CheckCircle2, XCircle, Copy, RefreshCw, FileEdit, CheckCheck, Database, Bot, Loader2, Shapes } from 'lucide-react';
 
 function TelegramIcon({ className }: { className?: string }) {
   return (
@@ -21,6 +21,8 @@ import { SegmentedToggle } from '@/components/ui/SegmentedToggle';
 import FloatingField, { FloatingSelect } from '@/components/ui/FloatingField';
 import { GoogleSheetsCard } from '@/components/google/GoogleSheetsCard';
 import { FormSkeleton } from '@/components/ui/PageSkeleton';
+import { AnalyticsIcon, BusinessIcon, DashboardIcon, ReportsIcon } from '@/lib/navIcons';
+import { NAV_ICON_STYLES } from '@/lib/navIconStyle';
 import { isManagerRole } from '@/lib/roles';
 import type { UserRole } from '@/types';
 import { toast } from 'sonner';
@@ -31,7 +33,7 @@ export default function SettingsPage() {
   const { user, userRole, displayRole, isSuperadmin, switchRole, refetch } = useBusinessContext();
   const { locale, setLocale, t } = useLanguage();
   const confirm = useConfirm();
-  const { showAIFab, setShowAIFab } = useUIPreferences();
+  const { showAIFab, setShowAIFab, navIconStyle, setNavIconStyle } = useUIPreferences();
   const router = useRouter();
   const supabase = createClient();
 
@@ -430,7 +432,48 @@ export default function SettingsPage() {
         </div>
 
         {/* RIGHT PANEL — Integrations */}
-        <div className="flex-1 min-w-0 space-y-6">
+        <div className="w-full flex-1 min-w-0 space-y-6">
+          {/* Preferensi Tampilan — gaya ikon menu */}
+          <div className="card">
+            <div className="flex items-center gap-3 mb-5">
+              <div className="w-10 h-10 shrink-0 rounded-xl bg-primary-50 dark:bg-primary-900/30 flex items-center justify-center">
+                <Shapes className="w-5 h-5 text-primary-500 dark:text-primary-400" />
+              </div>
+              <div>
+                <h2 className="text-xl font-bold text-gray-800 dark:text-gray-100">{t.settings.navIconsTitle}</h2>
+                <p className="text-sm text-gray-500 dark:text-gray-400">{t.settings.navIconsSubtitle}</p>
+              </div>
+            </div>
+            <fieldset className="grid grid-cols-[repeat(auto-fit,minmax(15rem,1fr))] gap-3">
+              <legend className="sr-only">{t.settings.navIconsTitle}</legend>
+              {NAV_ICON_STYLES.map((style) => (
+                <label
+                  key={style}
+                  data-nav-icons={style}
+                  className="flex items-center gap-3 p-4 border-2 border-gray-200 dark:border-gray-600 rounded-xl cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors has-[:checked]:border-primary-500 has-[:checked]:bg-primary-50 dark:has-[:checked]:border-primary-400 dark:has-[:checked]:bg-primary-900/30"
+                >
+                  <input
+                    type="radio"
+                    name="nav-icon-style"
+                    value={style}
+                    checked={navIconStyle === style}
+                    onChange={() => setNavIconStyle(style)}
+                    className="w-4 h-4 shrink-0 accent-primary-500 dark:accent-primary-400"
+                  />
+                  <span className="text-sm font-semibold text-gray-800 dark:text-gray-100">
+                    {style === 'axion' ? t.settings.navIconsAxion : t.settings.navIconsClassic}
+                  </span>
+                  <span className="ml-auto flex gap-3">
+                    <DashboardIcon className="nav-icon nav-icon-on" />
+                    <BusinessIcon className="nav-icon nav-icon-on" />
+                    <ReportsIcon className="nav-icon nav-icon-on" />
+                    <AnalyticsIcon className="nav-icon nav-icon-on" />
+                  </span>
+                </label>
+              ))}
+            </fieldset>
+          </div>
+
           {/* Preferensi Tampilan — FAB AI Chat */}
           <div className="card">
             <div className="flex items-center gap-3 mb-5">

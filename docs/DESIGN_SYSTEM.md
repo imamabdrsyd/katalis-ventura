@@ -3,7 +3,7 @@
 > **Live document** — setiap perubahan pada token, komponen kanonik, atau pattern UI wajib update dokumen ini di sesi yang sama.
 > Source of truth untuk semua keputusan visual di Katalis Ventura (branding: **AXION**).
 >
-> Terakhir diupdate: 24 Desember 2026 (§1.13 ikon menu "cincin di atas garis"; §4.1 teks aksi sekunder lebih halus; §1.11 menu sidebar terangkat saat disorot, `.nav-item`; §1.2 warna nominal: hanya pendapatan yang berwarna; §3.9 sel dipangkas `ClampedText`, arah kas, menu Tag; §4.1 aksi sekunder tanpa kotak di md+); sebelumnya 22 Desember 2026 (§3.13 garis pemisah antar hari di Timeline HP; §4.1 header dengan beberapa aksi; §3.13: panah detail & "pilih semua" hanya menyentuh baris yang tampil); sebelumnya 21 Desember 2026 (§3.13 Timeline transaksi, tampilan kedua di `/transactions`; hari yang sama: §3.12 `FlipCard` — kartu KPI dashboard berputar jadi popup asal angka, sekaligus pengecualian ketiga di §1.11; sebelumnya 5 Desember 2026: §1.11 pengecualian kedua: kartu lipat `SectionCard` beranimasi tinggi 0↔auto; §8.6 pola landing Portofolio — motion sinematik + serif display, pengecualian terdokumentasi dari §8.5.6; sebelumnya 4 Desember 2026: §1.4a palet tipe akun kini satu modul `accountTypeColors.ts`, §3.1 warna track toggle, §4.3 reduced-motion global, §7.1 anti-slop +5 pola; sebelumnya §5 famili neutral tunggal, §6 ambang tap target, §1.12 avatar, §4.6 kartu KPI hero, §8.5.5 varian panel gelap)
+> Terakhir diupdate: 24 Desember 2026 (§1.13 ikon menu dua gaya, dipilih di Pengaturan, aksen indigo hanya saat disorot atau aktif; §4.1 teks aksi sekunder lebih halus; §1.11 menu sidebar terangkat saat disorot, `.nav-item`; §1.2 warna nominal: hanya pendapatan yang berwarna; §3.9 sel dipangkas `ClampedText`, arah kas, menu Tag; §4.1 aksi sekunder tanpa kotak di md+); sebelumnya 22 Desember 2026 (§3.13 garis pemisah antar hari di Timeline HP; §4.1 header dengan beberapa aksi; §3.13: panah detail & "pilih semua" hanya menyentuh baris yang tampil); sebelumnya 21 Desember 2026 (§3.13 Timeline transaksi, tampilan kedua di `/transactions`; hari yang sama: §3.12 `FlipCard` — kartu KPI dashboard berputar jadi popup asal angka, sekaligus pengecualian ketiga di §1.11; sebelumnya 5 Desember 2026: §1.11 pengecualian kedua: kartu lipat `SectionCard` beranimasi tinggi 0↔auto; §8.6 pola landing Portofolio — motion sinematik + serif display, pengecualian terdokumentasi dari §8.5.6; sebelumnya 4 Desember 2026: §1.4a palet tipe akun kini satu modul `accountTypeColors.ts`, §3.1 warna track toggle, §4.3 reduced-motion global, §7.1 anti-slop +5 pola; sebelumnya §5 famili neutral tunggal, §6 ambang tap target, §1.12 avatar, §4.6 kartu KPI hero, §8.5.5 varian panel gelap)
 
 ---
 
@@ -294,28 +294,40 @@ yang diseragamkan 12 Sep 2026. Jangan diperkenalkan lagi.
 > masih memakai bahasa lain (pastel rotasi 5 warna, **tanpa pasangan `dark:`**).
 > Dua sistem avatar masih hidup berdampingan — belum dikonsolidasi.
 
-### 1.13 Ikon Menu (cincin di atas garis)
+### 1.13 Ikon Menu (dua gaya)
 
-Ikon menu digambar sendiri di [`src/lib/navIcons.ts`](../src/lib/navIcons.ts): bendanya garis netral,
-ditambah **satu cincin dan satu garis di bawahnya** dari huruf O di logo AXION. Dipilih user 24 Des
-2026 dari tiga gaya. Ikon selain menu tetap lucide.
+Ikon menu ada dua gaya, dipilih user di Pengaturan → **Gaya Ikon Menu** dan tersimpan per perangkat:
 
-| Keadaan menu | Garis netral | Cincin & garis |
+- **AXION** (default): bendanya garis netral, ditambah **satu cincin dan satu garis di bawahnya**
+  dari huruf O di logo AXION. Digambar sendiri.
+- **Klasik**: ikon lucide yang dipakai sebelumnya, dengan satu bagiannya sebagai aksen.
+
+Aturan warnanya sama untuk kedua gaya. **Aksen indigo hanya muncul saat disorot atau aktif**, dan
+ikonnya tidak pernah indigo seluruhnya. Menu aktif dibedakan oleh latar dan label indigonya.
+
+| Keadaan menu | Garis netral | Aksen |
 |---|---|---|
-| Diam | `gray-400` / `dark:gray-500` | `primary-500` / `dark:primary-400` |
-| Disorot | `gray-600` / `dark:gray-300` | tetap indigo |
-| Aktif | `primary-500` / `dark:primary-400` | sama, jadi seluruh ikonnya indigo |
+| Diam | `gray-400` / `dark:gray-500` | sama, jadi seluruh ikonnya abu-abu |
+| Disorot | `gray-600` / `dark:gray-300` | `primary-500` / `dark:primary-400` |
+| Aktif | sama seperti disorot | sama seperti disorot |
 
-- **Aksennya hanya di sidebar** (`.nav-icon .nav-icon-accent`). Di judul halaman, tab, dan ⌘K ikon
-  yang sama tampil satu warna mengikuti teksnya, supaya menu aktif tetap yang paling menonjol.
+- **Cara kerjanya:** tiap ikon di [`src/lib/navIcons.ts`](../src/lib/navIcons.ts) memuat kedua gaya
+  dalam satu SVG, dan CSS menampilkan salah satunya menurut `data-nav-icons` terdekat di atasnya
+  (`axion` atau `classic`; tanpa atribut = AXION). Pilihannya dibaca skrip kecil di `<head>`
+  ([`src/lib/navIconStyle.ts`](../src/lib/navIconStyle.ts)) sebelum halaman digambar, supaya gayanya
+  tidak berkedip saat dimuat ulang. Komponen tidak perlu tahu gaya mana yang aktif.
+- **Aksennya hanya di sidebar** (`.nav-icon .nav-icon-accent`) dan contoh di Pengaturan
+  (`.nav-icon.nav-icon-on`, tampilan aktif di luar sidebar). Di judul halaman, tab, dan ⌘K ikon yang
+  sama tampil satu warna mengikuti teksnya, supaya menu aktif tetap yang paling menonjol.
 - **Satu tujuan, satu ikon.** Halaman yang ada di sidebar memakai ikon yang sama di judul, tab, dan
   pintasannya. Ikon lucide yang mirip (`Users`, `Contact`, `CalendarDays`) dipakai untuk isi, bukan
   untuk menandai tujuan menu.
-- **Menggambar ikon baru:** lewat `navIcon()`, kanvas 24, tebal garis 2. Cincin `r` 1,9–2,9 (globe
-  `4.2` karena cincinnya memang bendanya). Garisnya di `y=21` kalau jadi alas bendanya, atau di dalam
-  bingkai kalau bendanya tertutup (kartu, balon, kalkulator). Beri celah minimal 1 unit antar garis
-  yang tidak bersentuhan; kurang dari itu garisnya menyatu di 20px. Periksa di 20px dan 16px, di
-  ketiga tema.
+- **Menggambar ikon baru:** lewat `navIcon()`, dan **isi kedua gayanya**. Untuk Klasik ambil bentuk
+  lucide lalu tentukan satu bagian sebagai aksen. Untuk AXION: kanvas 24, tebal garis 2. Cincin `r`
+  1,9–2,9 (globe `4.2` karena cincinnya memang bendanya). Garisnya di `y=21` kalau jadi alas bendanya,
+  atau di dalam bingkai kalau bendanya tertutup (kartu, balon, kalkulator). Beri celah minimal 1 unit
+  antar garis yang tidak bersentuhan; kurang dari itu garisnya menyatu di 20px. Periksa di 20px dan
+  16px, di ketiga tema.
 
 ---
 
@@ -338,7 +350,8 @@ Preferensikan utility class sebelum menulis classes Tailwind panjang. Yang terse
 | `.label` | Label form standar |
 | `.nav-item` | Menu sidebar: terangkat saat disorot (§1.11). Wajib anak langsung sebuah `.group` |
 | `.nav-item-active` | Tambahan untuk menu halaman yang sedang dibuka: latar indigo, tetap datar |
-| `.nav-icon` | Ikon 20px di dalam `.nav-item`; warnanya mengikuti keadaan menunya, cincin & garisnya indigo (§1.13) |
+| `.nav-icon` | Ikon 20px di dalam `.nav-item`; abu-abu saat diam, aksennya indigo saat menunya disorot atau aktif (§1.13) |
+| `.nav-icon-on` | Tambahan untuk `.nav-icon` di luar sidebar yang perlu tampil seperti menu aktif (contoh di Pengaturan) |
 | `.badge` | Bentuk dasar badge (pill). Untuk badge **kategori** jangan pakai ini — pakai `<CategoryBadge>` |
 | `.h-screen-dvh` | Tinggi layar penuh dengan `100dvh` + fallback `100vh` — pakai ini, bukan `h-screen`, untuk elemen full-height (URL bar mobile) |
 | `.max-h-modal` | `max-height: 90dvh` + fallback `90vh` — untuk container modal |

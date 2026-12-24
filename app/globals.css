@@ -253,19 +253,48 @@
     @apply w-5 h-5 flex-shrink-0 text-gray-400 dark:text-gray-500 transition-colors duration-200 ease-out;
   }
 
-  /* Cincin & garis di ikon menu (src/lib/navIcons.ts). Selain di sini ikonnya
-     satu warna: judul halaman, tab, dan hasil pencarian bukan tempat aksen. */
   .nav-icon .nav-icon-accent {
-    @apply stroke-primary-500 dark:stroke-primary-400;
-  }
-
-  .nav-item-active,
-  .nav-item-active .nav-icon {
-    @apply text-primary-500 dark:text-primary-400;
+    @apply transition-[stroke] duration-200 ease-out;
   }
 
   .nav-item-active {
-    @apply bg-primary-50 dark:bg-primary-900/30 active:bg-primary-50 dark:active:bg-primary-900/30;
+    @apply bg-primary-50 text-primary-500 dark:bg-primary-900/30 dark:text-primary-400
+           active:bg-primary-50 dark:active:bg-primary-900/30;
+  }
+
+  /* Ikon menu yang menyala: badannya abu-abu tua, aksennya indigo. Sama untuk menu
+     aktif dan menu yang disorot (di bawah). `.nav-icon-on` memaksanya menyala di
+     luar menu, untuk contoh di Pengaturan. Selain itu ikonnya satu warna: judul
+     halaman, tab, dan hasil pencarian bukan tempat aksen. */
+  .nav-item-active .nav-icon,
+  .nav-icon.nav-icon-on {
+    @apply text-gray-600 dark:text-gray-300;
+  }
+
+  .nav-item-active .nav-icon-accent,
+  .nav-icon-on .nav-icon-accent {
+    @apply stroke-primary-500 dark:stroke-primary-400;
+  }
+
+  /* Tiap ikon menu memuat dua gaya (src/lib/navIcons.ts); yang tampil ditentukan
+     `data-nav-icons` terdekat: di <html> sesuai pilihan user, atau di kartu contoh
+     Pengaturan. Lewat variabel, karena selektor turunan tidak mengenal "terdekat". */
+  [data-nav-icons='axion'] {
+    --nav-icon-axion: inline;
+    --nav-icon-classic: none;
+  }
+
+  [data-nav-icons='classic'] {
+    --nav-icon-axion: none;
+    --nav-icon-classic: inline;
+  }
+
+  .nav-icon-axion {
+    display: var(--nav-icon-axion, inline);
+  }
+
+  .nav-icon-classic {
+    display: var(--nav-icon-classic, none);
   }
 
   /* Hanya untuk kursor: di layar sentuh "hover" menempel setelah tap. */
@@ -275,8 +304,12 @@
              dark:bg-gray-700 dark:border-gray-600 dark:text-gray-100;
     }
 
-    .group:hover > .nav-item:not(.nav-item-active) .nav-icon {
+    .group:hover > .nav-item .nav-icon {
       @apply text-gray-600 dark:text-gray-300;
+    }
+
+    .group:hover > .nav-item .nav-icon-accent {
+      @apply stroke-primary-500 dark:stroke-primary-400;
     }
   }
 

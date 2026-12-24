@@ -8,6 +8,7 @@ import {
   useCallback,
   type ReactNode,
 } from 'react';
+import { readNavIconStyle, saveNavIconStyle, type NavIconStyle } from '@/lib/navIconStyle';
 
 /**
  * Preferensi tampilan per-perangkat (localStorage, bukan DB).
@@ -23,6 +24,9 @@ interface UIPreferencesContextType {
   /** Tampilkan FAB AI Chat (tombol robot mengambang). */
   showAIFab: boolean;
   setShowAIFab: (value: boolean) => void;
+  /** Gaya ikon menu; yang mengubah tampilannya atribut di <html>, ini untuk pilihan di /settings. */
+  navIconStyle: NavIconStyle;
+  setNavIconStyle: (style: NavIconStyle) => void;
   /** false sampai preferensi selesai dibaca dari localStorage (hindari flicker). */
   isHydrated: boolean;
 }
@@ -31,6 +35,7 @@ const UIPreferencesContext = createContext<UIPreferencesContextType | null>(null
 
 export function UIPreferencesProvider({ children }: { children: ReactNode }) {
   const [showAIFab, setShowAIFabState] = useState(DEFAULT_SHOW_AI_FAB);
+  const [navIconStyle, setNavIconStyleState] = useState<NavIconStyle>('axion');
   const [isHydrated, setIsHydrated] = useState(false);
 
   useEffect(() => {
@@ -42,6 +47,7 @@ export function UIPreferencesProvider({ children }: { children: ReactNode }) {
     } catch {
       /* ignore */
     }
+    setNavIconStyleState(readNavIconStyle());
     setIsHydrated(true);
   }, []);
 
@@ -54,8 +60,15 @@ export function UIPreferencesProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
+  const setNavIconStyle = useCallback((style: NavIconStyle) => {
+    setNavIconStyleState(style);
+    saveNavIconStyle(style);
+  }, []);
+
   return (
-    <UIPreferencesContext.Provider value={{ showAIFab, setShowAIFab, isHydrated }}>
+    <UIPreferencesContext.Provider
+      value={{ showAIFab, setShowAIFab, navIconStyle, setNavIconStyle, isHydrated }}
+    >
       {children}
     </UIPreferencesContext.Provider>
   );

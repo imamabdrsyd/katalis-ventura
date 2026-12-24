@@ -10,6 +10,7 @@ import { ConfirmProvider } from '@/context/ConfirmContext';
 import { Toaster } from 'sonner';
 import { CheckCircle2, CircleAlert, CircleX, Info, Loader2 } from 'lucide-react';
 import { getSeoContent } from '@/lib/site/server';
+import { NAV_ICON_STYLE_SCRIPT } from '@/lib/navIconStyle';
 import './globals.css';
 
 const plusJakartaSans = Plus_Jakarta_Sans({ subsets: ['latin'], display: 'swap' });
@@ -148,6 +149,7 @@ export default function RootLayout({
   return (
     <html lang="id" suppressHydrationWarning>
       <head>
+        <script dangerouslySetInnerHTML={{ __html: NAV_ICON_STYLE_SCRIPT }} />
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
