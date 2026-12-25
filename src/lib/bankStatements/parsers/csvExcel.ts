@@ -1,162 +1,110 @@
 import * as XLSX from 'xlsx';
+import { readFirstSheet } from '@/lib/import/excelParser';
+import { parseImportAmount } from '@/lib/import/importAmount';
+import { detectDateOrder, parseImportDate, type DateOrder } from '@/lib/import/importDate';
 import type { BankStatementParsed, BankStatementRow } from '../types';
 
 /**
- * Parser untuk file mutasi bank dalam format CSV/XLSX.
+ * Parser untuk file mutasi bank dalam format CSV/XLSX. Berjalan di server.
  *
- * Berjalan di server (Node.js). Pakai `xlsx` library yang sudah ada di project
- * (dipakai juga oleh import transaksi).
+ * Baris judul kolom dicari di seluruh sheet, karena ekspor bank biasanya diawali
+ * beberapa baris info rekening. Arah uangnya dibaca dari:
+ *   - kolom Debit + Kredit yang terpisah, atau
+ *   - satu kolom Mutasi/Jumlah dengan tanda DB/CR yang menempel di angkanya
+ *     ("1,000.00 DB") atau berdiri di kolom sendiri, atau dengan tanda minus.
  *
- * Format kolom didukung (case-insensitive, banyak variasi):
- *   - Tanggal / Date / Posting Date
- *   - Keterangan / Description / Remarks
- *   - Mutasi / Amount  (single kolom, perlu DB/CR indicator)
- *   - Debit / Kredit   (dua kolom terpisah)
- *   - Saldo / Balance  (opsional)
- *   - Referensi / Reference Code (opsional)
- *
- * Kalau ada kolom Debit + Kredit terpisah → debit negatif, kredit positif.
- * Kalau cuma kolom Mutasi/Amount → cek kolom "Type" (DB/CR) atau suffix di
- * amount value (e.g. "1,000.00 DB").
+ * Hasilnya: keluar (debit) negatif, masuk (kredit) positif.
  */
 
-type RawCell = string | number | boolean | null | undefined;
-type RawRow = Record<string, RawCell>;
+type Field =
+  | 'date' | 'description' | 'amount' | 'debit' | 'credit'
+  | 'balance' | 'reference' | 'counterparty' | 'direction';
+type Columns = Partial<Record<Field, number>>;
 
-const COLUMN_MAPPINGS: Record<string, string[]> = {
-  date: ['date', 'tanggal', 'tgl', 'posting date', 'tgl transaksi', 'tanggal transaksi'],
-  description: ['description', 'deskripsi', 'keterangan', 'remarks', 'narasi', 'transaction details'],
+/** Judul kolom sesudah `headerName()`. Termasuk yang dipakai ekspor BCA, Mandiri, BRI, dan BNI. */
+const COLUMN_NAMES: Record<Field, string[]> = {
+  date: ['date', 'tanggal', 'tgl', 'posting date', 'post date', 'transaction date', 'tgl transaksi', 'tanggal transaksi', 'tgl tran'],
+  description: ['description', 'deskripsi', 'keterangan', 'remark', 'remarks', 'narasi', 'uraian', 'uraian transaksi', 'transaction details', 'desk tran'],
   amount: ['amount', 'mutasi', 'nominal', 'jumlah'],
-  debit: ['debit', 'db', 'pengeluaran', 'keluar', 'out', 'withdrawal'],
-  credit: ['credit', 'kredit', 'cr', 'pemasukan', 'masuk', 'in', 'deposit'],
-  balance: ['balance', 'saldo', 'running balance'],
-  reference: ['reference', 'referensi', 'ref', 'reference code', 'no referensi'],
+  debit: ['debit', 'debet', 'db', 'mutasi debet', 'mutasi debit', 'pengeluaran', 'keluar', 'out', 'withdrawal'],
+  credit: ['credit', 'kredit', 'cr', 'mutasi kredit', 'pemasukan', 'masuk', 'in', 'deposit'],
+  balance: ['balance', 'saldo', 'running balance', 'ledger', 'saldo akhir mutasi'],
+  reference: ['reference', 'referensi', 'ref', 'reference code', 'reference no', 'no referensi', 'journal no'],
   counterparty: ['counterparty', 'lawan transaksi', 'penerima', 'pengirim', 'beneficiary'],
-  type: ['type', 'tipe', 'db/cr', 'd/c', 'mutasi type'],
+  direction: ['type', 'tipe', 'db/cr', 'd/c', 'd/k', 'debit/kredit', 'debet/kredit', 'mutasi type'],
 };
 
-function parseNumberCell(v: RawCell): number {
-  if (v === null || v === undefined || v === '') return 0;
-  if (typeof v === 'number') return v;
-  const s = String(v).replace(/[^\d.,\-]/g, '');
-  // Detect format: "1.234.567,89" (Indonesian) vs "1,234,567.89" (English)
-  const lastComma = s.lastIndexOf(',');
-  const lastDot = s.lastIndexOf('.');
-  let normalized = s;
-  if (lastComma > lastDot) {
-    // Indonesian format: "." = thousand, "," = decimal
-    normalized = s.replace(/\./g, '').replace(',', '.');
-  } else {
-    // English format: "," = thousand, "." = decimal
-    normalized = s.replace(/,/g, '');
+/** Tanda arah sebagai kata sendiri: "1,000.00 DB", "25000DR", "K". Bukan "DR" di dalam "IDR". */
+const DIRECTION_MARK = /(^|[^a-z])(DB|DR|D|DEBIT|DEBET|CR|KR|C|K|CREDIT|KREDIT)(?![a-z])\.?/i;
+
+/** "Tgl." → "tgl", "MUTASI_DEBET" → "mutasi debet", "Debit (IDR)" → "debit" */
+function headerName(cell: string): string {
+  return cell
+    .toLowerCase()
+    .replace(/\(.*?\)/g, ' ')
+    .replace(/[^a-z/]+/g, ' ')
+    .replace(/ ?\/ ?/g, '/')
+    .trim();
+}
+
+/** Letak tiap kolom bila baris ini baris judul, atau null. */
+function readHeader(cells: string[]): Columns | null {
+  const names = cells.map(headerName);
+  const columns: Columns = {};
+  for (const [field, variations] of Object.entries(COLUMN_NAMES) as [Field, string[]][]) {
+    const index = names.findIndex((name) => variations.includes(name));
+    if (index >= 0) columns[field] = index;
   }
-  const n = parseFloat(normalized);
-  return isNaN(n) ? 0 : n;
+  const hasAmount = columns.debit !== undefined || columns.credit !== undefined || columns.amount !== undefined;
+  return columns.date !== undefined && hasAmount ? columns : null;
 }
 
-function normalizeDate(v: RawCell): string | undefined {
-  if (v === null || v === undefined || v === '') return undefined;
+/** Di ekspor KlikBCA, tanda DB/CR ada di kolom tanpa judul, jadi dikenali dari isinya. -1 bila tidak ada. */
+function findDirectionColumn(rows: string[][], columns: Columns): number | undefined {
+  const taken = Object.values(columns);
+  const isMark = (cell: string) => cell.replace(DIRECTION_MARK, '') === '';
+  return rows[0]?.findIndex((_, index) => {
+    const cells = rows.map((row) => row[index]).filter(Boolean);
+    return !taken.includes(index) && cells.length > 0 && cells.every(isMark);
+  });
+}
 
-  // Excel serial number
-  if (typeof v === 'number') {
-    const excelEpoch = new Date(1899, 11, 30);
-    const date = new Date(excelEpoch.getTime() + v * 86400000);
-    return formatISODate(date);
+/** Rentang di baris "Periode : 11/12/2025 - 10/01/2026" di atas tabel. */
+function findPeriod(rows: string[][]): [string, string] | null {
+  for (const cells of rows) {
+    const written = cells.join(' ').match(/\d{4}-\d{2}-\d{2}|\d{1,2}[-/. ][a-z\d]+[-/. ]\d{4}/gi) ?? [];
+    const [start, end] = written.map((date) => parseImportDate(date));
+    if (written.length === 2 && start && end) return [start, end];
   }
-
-  const s = String(v).trim();
-
-  // Already ISO
-  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
-
-  // DD/MM/YYYY or DD-MM-YYYY
-  const dmy = s.match(/^(\d{1,2})[/\-.](\d{1,2})[/\-.](\d{2,4})$/);
-  if (dmy) {
-    const [, d, m, yRaw] = dmy;
-    const y = yRaw.length === 2 ? `20${yRaw}` : yRaw;
-    return `${y}-${m.padStart(2, '0')}-${d.padStart(2, '0')}`;
-  }
-
-  // Fallback: native Date parsing
-  const parsed = new Date(s);
-  if (!isNaN(parsed.getTime())) return formatISODate(parsed);
-
-  return undefined;
+  return null;
 }
 
-function formatISODate(d: Date): string {
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, '0');
-  const day = String(d.getDate()).padStart(2, '0');
-  return `${y}-${m}-${day}`;
+/** Tanggal di ekspor BCA ditulis tanpa tahun: "05/01" */
+const NO_YEAR = /^\d{1,2}[-/.]\d{1,2}$/;
+
+function readDate(text: string, order: DateOrder, period: [string, string] | null): string | null {
+  if (!NO_YEAR.test(text)) return parseImportDate(text, order);
+  if (!period) return null;
+
+  const separator = text.replace(/\d/g, '');
+  const candidates = period.map((edge) => parseImportDate(text + separator + edge.slice(0, 4), order));
+  return candidates.find((date) => date && date >= period[0] && date <= period[1]) ?? null;
 }
 
-/**
- * Map header columns → standard keys. Return map: standardKey → original column name.
- */
-function detectColumns(sampleRow: RawRow): Record<string, string> {
-  const result: Record<string, string> = {};
-  const keys = Object.keys(sampleRow);
-  for (const [standard, variations] of Object.entries(COLUMN_MAPPINGS)) {
-    const matched = keys.find(k =>
-      variations.some(v => k.toLowerCase().trim() === v.toLowerCase())
-    );
-    if (matched) result[standard] = matched;
-  }
-  return result;
+/** Nominal satu sel. Tanpa angka ("", "-") berarti nol, dan NaN bila angkanya tidak terbaca. */
+function readAmount(text: string): number {
+  if (!/\d/.test(text)) return 0;
+  return parseImportAmount(text.replace(DIRECTION_MARK, '$1 ').trim().replace(/^\+/, ''));
 }
 
-function getCell(row: RawRow, col: string | undefined): RawCell {
-  if (!col) return undefined;
-  return row[col];
+function isMoneyOut(text: string): boolean {
+  return /^D/i.test(text.match(DIRECTION_MARK)?.[2] ?? '');
 }
 
-function getStr(row: RawRow, col: string | undefined): string {
-  const v = getCell(row, col);
-  return v === undefined || v === null ? '' : String(v).trim();
-}
-
-/**
- * Parse satu row CSV/XLSX → BankStatementRow.
- * Return null kalau row tidak punya tanggal valid (header noise, summary row, dll).
- */
-function parseRow(row: RawRow, cols: Record<string, string>): BankStatementRow | null {
-  const posted_at = normalizeDate(getCell(row, cols.date));
-  if (!posted_at) return null;
-
-  let amount = 0;
-
-  if (cols.debit || cols.credit) {
-    // Format dua kolom: Debit (out) + Credit (in)
-    const debit = parseNumberCell(getCell(row, cols.debit));
-    const credit = parseNumberCell(getCell(row, cols.credit));
-    amount = credit - debit;
-  } else if (cols.amount) {
-    // Format satu kolom: Mutasi/Amount + optional Type column
-    let raw = parseNumberCell(getCell(row, cols.amount));
-    const typeStr = getStr(row, cols.type).toUpperCase();
-    const amountStr = getStr(row, cols.amount).toUpperCase();
-    const isDebit = /\bDB?\b|\bDEBIT\b/.test(typeStr) || /\bDB\b/.test(amountStr);
-    if (isDebit) raw = -Math.abs(raw);
-    amount = raw;
-  }
-
-  // Skip kalau amount 0 (mungkin baris header/empty)
-  if (amount === 0) return null;
-
-  const description = getStr(row, cols.description) || 'Mutasi bank';
-  const balance = cols.balance ? parseNumberCell(getCell(row, cols.balance)) : undefined;
-  const reference = cols.reference ? getStr(row, cols.reference) || undefined : undefined;
-  const counterparty = cols.counterparty ? getStr(row, cols.counterparty) || undefined : undefined;
-
-  return {
-    posted_at,
-    description,
-    amount,
-    running_balance: balance && balance !== 0 ? balance : undefined,
-    reference_code: reference,
-    counterparty_name: counterparty,
-  };
+/** "baris 12, 15, 20, 21, 22, dan 7 lainnya" */
+function listRows(numbers: number[]): string {
+  const rest = numbers.length - 5;
+  return `baris ${numbers.slice(0, 5).join(', ')}${rest > 0 ? `, dan ${rest} lainnya` : ''}`;
 }
 
 /**
@@ -164,55 +112,96 @@ function parseRow(row: RawRow, cols: Record<string, string>): BankStatementRow |
  * Input: file buffer (server-side).
  */
 export function parseCsvExcelStatement(fileBuffer: Buffer): BankStatementParsed {
-  const workbook = XLSX.read(fileBuffer, { type: 'buffer', cellDates: false });
-  const firstSheetName = workbook.SheetNames[0];
-  if (!firstSheetName) {
-    return { bank_code: 'GENERIC', rows: [], validation: { is_balanced: false, warnings: ['File kosong'] } };
+  const sheet = readFirstSheet(fileBuffer);
+  const table = XLSX.utils
+    .sheet_to_json<string[]>(sheet, { header: 1, raw: false, defval: '' })
+    // Tanda petik di depan ("'05/01") dipakai BCA supaya Excel tidak mengubah isinya
+    .map((cells) => cells.map((cell) => String(cell).trim().replace(/^['’]/, '')));
+
+  const headerIndex = table.findIndex((cells) => readHeader(cells));
+  const columns = table[headerIndex] && readHeader(table[headerIndex]);
+  if (!columns) {
+    const warning = table.some((cells) => cells.some(Boolean))
+      ? 'Judul kolomnya tidak ketemu. Butuh kolom tanggal, lalu kolom debit dan kredit atau satu kolom jumlah.'
+      : 'File kosong.';
+    return { bank_code: 'GENERIC', rows: [], validation: { is_balanced: false, warnings: [warning] } };
   }
 
-  const sheet = workbook.Sheets[firstSheetName];
-  const json = XLSX.utils.sheet_to_json<RawRow>(sheet, { defval: '', raw: false });
+  const cell = (cells: string[], field: Field) => cells[columns[field] ?? -1] ?? '';
+  const body = table.slice(headerIndex + 1);
+  const order = detectDateOrder(body.map((cells) => cell(cells, 'date')));
+  const period = findPeriod(table.slice(0, headerIndex));
+  const dates = body.map((cells) => readDate(cell(cells, 'date'), order, period));
 
-  if (json.length === 0) {
-    return { bank_code: 'GENERIC', rows: [], validation: { is_balanced: false, warnings: ['Tidak ada baris di sheet pertama'] } };
-  }
+  const hasPair = columns.debit !== undefined || columns.credit !== undefined;
+  if (!hasPair) columns.direction ??= findDirectionColumn(body.filter((_, i) => dates[i]), columns);
 
-  const cols = detectColumns(json[0]);
-
-  // Required minimum: date + (debit/credit) atau (amount)
-  if (!cols.date || (!cols.debit && !cols.credit && !cols.amount)) {
-    return {
-      bank_code: 'GENERIC',
-      rows: [],
-      validation: {
-        is_balanced: false,
-        warnings: [
-          `Kolom yang dibutuhkan tidak terdeteksi. Detected: ${Object.keys(cols).join(', ') || '(none)'}. Butuh kolom tanggal + (debit/kredit atau jumlah).`,
-        ],
-      },
-    };
-  }
-
+  const firstRowNumber = XLSX.utils.decode_range(sheet['!ref'] ?? 'A1').s.r + headerIndex + 2;
   const rows: BankStatementRow[] = [];
-  for (const r of json) {
-    const parsed = parseRow(r, cols);
-    if (parsed) rows.push(parsed);
-  }
+  const unreadable: number[] = [];
+  let pending = 0;
+  let hasDirection = hasPair;
 
+  body.forEach((cells, i) => {
+    let amount: number;
+    if (hasPair) {
+      // Debit kadang ditulis minus atau dalam kurung, artinya tetap uang keluar
+      amount = readAmount(cell(cells, 'credit')) - Math.abs(readAmount(cell(cells, 'debit')));
+    } else {
+      const mark = `${cell(cells, 'direction')} ${cell(cells, 'amount')}`;
+      amount = readAmount(cell(cells, 'amount'));
+      if (isMoneyOut(mark)) amount = -Math.abs(amount);
+      if (amount < 0 || DIRECTION_MARK.test(mark)) hasDirection = true;
+    }
+    if (amount === 0) return; // saldo awal, baris kosong, catatan kaki
+
+    const posted_at = dates[i];
+    if (!posted_at || Number.isNaN(amount)) {
+      // Baris total dan ringkasan tidak punya tanggal, jadi bukan transaksi yang terlewat
+      const written = cell(cells, 'date');
+      if (/^pend/i.test(written)) pending++;
+      else if (/\d/.test(written)) unreadable.push(firstRowNumber + i);
+      return;
+    }
+
+    const balanceText = cell(cells, 'balance');
+    const balance = /\d/.test(balanceText) ? readAmount(balanceText) : NaN;
+    rows.push({
+      posted_at,
+      description: cell(cells, 'description') || 'Mutasi bank',
+      amount,
+      running_balance: Number.isNaN(balance) ? undefined : balance,
+      reference_code: cell(cells, 'reference') || undefined,
+      counterparty_name: cell(cells, 'counterparty') || undefined,
+    });
+  });
+
+  // Sebagian bank menaruh transaksi terbaru di atas. Saldo awal dihitung dari yang paling lama
+  if (rows.length > 1 && rows[0].posted_at > rows[rows.length - 1].posted_at) rows.reverse();
+
+  const warnings: string[] = [];
+  if (unreadable.length > 0) {
+    warnings.push(`${unreadable.length} transaksi dilewati karena tanggal atau jumlahnya tidak terbaca (${listRows(unreadable)}).`);
+  }
+  if (!period && body.some((cells) => NO_YEAR.test(cell(cells, 'date')))) {
+    warnings.push('Tanggalnya tanpa tahun, dan baris Periode tidak ada di atas tabelnya.');
+  }
+  if (pending > 0) warnings.push(`${pending} transaksi PEND dilewati karena belum dibukukan bank.`);
+  if (rows.length > 0 && !hasDirection) {
+    warnings.push('Tidak ada tanda DB/CR atau minus di file ini, jadi semua baris dibaca sebagai uang masuk.');
+  }
+  if (hasPair && columns.debit === undefined) warnings.push('Kolom debit tidak ketemu, jadi uang keluar tidak ikut terbaca.');
+  if (hasPair && columns.credit === undefined) warnings.push('Kolom kredit tidak ketemu, jadi uang masuk tidak ikut terbaca.');
+
+  const [first] = rows;
+  const last = rows[rows.length - 1];
   return {
     bank_code: 'GENERIC',
     rows,
-    period_start: rows[0]?.posted_at,
-    period_end: rows[rows.length - 1]?.posted_at,
-    opening_balance: rows.length > 0 && rows[0].running_balance !== undefined
-      ? rows[0].running_balance - rows[0].amount
-      : undefined,
-    closing_balance: rows.length > 0 ? rows[rows.length - 1].running_balance : undefined,
-    validation: {
-      is_balanced: true,
-      warnings: rows.length === 0
-        ? ['Tidak ada baris transaksi terdeteksi']
-        : [],
-    },
+    period_start: first?.posted_at,
+    period_end: last?.posted_at,
+    opening_balance: first?.running_balance !== undefined ? first.running_balance - first.amount : undefined,
+    closing_balance: last?.running_balance,
+    validation: { is_balanced: true, warnings },
   };
 }

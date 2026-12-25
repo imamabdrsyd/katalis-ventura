@@ -263,15 +263,33 @@ export function findMatchingPatterns(
 }
 
 /**
+ * Kata utuh, bukan potongan kata lain. Untuk kata pendek: "ac" ada di "snack" dan
+ * "kacang", "fee" di "coffee", "air" di "Airbnb".
+ */
+export function hasWord(text: string, word: string): boolean {
+  return new RegExp(`(^|[^a-z])${word}([^a-z]|$)`, 'i').test(text);
+}
+
+/**
  * Detect pattern from transaction name keywords
  */
 export function detectPatternFromName(name: string): TransactionPattern | null {
   const nameLower = name.toLowerCase();
 
-  // Capital injection keywords
+  // A name that starts with tax is tax, whatever it is charged on: "bayar pajak sewa", "pajak penjualan"
+  if (/^(bayar |setor |setoran |pembayaran )?(pajak|pph|pbb|ppn|retribusi)/.test(nameLower)) {
+    return getPatternById('pay_tax') || null;
+  }
+
+  // No pattern covers receivables and cost of goods sold, and the keywords below would misread them:
+  // "pelunasan piutang" as paying a debt, "harga pokok penjualan" as a sale
+  if (nameLower.includes('piutang') || nameLower.includes('harga pokok') || hasWord(nameLower, 'hpp')) {
+    return null;
+  }
+
+  // Capital injection keywords ("pinjaman modal usaha" is a loan)
   if (
-    nameLower.includes('modal') ||
-    nameLower.includes('setoran') ||
+    (nameLower.includes('modal') && !nameLower.includes('pinjam')) ||
     nameLower.includes('investasi pemilik')
   ) {
     return getPatternById('capital_injection') || null;
@@ -307,28 +325,41 @@ export function detectPatternFromName(name: string): TransactionPattern | null {
     return getPatternById('pay_opex') || null;
   }
 
-  // Revenue keywords
+  // Revenue keywords — unless it is a cost: "beli snack untuk dijual", "komisi penjualan"
+  const isCost =
+    hasWord(nameLower, 'beli') ||
+    nameLower.includes('pembelian') ||
+    nameLower.includes('komisi penjualan');
   if (
-    nameLower.includes('sewa') ||
-    nameLower.includes('rental') ||
-    nameLower.includes('pendapatan') ||
-    nameLower.includes('pembayaran dari') ||
-    nameLower.includes('penjualan') ||
-    nameLower.includes('jual') ||
-    nameLower.includes('pemasukan') ||
-    nameLower.includes('fee') ||
-    nameLower.includes('terima pembayaran')
+    !isCost &&
+    (nameLower.includes('sewa') ||
+      nameLower.includes('rental') ||
+      nameLower.includes('pendapatan') ||
+      nameLower.includes('pembayaran dari') ||
+      nameLower.includes('jual') ||
+      nameLower.includes('pemasukan') ||
+      hasWord(nameLower, 'fee') ||
+      hasWord(nameLower, 'fees') ||
+      nameLower.includes('terima pembayaran'))
   ) {
     return getPatternById('receive_revenue') || null;
   }
 
-  // Loan keywords — context-aware: "bayar pinjaman" → pay_loan, else → receive_loan
+  // Loan keywords — context-aware: "bayar pinjaman", "cicilan KPR" → pay_loan, else → receive_loan.
+  // Interest is neither: it doesn't change what is owed, and it can be earned or paid.
+  const isInterest = hasWord(nameLower, 'bunga');
   if (
-    nameLower.includes('pinjaman') ||
-    nameLower.includes('kredit') ||
-    nameLower.includes('kpr')
+    !isInterest &&
+    (nameLower.includes('pinjaman') ||
+      nameLower.includes('kredit') ||
+      nameLower.includes('kpr'))
   ) {
-    const isPayment = nameLower.includes('bayar') || nameLower.includes('lunasi') || nameLower.includes('angsuran');
+    const isPayment =
+      nameLower.includes('bayar') ||
+      nameLower.includes('lunas') ||
+      nameLower.includes('cicilan') ||
+      nameLower.includes('angsuran') ||
+      nameLower.includes('tagihan');
     return getPatternById(isPayment ? 'pay_loan' : 'receive_loan') || null;
   }
 
@@ -345,12 +376,17 @@ export function detectPatternFromName(name: string): TransactionPattern | null {
     return getPatternById('pay_variable_cost') || null;
   }
 
+  // Fuel is checked before assets: "beli bensin motor" is not buying a motorcycle
+  if (nameLower.includes('bensin') || nameLower.includes('bbm')) {
+    return getPatternById('pay_opex') || null;
+  }
+
   // Asset purchase keywords
   if (
     (nameLower.includes('beli') &&
       (nameLower.includes('furniture') ||
         nameLower.includes('komputer') ||
-        nameLower.includes('ac') ||
+        hasWord(nameLower, 'ac') ||
         nameLower.includes('peralatan') ||
         nameLower.includes('kendaraan') ||
         nameLower.includes('motor') ||
@@ -361,13 +397,12 @@ export function detectPatternFromName(name: string): TransactionPattern | null {
     return getPatternById('buy_asset') || null;
   }
 
-  // Loan payment keywords
+  // Loan payment keywords ("pelunasan" alone can also be a customer paying the rest)
+  const paysDebt =
+    nameLower.includes('utang') && (nameLower.includes('bayar') || nameLower.includes('lunas'));
   if (
-    nameLower.includes('cicilan') ||
-    nameLower.includes('pelunasan') ||
-    nameLower.includes('bayar hutang') ||
-    nameLower.includes('angsuran') ||
-    nameLower.includes('bunga bank')
+    !isInterest &&
+    (paysDebt || nameLower.includes('cicilan') || nameLower.includes('angsuran'))
   ) {
     return getPatternById('pay_loan') || null;
   }
@@ -415,6 +450,11 @@ export function detectPatternFromName(name: string): TransactionPattern | null {
   // Reclassification keywords
   if (nameLower.includes('reklasifikasi') || nameLower.includes('reclassif')) {
     return getPatternById('liability_reclassification') || null;
+  }
+
+  // Checked last: "setoran penjualan" and "setoran cicilan" are not capital
+  if (nameLower.includes('setoran')) {
+    return getPatternById('capital_injection') || null;
   }
 
   return null;

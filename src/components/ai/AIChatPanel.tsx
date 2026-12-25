@@ -10,11 +10,12 @@ import { parseExcelFile, parseExcelRaw, applyColumnMapping, validateFile, type C
 import { parseImportAmount } from '@/lib/import/importAmount';
 import { parseImportDate } from '@/lib/import/importDate';
 import { validateRowsSmart } from '@/lib/import/excelValidator';
-import { smartResolveTransaction } from '@/lib/import/smartResolver';
+import { postableAccounts, resolveForCategory, smartResolveTransaction } from '@/lib/import/smartResolver';
 import { getAccounts } from '@/lib/api/accounts';
 import { createTransactionsBulk, type TransactionInsert } from '@/lib/api/transactions';
 import { matchAccountByKeywords } from '@/lib/ocr/matcher';
 import type { OcrResult } from '@/lib/ocr/types';
+import type { TransactionCategory } from '@/types';
 import { createClient } from '@/lib/supabase';
 import { useLanguage } from '@/context/LanguageContext';
 import { useBusinessContext } from '@/context/BusinessContext';
@@ -67,6 +68,20 @@ function toISODate(value: unknown): string | null {
   // Fallback: coba Date parser bawaan (mis. "Dec 30 2024")
   const parsed = new Date(s);
   return Number.isNaN(parsed.getTime()) ? null : toLocalDateString(parsed);
+}
+
+/**
+ * Jurnal yang lengkap langsung diposting. Kalau ada akun yang belum ketemu, transaksinya
+ * tetap disimpan sebagai draft dengan sisi yang sudah diketahui, bukan dilewati diam-diam.
+ */
+function journalFields(debitId: string, creditId: string) {
+  const complete = Boolean(debitId && creditId);
+  return {
+    debit_account_id: debitId || undefined,
+    credit_account_id: creditId || undefined,
+    is_double_entry: complete,
+    status: complete ? ('posted' as const) : ('draft' as const),
+  };
 }
 
 const MODE_PAGE_VARIANTS = {
@@ -714,10 +729,7 @@ export function AIChatPanel({ isOpen, onClose, businessId, businessName, onQuick
           name: draft.name,
           description: draft.description,
           amount: draft.amount,
-          debit_account_id: draft.debit_account_id,
-          credit_account_id: draft.credit_account_id,
-          is_double_entry: true,
-          status: 'posted',
+          ...journalFields(draft.debit_account_id, draft.credit_account_id),
         }),
       });
       const json = await res.json();
@@ -775,7 +787,7 @@ export function AIChatPanel({ isOpen, onClose, businessId, businessName, onQuick
       }
 
       const llmTxs = (data.transactions ?? []) as Array<{
-        name: string; description: string; amount: number; date: string; category: string;
+        name: string; description: string; amount: number; date: string; category: TransactionCategory;
       }>;
       const questions = (data.questions ?? []) as string[];
       const summary = (data.summary ?? '') as string;
@@ -798,34 +810,28 @@ export function AIChatPanel({ isOpen, onClose, businessId, businessName, onQuick
 
       // Resolve akun debit/kredit untuk tiap transaksi LLM.
       const accounts = await getAccounts(businessId);
-      const accByCode = new Map(accounts.map(a => [a.account_code, a]));
       const today = todayLocal();
       const ready: TransactionInsert[] = [];
       let lowConfidenceCount = 0;
 
       for (const tx of llmTxs) {
-        const resolved = smartResolveTransaction(tx.description || tx.name, accounts, tx.category);
-        if (resolved.confidence === 'low') lowConfidenceCount++;
-        const debit = accByCode.get(resolved.debit_account_code);
-        const credit = accByCode.get(resolved.credit_account_code);
-        if (!debit || !credit || debit.id === credit.id) continue;
         const amountNum = parseImportAmount(tx.amount);
         if (!Number.isFinite(amountNum) || amountNum <= 0) continue;
+
+        // LLM sudah klasifikasi per-baris, jadi akunnya mengikuti kategori itu.
+        const resolved = resolveForCategory(tx.description || tx.name, accounts, tx.category);
+        if (resolved.confidence !== 'high') lowConfidenceCount++;
 
         ready.push({
           business_id: businessId,
           date: toISODate(tx.date) ?? today,
-          // LLM sudah klasifikasi per-baris → pakai kategori LLM, bukan hasil resolver.
-          category: (tx.category as TransactionInsert['category']) ?? resolved.category,
+          category: resolved.category,
           name: tx.name || tx.description,
           description: tx.description || tx.name,
           amount: amountNum,
           account: '',
           created_by: '',
-          debit_account_id: debit.id,
-          credit_account_id: credit.id,
-          is_double_entry: true,
-          status: 'posted',
+          ...journalFields(resolved.debit_account_id, resolved.credit_account_id),
         });
       }
 
@@ -916,7 +922,6 @@ export function AIChatPanel({ isOpen, onClose, businessId, businessName, onQuick
 
     try {
       const accounts = await getAccounts(businessId);
-      const accByCode = new Map(accounts.map(a => [a.account_code, a]));
       const today = todayLocal();
 
       // Helper: konversi ParsedRow[] → transaksi siap impor.
@@ -932,17 +937,14 @@ export function AIChatPanel({ isOpen, onClose, businessId, businessName, onQuick
 
         for (const vr of validation.validRows) {
           const r = vr.data;
-          const categoryHint = String(r.category || '').trim() || defaultCategory || undefined;
-          const resolved = smartResolveTransaction(r.description || r.name, accounts, categoryHint);
-          if (resolved.confidence === 'low') lowConfidenceCount++;
-
-          const debit = accByCode.get(resolved.debit_account_code);
-          const credit = accByCode.get(resolved.credit_account_code);
-          if (!debit || !credit || debit.id === credit.id) continue;
 
           // Sanitize amount: handle format Indonesia (1.234.567) & internasional ($1,234.56)
           const amountNum = parseImportAmount(r.amount);
           if (!Number.isFinite(amountNum) || amountNum <= 0) continue;
+
+          const categoryHint = String(r.category || '').trim() || defaultCategory || undefined;
+          const resolved = smartResolveTransaction(r.description || r.name, accounts, categoryHint);
+          if (resolved.confidence !== 'high') lowConfidenceCount++;
 
           // Normalisasi tanggal → ISO (server WAJIB YYYY-MM-DD). Yang ambigu dibaca
           // bulan dulu, karena file yang masuk lewat chat umumnya Airbnb (MM/DD/YYYY).
@@ -957,10 +959,7 @@ export function AIChatPanel({ isOpen, onClose, businessId, businessName, onQuick
             amount: amountNum,
             account: '',
             created_by: '',
-            debit_account_id: debit.id,
-            credit_account_id: credit.id,
-            is_double_entry: true,
-            status: 'posted',
+            ...journalFields(resolved.debit_account_id, resolved.credit_account_id),
           });
         }
         return { validation, ready, lowConfidenceCount };
@@ -1082,62 +1081,49 @@ export function AIChatPanel({ isOpen, onClose, businessId, businessName, onQuick
 
       // 3. Resolve akun debit/kredit dari keyword OCR.
       const accounts = await getAccounts(businessId);
-      const accByCode = new Map(accounts.map(a => [a.account_code, a]));
       const today = todayLocal();
 
       const description = p.vendor || p.line_items?.[0]?.description || t.aiChat.panel.receiptTransaction;
       const categoryHint = p.category;
       // Coba match akun dari keyword OCR dulu; kalau tidak ada, pakai smart resolver.
-      const matchedAccount = matchAccountByKeywords(accounts, [
+      const matchedAccount = matchAccountByKeywords(postableAccounts(accounts), [
         ...(p.keywords ?? []),
         ...(p.fallback_keywords ?? []),
       ]);
       const resolved = smartResolveTransaction(description, accounts, categoryHint);
 
-      const debit = accByCode.get(resolved.debit_account_code);
-      const credit = accByCode.get(resolved.credit_account_code);
-      const lowConfidenceCount = resolved.confidence === 'low' ? 1 : 0;
-
-      const ready: TransactionInsert[] = [];
-      if (debit && credit && debit.id !== credit.id) {
-        // Kalau OCR keyword match menemukan akun beban/aset yang lebih spesifik, pakai itu sbg debit.
-        const debitId = matchedAccount && matchedAccount.id !== credit.id
-          ? matchedAccount.id
-          : debit.id;
-        ready.push({
-          business_id: businessId,
-          date: toISODate(p.date) ?? today,
-          category: resolved.category,
-          name: p.vendor || description,
-          description,
-          amount: amountNum,
-          account: '',
-          created_by: '',
-          debit_account_id: debitId,
-          credit_account_id: credit.id,
-          is_double_entry: true,
-          status: 'posted',
-        });
-      }
+      // Kalau OCR keyword match menemukan akun beban/aset yang lebih spesifik, pakai itu sbg debit.
+      const debitId = matchedAccount && matchedAccount.id !== resolved.credit_account_id
+        ? matchedAccount.id
+        : resolved.debit_account_id;
+      const receipt: TransactionInsert = {
+        business_id: businessId,
+        date: toISODate(p.date) ?? today,
+        category: resolved.category,
+        name: p.vendor || description,
+        description,
+        amount: amountNum,
+        account: '',
+        created_by: '',
+        ...journalFields(debitId, resolved.credit_account_id),
+      };
 
       const preview: ImportPreview = {
         fileName: file.name,
         totalRows: 1,
-        validCount: ready.length,
-        errorCount: ready.length > 0 ? 0 : 1,
-        ready,
-        lowConfidenceCount,
+        validCount: 1,
+        errorCount: 0,
+        ready: [receipt],
+        lowConfidenceCount: resolved.confidence === 'high' ? 0 : 1,
       };
 
       setMessages(prev => {
         const updated = [...prev];
         updated[updated.length - 1] = {
           role: 'assistant',
-          content: ready.length > 0
-            ? `Struk terbaca: **${p.vendor || description}** sebesar ${formatCurrency(amountNum)}. Cek & konfirmasi:`
-            : t.aiChat.panel.receiptNoAccount,
-          importPreview: ready.length > 0 ? preview : undefined,
-          importStatus: ready.length > 0 ? 'pending' : undefined,
+          content: `Struk terbaca: **${p.vendor || description}** sebesar ${formatCurrency(amountNum)}. Cek & konfirmasi:`,
+          importPreview: preview,
+          importStatus: 'pending',
         };
         return updated;
       });
@@ -1910,8 +1896,11 @@ function DraftCard({
           )}
         </div>
         <div className="text-[10px] text-gray-400 dark:text-gray-500 tabular-nums">
-          Dr {draft.debit_account_code} · Cr {draft.credit_account_code}
+          Dr {draft.debit_account_code || '—'} · Cr {draft.credit_account_code || '—'}
         </div>
+        {(!draft.debit_account_id || !draft.credit_account_id) && (
+          <p className="text-[10px] text-amber-600 dark:text-amber-400 leading-snug">{t.aiChat.panel.draftIncomplete}</p>
+        )}
       </div>
       {status === 'pending' && (
         <div className="flex border-t border-gray-100 dark:border-gray-700">
@@ -1963,6 +1952,7 @@ function ImportPreviewCard({
   onCancel: () => void;
 }) {
   const { t } = useLanguage();
+  const draftCount = preview.ready.filter((tx) => tx.status === 'draft').length;
   return (
     <div className="mt-2.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 overflow-hidden">
       <div className="px-3 py-2.5">
@@ -1987,6 +1977,11 @@ function ImportPreviewCard({
         {preview.lowConfidenceCount > 0 && status === 'pending' && (
           <p className="text-[10px] text-amber-600 dark:text-amber-400 mt-2 leading-snug">
             {t.aiChat.panel.lowConfidenceHint(preview.lowConfidenceCount)}
+          </p>
+        )}
+        {draftCount > 0 && status !== 'cancelled' && (
+          <p className="text-[10px] text-amber-600 dark:text-amber-400 mt-1 leading-snug">
+            {t.aiChat.panel.incompleteRowsHint(draftCount)}
           </p>
         )}
       </div>

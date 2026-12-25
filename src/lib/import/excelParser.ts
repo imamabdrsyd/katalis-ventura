@@ -23,7 +23,8 @@ function unambiguousNumberText(text: string | undefined, value: number): string 
 }
 
 /**
- * Isi sheet pertama, tiap sel sebagai teks yang tampil di file, kecuali tanggal.
+ * Sheet pertama, tiap sel sebagai teks yang tampil di file, kecuali tanggal. Dipakai juga
+ * oleh mutasi bank di server.
  *
  * Teks tanggal dari library tidak bisa dipercaya: di Excel ikut format selnya
  * ("1/5/26" untuk 5 Januari), sedangkan di CSV dan tabel HTML library menebak
@@ -32,7 +33,7 @@ function unambiguousNumberText(text: string | undefined, value: number): string 
  * Angka di CSV/HTML juga memakai teks aslinya, karena library membaca "1.500"
  * sebagai satu setengah.
  */
-function readFirstSheet(data: string | ArrayBuffer): Record<string, any>[] {
+export function readFirstSheet(data: string | ArrayBuffer | Uint8Array): XLSX.WorkSheet {
   const workbook = XLSX.read(data, { type: 'array', cellNF: true });
   const firstSheetName = workbook.SheetNames[0];
   const worksheet = workbook.Sheets[firstSheetName];
@@ -47,7 +48,12 @@ function readFirstSheet(data: string | ArrayBuffer): Record<string, any>[] {
     else cell.w = unambiguousNumberText(cell.w, cell.v);
   }
 
-  return XLSX.utils.sheet_to_json(worksheet, {
+  return worksheet;
+}
+
+/** Isi sheet pertama, satu objek per baris dengan judul kolom sebagai kuncinya. */
+function readFirstSheetRows(data: string | ArrayBuffer): Record<string, any>[] {
+  return XLSX.utils.sheet_to_json(readFirstSheet(data), {
     raw: false, // teks yang tampil, bukan nilai mentah
     defval: '', // sel kosong
   });
@@ -68,7 +74,7 @@ export async function parseExcelFile(file: File): Promise<ParsedRow[]> {
           return;
         }
 
-        resolve(normalizeRows(readFirstSheet(data)));
+        resolve(normalizeRows(readFirstSheetRows(data)));
       } catch (error) {
         reject(new Error(`Failed to parse Excel file: ${error instanceof Error ? error.message : 'Unknown error'}`));
       }
@@ -111,7 +117,7 @@ export async function parseExcelRaw(
           reject(new Error('Failed to read file'));
           return;
         }
-        const rows = readFirstSheet(data);
+        const rows = readFirstSheetRows(data);
         const headers = rows.length > 0 ? Object.keys(rows[0]) : [];
         resolve({ headers, rows });
       } catch (error) {

@@ -12,7 +12,7 @@ import { normalizeRowDates } from '@/lib/import/importDate';
 import { validateRows, validateRowsSmart, sanitizeText } from '@/lib/import/excelValidator';
 import { parseImportAmount } from '@/lib/import/importAmount';
 import { downloadTemplate, downloadSmartTemplate, downloadErrorReport } from '@/lib/import/templateGenerator';
-import { smartResolveTransaction } from '@/lib/import/smartResolver';
+import { postableAccounts, resolveForCategory, smartResolveTransaction } from '@/lib/import/smartResolver';
 import { createTransactionsBulk, type TransactionInsert } from '@/lib/api/transactions';
 import {
   createImportBatch,
@@ -74,6 +74,7 @@ export default function TransactionImportModal({
   const [showFilter, setShowFilter] = useState<'all' | 'review'>('all');
   const fileInputRef = useRef<HTMLInputElement>(null);
   const titleId = useId();
+  const sameAccountErrorId = useId();
 
   // Fetch accounts when modal opens
   useEffect(() => {
@@ -132,8 +133,8 @@ export default function TransactionImportModal({
       for (const sug of suggestions) {
         const target = updated[sug.index];
         if (!target) continue;
-        // Re-resolve akun pakai kategori dari AI sebagai hint kuat
-        const reResolved = smartResolveTransaction(target.description || target.name, accountList, sug.category);
+        // Akunnya mengikuti kategori dari AI
+        const reResolved = resolveForCategory(target.description || target.name, accountList, sug.category);
         updated[sug.index] = {
           ...target,
           category: sug.category,
@@ -379,16 +380,14 @@ export default function TransactionImportModal({
           description: sanitizeText(String(row.description)),
           amount: parseImportAmount(row.amount),
           account: isDoubleEntry ? (debitAccount?.account_name || '') : '',
+          // Kalau baru satu sisi yang diketahui, sisi itu tetap tersimpan di draft
+          debit_account_id: debitAccount?.id,
+          credit_account_id: creditAccount?.id,
+          is_double_entry: isDoubleEntry,
         };
 
         if (batchId) {
           transaction.import_batch_id = batchId;
-        }
-
-        if (isDoubleEntry) {
-          transaction.debit_account_id = debitAccount!.id;
-          transaction.credit_account_id = creditAccount!.id;
-          transaction.is_double_entry = true;
         }
 
         // Build unit_breakdown meta when qty + unit_price are present
@@ -666,6 +665,12 @@ export default function TransactionImportModal({
 
   const reviewCount = smartRows.filter((r) => r._smart.confidence !== 'high').length;
 
+  // Nomor baris yang akun debit dan kreditnya sama. Satu saja membuat server menolak seluruh file.
+  const sameAccountRows = smartRows.flatMap((r, i) =>
+    r.debit_account && r.debit_account === r.credit_account ? [i + 1] : []
+  );
+  const accountOptions = postableAccounts(accounts);
+
   const importCount = importMode === 'smart' ? smartRows.length : (validationResult?.validCount || 0);
   // Panel unggah/template hanya milik alur import berkas; channel & export punya panelnya sendiri.
   const isFileImportMode = importMode === 'smart' || importMode === 'full';
@@ -924,6 +929,10 @@ export default function TransactionImportModal({
                         const realIndex = showFilter === 'review'
                           ? smartRows.findIndex((r) => r === row)
                           : idx;
+                        const sameAccount = sameAccountRows.includes(realIndex + 1);
+                        const accountSelectClass = `bg-primary-50 dark:bg-primary-900/20 border rounded px-2 py-1 text-xs max-w-[140px] cursor-pointer ${
+                          sameAccount ? 'border-red-500 dark:border-red-400' : 'border-primary-200 dark:border-primary-800'
+                        }`;
                         return (
                           <tr key={realIndex} className="bg-white dark:bg-gray-800 hover:bg-gray-50 dark:hover:bg-gray-700/30">
                             <td className="px-3 py-2 text-gray-400 dark:text-gray-500 text-xs">{realIndex + 1}</td>
@@ -958,10 +967,12 @@ export default function TransactionImportModal({
                               <select
                                 value={row.debit_account || ''}
                                 onChange={(e) => updateSmartRow(realIndex, 'debit_account', e.target.value)}
-                                className="bg-primary-50 dark:bg-primary-900/20 border border-primary-200 dark:border-primary-800 rounded px-2 py-1 text-xs max-w-[140px] cursor-pointer"
+                                aria-invalid={sameAccount || undefined}
+                                aria-describedby={sameAccount ? sameAccountErrorId : undefined}
+                                className={accountSelectClass}
                               >
                                 <option value="">—</option>
-                                {accounts.filter((a) => a.is_active).map((acc) => (
+                                {accountOptions.map((acc) => (
                                   <option key={acc.id} value={acc.account_code}>
                                     {acc.account_code} {acc.account_name}
                                   </option>
@@ -973,10 +984,12 @@ export default function TransactionImportModal({
                               <select
                                 value={row.credit_account || ''}
                                 onChange={(e) => updateSmartRow(realIndex, 'credit_account', e.target.value)}
-                                className="bg-primary-50 dark:bg-primary-900/20 border border-primary-200 dark:border-primary-800 rounded px-2 py-1 text-xs max-w-[140px] cursor-pointer"
+                                aria-invalid={sameAccount || undefined}
+                                aria-describedby={sameAccount ? sameAccountErrorId : undefined}
+                                className={accountSelectClass}
                               >
                                 <option value="">—</option>
-                                {accounts.filter((a) => a.is_active).map((acc) => (
+                                {accountOptions.map((acc) => (
                                   <option key={acc.id} value={acc.account_code}>
                                     {acc.account_code} {acc.account_name}
                                   </option>
@@ -1151,16 +1164,22 @@ export default function TransactionImportModal({
 
         {/* Footer */}
         {progress.stage === 'previewing' && importCount > 0 && (
-          <div className="p-6 border-t border-gray-200 dark:border-gray-700 flex items-center justify-between">
-            <div className="text-sm text-gray-500 dark:text-gray-400">
-              {importMode === 'smart' && (
+          <div className="p-6 border-t border-gray-200 dark:border-gray-700 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="text-sm text-gray-500 dark:text-gray-400 empty:hidden">
+              {importMode === 'smart' && sameAccountRows.length === 0 && (
                 <span className="flex items-center gap-1.5">
                   <Sparkles className="h-3.5 w-3.5 text-primary-500" />
                   {ti.smartFooter(smartRows.filter((r) => r._smart.confidence === 'high').length)}
                 </span>
               )}
+              {importMode === 'smart' && sameAccountRows.length > 0 && (
+                <span id={sameAccountErrorId} role="alert" className="flex items-start gap-1.5 text-red-500 dark:text-red-400">
+                  <AlertCircle className="h-4 w-4 mt-0.5 shrink-0" />
+                  {ti.sameAccountRows(sameAccountRows.join(', '))}
+                </span>
+              )}
             </div>
-            <div className="flex gap-3">
+            <div className="flex justify-end gap-3 shrink-0 sm:ml-auto">
               <button
                 onClick={handleClose}
                 className="btn-ghost"
@@ -1170,7 +1189,7 @@ export default function TransactionImportModal({
               </button>
               <button
                 onClick={handleImport}
-                disabled={importCount === 0 || importing}
+                disabled={importCount === 0 || importing || (importMode === 'smart' && sameAccountRows.length > 0)}
                 className="btn-primary"
               >
                 {importing ? ti.importing : ti.importButton(importCount)}

@@ -650,6 +650,7 @@ export const en: Translations = {
     downloadErrors: 'Download Errors',
     previewFirstRows: 'Preview (first 10 rows)',
     smartFooter: (n: number) => `Smart Import — ${n} auto-detected`,
+    sameAccountRows: (rows: string) => `Debit and credit are still the same account in row ${rows}. Change one of them.`,
     importing: 'Importing...',
     importButton: (n: number) => `Import ${n} Transaction(s)`,
     msgChooseFile: 'Choose an Excel file to import',
@@ -2255,7 +2256,6 @@ export const en: Translations = {
       noImportableRows: 'No rows could be imported from this file. Make sure it has date, description and amount columns.',
       importFound: (n: number) => `I found ${n} import-ready transactions in the file. Here is the summary:`,
       receiptNoAmount: "I couldn't find a clear amount on this receipt. Try a sharper photo, or record it manually.",
-      receiptNoAccount: "I read the receipt but couldn't determine the account. Try recording it manually.",
       receiptTransaction: 'Transaction from receipt',
       chatFallback: 'What can I help you record?',
       askAmount: 'What is the amount?',
@@ -2287,6 +2287,11 @@ export const en: Translations = {
       readyCount: 'Ready',
       errorCount: 'Errors',
       lowConfidenceHint: (n: number) => `${n} rows had category/account guessed automatically — review after import.`,
+      incompleteRowsHint: (n: number) =>
+        n === 1
+          ? '1 row is missing an account, so it goes in as a draft.'
+          : `${n} rows are missing an account, so they go in as drafts.`,
+      draftIncomplete: 'An account is missing, so this is saved as a draft.',
       importCta: (n: number) => `Import ${n} transactions`,
       importDone: (inserted: number, failed: number) =>
         `${inserted} saved${failed > 0 ? `, ${failed} failed` : ''}`,

@@ -23,7 +23,7 @@ import { isTransactionCancellation } from './parser';
 import { canReadBusiness, NO_LONGER_MEMBER_MESSAGE } from './access';
 import { parseDateFromText, isListTransactionIntent } from './dateParser';
 import { parsePeriodFromText, detectReportType, ReportType } from './periodParser';
-import { smartResolveTransaction } from '@/lib/import/smartResolver';
+import { resolveForCategory, smartResolveTransaction } from '@/lib/import/smartResolver';
 import {
   generateIncomeStatementPDF,
   generateBalanceSheetPDF,
@@ -390,7 +390,8 @@ async function saveTransaction(
     .eq('is_active', true)
     .overrideTypes<Account[], { merge: false }>();
 
-  const resolved = smartResolveTransaction(parsed.name, accounts ?? [], parsed.category);
+  // Kategorinya sudah dikonfirmasi user, termasuk kalau tadi dikoreksi jadi OPEX/VAR
+  const resolved = resolveForCategory(parsed.name, accounts ?? [], parsed.category);
   const isDoubleEntry = !!(resolved.debit_account_id && resolved.credit_account_id);
   const finalStatus = resolveBotStatus(status, isDoubleEntry);
 
