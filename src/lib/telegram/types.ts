@@ -72,6 +72,12 @@ export type ParsedTransaction = {
   raw: string;
 };
 
+/** Transaksi yang menunggu konfirmasi di `telegram_connections.pending_transaction`. */
+export type PendingTransaction = ParsedTransaction & {
+  /** Id yang akan dipakai saat disimpan, lihat `transactionIdFor()`. */
+  transaction_id: string;
+};
+
 export interface TelegramConnection {
   id: string;
   user_id: string;

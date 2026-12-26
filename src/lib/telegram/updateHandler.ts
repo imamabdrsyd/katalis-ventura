@@ -1,3 +1,4 @@
+import { createHash } from 'crypto';
 import { createAdminClient } from '@/lib/supabase-server';
 import {
   sendMessage,
@@ -42,11 +43,44 @@ import {
   TelegramMessage,
   TelegramCallbackQuery,
   ParsedTransaction,
+  PendingTransaction,
 } from './types';
 import { scanReceipt, OcrQuotaExceededError } from '@/lib/ocr';
 import type { OcrProvider } from '@/lib/ocr/types';
 import { startOfTodayWib, todayWib } from '@/lib/utils/date';
 import type { Account } from '@/types';
+
+const CONFIRMATION_WORDS = ['ya', 'y', 'yes', 'iya', 'ok', 'oke'];
+
+/**
+ * Id transaksi dihitung dari pesan asalnya, jadi satu pesan paling banyak menjadi satu
+ * transaksi. Pesan yang dikirim ulang Telegram, tombol yang diketuk dua kali, dan pesan
+ * yang diedit menghasilkan id yang sama, yang ditolak kunci utama tabel `transactions`.
+ * Waktu kirim ikut dihitung karena nomor pesan terulang dari awal bila bot diganti.
+ */
+function transactionIdFor({ chat, message_id, date }: TelegramMessage): string {
+  const hash = createHash('sha256').update(`telegram:${chat.id}:${message_id}:${date}`).digest('hex');
+  // UUID versi 8: isinya bebas selain digit versi dan varian
+  return [hash.slice(0, 8), hash.slice(8, 12), `8${hash.slice(12, 15)}`, `8${hash.slice(15, 18)}`, hash.slice(18, 30)].join('-');
+}
+
+async function isAlreadySaved(transactionId: string): Promise<boolean> {
+  const { data } = await createAdminClient()
+    .from('transactions')
+    .select('id')
+    .eq('id', transactionId)
+    .maybeSingle();
+  return !!data;
+}
+
+/** Kosongkan pending yang sudah selesai, kecuali sudah diganti transaksi yang lebih baru. */
+async function clearPending(chatId: number, expiresAt: string): Promise<void> {
+  await createAdminClient()
+    .from('telegram_connections')
+    .update({ pending_transaction: null, pending_expires_at: null })
+    .eq('telegram_chat_id', chatId)
+    .eq('pending_expires_at', expiresAt);
+}
 
 export async function handleTelegramUpdate(update: TelegramUpdate): Promise<void> {
   // Branch 1: callback dari inline keyboard (klik tombol)
@@ -57,6 +91,14 @@ export async function handleTelegramUpdate(update: TelegramUpdate): Promise<void
 
   const message = update.message ?? update.edited_message;
   if (!message) return;
+
+  if (update.edited_message && (await isAlreadySaved(transactionIdFor(message)))) {
+    await sendMessage(
+      message.chat.id,
+      '✏️ Transaksi dari pesan ini sudah tersimpan, jadi editannya tidak ikut tercatat. Ubah transaksinya di aplikasi, atau kirim pesan baru kalau ini transaksi lain.'
+    );
+    return;
+  }
 
   // Branch 2: foto struk → OCR flow
   if (message.photo && message.photo.length > 0) {
@@ -90,10 +132,10 @@ export async function handleTelegramUpdate(update: TelegramUpdate): Promise<void
     return;
   }
 
-  await handleTransactionMessage(chatId, text);
+  await handleTransactionMessage(chatId, text, transactionIdFor(message));
 }
 
-async function handleTransactionMessage(chatId: number, text: string): Promise<void> {
+async function handleTransactionMessage(chatId: number, text: string, transactionId: string): Promise<void> {
   const admin = createAdminClient();
 
   const { data: conn } = await admin
@@ -108,7 +150,7 @@ async function handleTransactionMessage(chatId: number, text: string): Promise<v
   }
 
   // Handle pemilihan bisnis
-  const pending = conn.pending_transaction as (ParsedTransaction & { _type?: string; businesses?: { id: string; business_name: string }[] }) | null;
+  const pending = conn.pending_transaction as (PendingTransaction & { _type?: string; businesses?: { id: string; business_name: string }[] }) | null;
   const pendingValid = conn.pending_expires_at && new Date(conn.pending_expires_at) > new Date();
   const lower = text.toLowerCase().trim();
 
@@ -166,20 +208,17 @@ async function handleTransactionMessage(chatId: number, text: string): Promise<v
       const today = startOfTodayWib().toLocaleDateString('id-ID', { day: '2-digit', month: '2-digit', year: 'numeric' });
       await sendMessage(
         chatId,
-        `✏️ Kategori diubah ke *${correctedCategory}*\n\n${formatTransactionConfirmation(updatedPending as ParsedTransaction, today)}`,
+        `✏️ Kategori diubah ke *${correctedCategory}*\n\n${formatTransactionConfirmation(updatedPending, today)}`,
         { parse_mode: 'Markdown' }
       );
       return;
     }
 
-    if (['ya', 'y', 'yes', 'iya', 'ok', 'oke'].includes(lower)) {
+    if (CONFIRMATION_WORDS.includes(lower)) {
       const status: 'draft' | 'posted' =
         conn.default_transaction_status === 'posted' ? 'posted' : 'draft';
-      await saveTransaction(chatId, conn.user_id, conn.default_business_id, pending as ParsedTransaction, status);
-      await admin
-        .from('telegram_connections')
-        .update({ pending_transaction: null, pending_expires_at: null })
-        .eq('telegram_chat_id', chatId);
+      const settled = await saveTransaction(chatId, conn.user_id, conn.default_business_id, pending, status);
+      if (settled) await clearPending(chatId, conn.pending_expires_at!);
       return;
     }
     if (isTransactionCancellation(lower)) {
@@ -191,6 +230,16 @@ async function handleTransactionMessage(chatId: number, text: string): Promise<v
       return;
     }
     // Jika bukan ya/tidak/koreksi, proses sebagai transaksi baru (fall through)
+  }
+
+  // "ya" yang diulang: transaksinya biasanya sudah tersimpan, jadi jangan diminta menulis ulang
+  if (!pendingValid && CONFIRMATION_WORDS.includes(lower)) {
+    await sendMessage(
+      chatId,
+      'Tidak ada transaksi yang menunggu konfirmasi. Mungkin sudah tersimpan, atau sudah lewat 5 menit. Cek dengan `lihat transaksi hari ini` sebelum mencatat ulang.',
+      { parse_mode: 'Markdown' }
+    );
+    return;
   }
 
   if (!conn.default_business_id) {
@@ -297,12 +346,13 @@ async function handleTransactionMessage(chatId: number, text: string): Promise<v
     (accountsForCat ?? []) as never,
     extracted.category_hint ?? carriedHint ?? undefined
   );
-  const parsed: ParsedTransaction = {
+  const parsed: PendingTransaction = {
     name: extracted.name,
     amount: extracted.amount,
     category: resolvedCat.category,
     confidence: resolvedCat.confidence,
     raw: text,
+    transaction_id: transactionId,
   };
 
   const today = startOfTodayWib().toLocaleDateString('id-ID', {
@@ -339,18 +389,19 @@ function resolveBotStatus(requested: 'draft' | 'posted', isDoubleEntry: boolean)
 const DRAFT_DOWNGRADE_NOTE =
   '\n\n⚠️ Akun debit & kredit belum terdeteksi, jadi transaksi disimpan sebagai draft. Lengkapi akunnya di aplikasi lalu posting.';
 
+/** @returns false bila gagal tersimpan dan pending perlu dibiarkan supaya bisa dicoba lagi. */
 async function saveTransaction(
   chatId: number,
   userId: string,
   businessId: string | null,
-  parsed: ParsedTransaction,
+  parsed: PendingTransaction,
   status: 'draft' | 'posted' = 'draft'
-): Promise<void> {
+): Promise<boolean> {
   const admin = createAdminClient();
 
   if (!businessId) {
     await sendMessage(chatId, '❌ Tidak ada bisnis aktif. Ketik /bisnis untuk memilih.');
-    return;
+    return true;
   }
 
   // Verifikasi role (business_manager atau superadmin)
@@ -363,7 +414,7 @@ async function saveTransaction(
 
   if (!role || !['business_manager', 'superadmin'].includes(role.role)) {
     await sendMessage(chatId, '❌ Kamu tidak memiliki akses untuk mencatat transaksi di bisnis ini.');
-    return;
+    return true;
   }
 
   // Cek period lock
@@ -379,7 +430,7 @@ async function saveTransaction(
       chatId,
       `❌ Periode hingga ${biz.closed_until_date} sudah dikunci. Transaksi tidak bisa dicatat.`
     );
-    return;
+    return true;
   }
 
   // Auto-resolve double-entry accounts
@@ -396,6 +447,7 @@ async function saveTransaction(
   const finalStatus = resolveBotStatus(status, isDoubleEntry);
 
   const { error } = await admin.from('transactions').insert({
+    id: parsed.transaction_id,
     business_id: businessId,
     date: today,
     category: resolved.category,
@@ -410,18 +462,24 @@ async function saveTransaction(
     is_double_entry: isDoubleEntry,
   });
 
-  if (error) {
+  // Galat belum tentu gagal: transaksinya bisa sudah masuk lewat konfirmasi yang sama, atau
+  // masuk tapi jawaban database hilang. Dicek ke datanya, bukan ke kode galat 23505, karena
+  // kode itu juga muncul saat nomor transaksi bentrok dengan transaksi lain.
+  const alreadySaved = !!error && (await isAlreadySaved(parsed.transaction_id));
+  if (error && !alreadySaved) {
     console.error('[telegram] insert transaction error:', error);
-    await sendMessage(chatId, '❌ Gagal menyimpan transaksi. Coba lagi nanti.');
-    return;
+    await sendMessage(chatId, '❌ Gagal menyimpan transaksi. Ketik *YA* untuk mencoba lagi.', { parse_mode: 'Markdown' });
+    return false;
   }
 
   await sendMessage(
     chatId,
     formatTransactionSaved(parsed.name, parsed.amount, parsed.category, biz?.business_name ?? 'Bisnis', finalStatus) +
-      (finalStatus !== status ? DRAFT_DOWNGRADE_NOTE : ''),
+      (finalStatus !== status ? DRAFT_DOWNGRADE_NOTE : '') +
+      (alreadySaved ? '\n\nℹ️ Kalau balasan ini muncul dua kali, transaksinya tetap tercatat satu.' : ''),
     { parse_mode: 'Markdown' }
   );
+  return true;
 }
 
 async function handleReportRequest(
@@ -510,6 +568,8 @@ async function showTransactionsByDate(
  */
 type PendingOcrDraft = {
   _type: 'ocr_draft';
+  /** Sama dengan id di tombolnya, supaya tombol hanya menyimpan struknya sendiri. */
+  transaction_id: string;
   date?: string;
   total?: number;
   vendor?: string;
@@ -597,6 +657,7 @@ async function handlePhotoMessage(message: TelegramMessage): Promise<void> {
   // Simpan pending draft
   const draft: PendingOcrDraft = {
     _type: 'ocr_draft',
+    transaction_id: transactionIdFor(message),
     date: parsed.date,
     total: parsed.total,
     vendor: parsed.vendor,
@@ -619,8 +680,8 @@ async function handlePhotoMessage(message: TelegramMessage): Promise<void> {
       reply_markup: {
         inline_keyboard: [
           [
-            { text: '✅ Simpan', callback_data: 'ocr:save' },
-            { text: '❌ Batal', callback_data: 'ocr:cancel' },
+            { text: '✅ Simpan', callback_data: `ocr:save:${draft.transaction_id}` },
+            { text: '❌ Batal', callback_data: `ocr:cancel:${draft.transaction_id}` },
           ],
         ],
       },
@@ -643,7 +704,8 @@ async function handleCallbackQuery(cb: TelegramCallbackQuery): Promise<void> {
   }
 
   if (data.startsWith('ocr:')) {
-    await handleOcrCallback(cb.id, chatId, messageId, data.slice(4));
+    const [action, transactionId] = data.slice(4).split(':');
+    await handleOcrCallback(cb.id, chatId, messageId, action, transactionId);
     return;
   }
 
@@ -655,7 +717,8 @@ async function handleOcrCallback(
   cbId: string,
   chatId: number,
   messageId: number,
-  action: string
+  action: string,
+  transactionId: string
 ): Promise<void> {
   const admin = createAdminClient();
 
@@ -673,9 +736,17 @@ async function handleOcrCallback(
   const pending = conn.pending_transaction as unknown as PendingOcrDraft | null;
   const expired = !conn.pending_expires_at || new Date(conn.pending_expires_at) <= new Date();
 
-  if (!pending || pending._type !== 'ocr_draft' || expired) {
-    await answerCallbackQuery(cbId, 'Draft sudah kadaluarsa');
-    await editMessageText(chatId, messageId, '⌛ Draft sudah kadaluarsa. Kirim ulang foto struknya.');
+  if (pending?._type !== 'ocr_draft' || pending.transaction_id !== transactionId || expired) {
+    if (await isAlreadySaved(transactionId)) {
+      await answerCallbackQuery(cbId, 'Sudah tersimpan');
+      return;
+    }
+    await answerCallbackQuery(cbId, 'Draft sudah tidak berlaku');
+    await editMessageText(
+      chatId,
+      messageId,
+      '⌛ Draft ini sudah tidak berlaku: lewat 5 menit, atau ada transaksi lain yang dikirim sesudahnya. Kirim ulang foto struknya.'
+    );
     return;
   }
 
@@ -708,7 +779,7 @@ async function handleOcrCallback(
       conn.default_transaction_status === 'posted' ? 'posted' : 'draft';
 
     await answerCallbackQuery(cbId, 'Menyimpan...');
-    await saveOcrTransaction(
+    const settled = await saveOcrTransaction(
       chatId,
       messageId,
       conn.user_id,
@@ -716,16 +787,14 @@ async function handleOcrCallback(
       pending,
       status
     );
-    await admin
-      .from('telegram_connections')
-      .update({ pending_transaction: null, pending_expires_at: null })
-      .eq('telegram_chat_id', chatId);
+    if (settled) await clearPending(chatId, conn.pending_expires_at!);
     return;
   }
 
   await answerCallbackQuery(cbId);
 }
 
+/** @returns false bila gagal tersimpan dan pending perlu dibiarkan supaya bisa dicoba lagi. */
 async function saveOcrTransaction(
   chatId: number,
   messageId: number,
@@ -733,7 +802,7 @@ async function saveOcrTransaction(
   businessId: string,
   draft: PendingOcrDraft,
   status: 'draft' | 'posted'
-): Promise<void> {
+): Promise<boolean> {
   const admin = createAdminClient();
 
   // Verifikasi role
@@ -746,7 +815,7 @@ async function saveOcrTransaction(
 
   if (!role || !['business_manager', 'superadmin'].includes(role.role)) {
     await editMessageText(chatId, messageId, '❌ Kamu tidak punya akses mencatat transaksi di bisnis ini.');
-    return;
+    return true;
   }
 
   // Cek period lock
@@ -763,7 +832,7 @@ async function saveOcrTransaction(
       messageId,
       `❌ Periode hingga ${biz.closed_until_date} sudah dikunci.`
     );
-    return;
+    return true;
   }
 
   // Resolve double-entry pakai vendor + assume OPEX default kalau gak ada hint
@@ -780,6 +849,7 @@ async function saveOcrTransaction(
   const finalStatus = resolveBotStatus(status, isDoubleEntry);
 
   const { error } = await admin.from('transactions').insert({
+    id: draft.transaction_id,
     business_id: businessId,
     date: draft.date ?? today,
     category: resolved.category,
@@ -801,10 +871,12 @@ async function saveOcrTransaction(
     },
   });
 
-  if (error) {
+  // Galat belum tentu gagal, lihat saveTransaction()
+  if (error && !(await isAlreadySaved(draft.transaction_id))) {
     console.error('[telegram] insert OCR transaction error:', error);
-    await editMessageText(chatId, messageId, '❌ Gagal menyimpan transaksi. Coba lagi nanti.');
-    return;
+    // Pesan terpisah, supaya draft dan tombolnya tetap ada
+    await sendMessage(chatId, '❌ Gagal menyimpan transaksi. Tekan *Simpan* sekali lagi untuk mencoba ulang.', { parse_mode: 'Markdown' });
+    return false;
   }
 
   await editMessageText(
@@ -814,4 +886,5 @@ async function saveOcrTransaction(
       (finalStatus !== status ? DRAFT_DOWNGRADE_NOTE : ''),
     { parse_mode: 'Markdown' }
   );
+  return true;
 }

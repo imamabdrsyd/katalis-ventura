@@ -7,6 +7,11 @@ interface FakePostgrestOptions {
   maxRows?: number;
   /** Dijalankan setelah tiap response — untuk meniru data yang berubah di tengah pemuatan. */
   afterRequest?: (requestNumber: number) => void;
+  /**
+   * Dijalankan sebelum dan sesudah data ditulis. Melempar = koneksi putus di titik itu:
+   * `before` datanya tidak masuk, `after` datanya masuk tapi jawabannya hilang.
+   */
+  onWrite?: (stage: 'before' | 'after', table: string) => void;
 }
 
 /** Kolom biasa, kolom tabel ter-embed (`debit_account.account_type`), atau kunci JSON (`meta->>x`). */
@@ -54,7 +59,7 @@ function matches(row: Row, column: string, condition: string): boolean {
  */
 export function createFakeSupabase(
   tables: Record<string, Row[]>,
-  { maxRows = 1000, afterRequest }: FakePostgrestOptions = {}
+  { maxRows = 1000, afterRequest, onWrite }: FakePostgrestOptions = {}
 ) {
   const requests: URL[] = [];
   let insertedRows = 0;
@@ -90,6 +95,7 @@ export function createFakeSupabase(
     const method = init?.method ?? 'GET';
     const isInsert = method === 'POST' && !url.pathname.includes('/rpc/');
     if (isInsert || method === 'PATCH' || method === 'DELETE') {
+      onWrite?.('before', table);
       if (isInsert) {
         const values = JSON.parse(String(init?.body)) as Row | Row[];
         const unique = params.get('on_conflict')?.split(',');
@@ -101,6 +107,13 @@ export function createFakeSupabase(
         for (const value of [values].flat()) {
           // ON CONFLICT DO NOTHING: yang bentrok dilewati, termasuk dengan baris di permintaan yang sama
           if (unique && saved.some((row) => unique.every((column) => row[column] === value[column]))) continue;
+          // Kunci utama: id yang sudah ada menggagalkan seluruh permintaan
+          if (value.id && saved.some((row) => row.id === value.id)) {
+            return new Response(
+              JSON.stringify({ code: '23505', details: `Key (id)=(${value.id}) already exists.`, hint: null, message: `duplicate key value violates unique constraint "${table}_pkey"` }),
+              { status: 409, headers: { 'Content-Type': 'application/json' } }
+            );
+          }
           const row = { id: fakeUuid(++insertedRows), ...value };
           saved.push(row);
           rows.push(row);
@@ -112,6 +125,7 @@ export function createFakeSupabase(
       } else {
         tables[table] = (tables[table] ?? []).filter((row) => !rows.includes(row));
       }
+      onWrite?.('after', table);
       const wantsRows = new Headers(init?.headers).get('Prefer')?.includes('return=representation');
       if (!wantsRows) return new Response(null, { status: 204 });
     }
