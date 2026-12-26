@@ -68,7 +68,7 @@ export function createFakeSupabase(
     let rows = [...(tables[table] ?? [])];
 
     for (const [key, condition] of params) {
-      if (['select', 'order', 'limit', 'offset', 'columns'].includes(key)) continue;
+      if (['select', 'order', 'limit', 'offset', 'columns', 'on_conflict'].includes(key)) continue;
       // `or=(…)`, atau `debit_account.or=(…)` untuk kolom milik tabel ter-embed
       if (key === 'or' || key.endsWith('.or')) {
         const embed = key.slice(0, -2);
@@ -92,8 +92,20 @@ export function createFakeSupabase(
     if (isInsert || method === 'PATCH' || method === 'DELETE') {
       if (isInsert) {
         const values = JSON.parse(String(init?.body)) as Row | Row[];
-        rows = [values].flat().map((row) => ({ id: fakeUuid(++insertedRows), ...row }));
-        tables[table] = [...(tables[table] ?? []), ...rows];
+        const unique = params.get('on_conflict')?.split(',');
+        if (unique && !new Headers(init?.headers).get('Prefer')?.includes('resolution=ignore-duplicates')) {
+          throw new Error('fakePostgrest: upsert yang menimpa baris lama belum didukung');
+        }
+        const saved = [...(tables[table] ?? [])];
+        rows = [];
+        for (const value of [values].flat()) {
+          // ON CONFLICT DO NOTHING: yang bentrok dilewati, termasuk dengan baris di permintaan yang sama
+          if (unique && saved.some((row) => unique.every((column) => row[column] === value[column]))) continue;
+          const row = { id: fakeUuid(++insertedRows), ...value };
+          saved.push(row);
+          rows.push(row);
+        }
+        tables[table] = saved;
       } else if (method === 'PATCH') {
         const values = JSON.parse(String(init?.body ?? '{}')) as Row;
         rows.forEach((row) => Object.assign(row, values));

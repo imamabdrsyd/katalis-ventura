@@ -1,4 +1,3 @@
-import { createHash } from 'crypto';
 import { hashFile, runOcr } from '@/lib/ocr';
 import { parseBcaStatement } from './parsers/bca';
 import { parseGenericStatement } from './parsers/generic';
@@ -6,7 +5,6 @@ import { parseCsvExcelStatement } from './parsers/csvExcel';
 import type {
   BankCode,
   BankStatementParsed,
-  BankStatementRow,
   BankStatementScanResult,
   StatementSource,
 } from './types';
@@ -125,20 +123,4 @@ export async function scanBankStatement(
     parsed,
     cached: ocr.cached,
   };
-}
-
-/**
- * Hash unik per baris mutasi untuk dedup (cegah duplicate import).
- * Sengaja TIDAK include running_balance — kalau bank koreksi saldo,
- * baris yang sama tidak boleh di-treat sebagai transaksi baru.
- */
-export function computeDedupHash(row: BankStatementRow): string {
-  const key = [
-    row.posted_at,
-    row.amount.toFixed(2),
-    (row.description ?? '').toUpperCase().trim(),
-    (row.counterparty_name ?? '').toUpperCase().trim(),
-    row.reference_code ?? '',
-  ].join('|');
-  return createHash('sha256').update(key).digest('hex');
 }

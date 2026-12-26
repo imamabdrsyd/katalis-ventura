@@ -1,6 +1,6 @@
+import { createHash } from 'crypto';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { computeDedupHash } from './index';
-import type { BankStatementParsed, StatementSource } from './types';
+import type { BankStatementParsed, BankStatementRow, StatementSource } from './types';
 
 /**
  * Commit hasil parsing ke DB.
@@ -29,6 +29,32 @@ export type CommitResult = {
   skipped_duplicates: number;
   total_rows: number;
 };
+
+/**
+ * Sidik jari tiap baris, supaya file yang diunggah ulang tidak tersimpan dobel.
+ *
+ * Dua transaksi sungguhan bisa sama persis, mis. dua biaya admin di hari yang sama. Kembarannya
+ * diberi nomor urut, jadi semuanya tersimpan dan file yang sama tetap menghasilkan sidik jari
+ * yang sama. Yang pertama tanpa nomor, supaya cocok dengan baris yang tersimpan sebelum ada
+ * penomoran.
+ *
+ * Saldo sengaja tidak ikut: kalau bank mengoreksinya, barisnya tetap transaksi yang sama.
+ */
+function computeDedupHashes(rows: BankStatementRow[]): string[] {
+  const seen = new Map<string, number>();
+  return rows.map((row) => {
+    const key = [
+      row.posted_at,
+      row.amount.toFixed(2),
+      row.description.toUpperCase().trim(),
+      (row.counterparty_name ?? '').toUpperCase().trim(),
+      row.reference_code ?? '',
+    ].join('|');
+    const nth = (seen.get(key) ?? 0) + 1;
+    seen.set(key, nth);
+    return createHash('sha256').update(nth === 1 ? key : `${key}|${nth}`).digest('hex');
+  });
+}
 
 export async function commitBankStatement(
   supabase: SupabaseClient,
@@ -66,7 +92,8 @@ export async function commitBankStatement(
   const importId = importHeader.id as string;
 
   // Batch insert bank_transactions. UNIQUE(account_id, dedup_hash) akan filter duplicate.
-  const rowsToInsert = parsed.rows.map(row => ({
+  const dedupHashes = computeDedupHashes(parsed.rows);
+  const rowsToInsert = parsed.rows.map((row, i) => ({
     business_id: businessId,
     account_id: accountId,
     import_id: importId,
@@ -78,7 +105,7 @@ export async function commitBankStatement(
     reference_code: row.reference_code ?? null,
     counterparty_name: row.counterparty_name ?? null,
     raw_row: row,
-    dedup_hash: computeDedupHash(row),
+    dedup_hash: dedupHashes[i],
   }));
 
   // Pakai upsert dengan ignoreDuplicates=true supaya duplicate hash tidak error

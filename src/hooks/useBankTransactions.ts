@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 
 export type BankTransaction = {
   id: string;
@@ -43,6 +44,7 @@ export function useBankTransactions({
   const [bankTransactions, setBankTransactions] = useState<BankTransaction[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const queryClient = useQueryClient();
 
   const refresh = useCallback(async () => {
     if (!businessId) {
@@ -81,6 +83,13 @@ export function useBankTransactions({
     return () => window.removeEventListener('bank-statement-imported', handler);
   }, [refresh]);
 
+  // Mencocokkan juga mengubah status transaksinya di buku besar. Tanpa memuat ulang daftar itu,
+  // yang sudah terpakai masih tampil dan bisa terpilih lagi untuk mutasi lain yang nominalnya sama.
+  const refreshBothSides = useCallback(
+    () => Promise.all([refresh(), queryClient.invalidateQueries({ queryKey: ['transactions', businessId] })]),
+    [refresh, queryClient, businessId]
+  );
+
   const match = useCallback(
     async (bankTxId: string, transactionId: string) => {
       const res = await fetch(`/api/bank-transactions/${bankTxId}/match`, {
@@ -92,9 +101,9 @@ export function useBankTransactions({
         const json = await res.json().catch(() => ({}));
         throw new Error(json.error ?? 'Gagal match');
       }
-      await refresh();
+      await refreshBothSides();
     },
-    [refresh]
+    [refreshBothSides]
   );
 
   const unmatch = useCallback(
@@ -104,9 +113,9 @@ export function useBankTransactions({
         const json = await res.json().catch(() => ({}));
         throw new Error(json.error ?? 'Gagal unmatch');
       }
-      await refresh();
+      await refreshBothSides();
     },
-    [refresh]
+    [refreshBothSides]
   );
 
   return {
