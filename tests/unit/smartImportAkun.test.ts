@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { TRANSACTION_PATTERNS } from '@/lib/accounting/guidance/transactionPatterns';
-import { postableAccounts, resolveForCategory, smartResolveTransaction } from '@/lib/import/smartResolver';
+import { accountsForCategory, postableAccounts, resolveForCategory, smartResolveTransaction } from '@/lib/import/smartResolver';
 import type { Account, TransactionCategory } from '@/types';
 
 type Spec = [code: string, type: Account['account_type'], extra?: Partial<Account>];
@@ -118,6 +118,29 @@ describe('kategori yang sudah diputuskan user atau AI', () => {
     'isi kolom kategori di file juga dikenali: %s',
     (hint, expected) => expect(read(smartResolveTransaction('Toko Makmur', DEFAULT, hint))).toBe(expected)
   );
+});
+
+describe('user mengganti kategori di pratinjau (Issue #65)', () => {
+  it.each<[string, string, TransactionCategory, string, Account[]?]>([
+    // Dulu hanya kategorinya yang berganti: tercatat beban, jurnalnya masih pendapatan
+    ['Penjualan kopi', '1100/4100', 'OPEX', '5100/1100'],
+    ['Beli snack', '5100/1100', 'EARN', '1100/4100'],
+    ['Beli snack', '5100/1200', 'VAR', '5200/1200'],
+    ['Setor tunai ke bank', '1200/1100', 'OPEX', '5100/1100'],
+    // Deskripsinya membedakan pinjaman, modal, dan prive. Kalau tidak menyebut apa-apa, dikosongkan
+    ['Bayar cicilan motor', '5100/1200', 'FIN', '2100/1200'],
+    ['Transfer ke Budi', '5100/1200', 'FIN', '-/-'],
+    // Sudah cocok, berarti user memilih akunnya lebih dulu
+    ['Biaya admin', '5400/1200', 'FIN', '5400/1200'],
+    ['Setor tunai ke bank', '1200/1100', 'FIN', '1200/1100'],
+    // Baru satu sisi yang diketahui, atau bisnisnya tidak punya akun untuk kategori itu
+    ['Beli AC', '-/1100', 'OPEX', '5100/1100'],
+    ['Beli AC', '5500/1100', 'CAPEX', '-/1100', TRADING],
+  ])('%s: %s menjadi %s → %s', (description, before, category, after, accounts = DEFAULT) => {
+    const [debit_account, credit_account] = before.split('/').map((code) => code.replace('-', ''));
+    const next = accountsForCategory({ description, name: '', debit_account, credit_account }, accounts, category);
+    expect(`${next.debit_account || '-'}/${next.credit_account || '-'}`).toBe(after);
+  });
 });
 
 describe('contoh kalimat tiap pola', () => {

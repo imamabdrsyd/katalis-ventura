@@ -622,7 +622,7 @@ export const en: Translations = {
     templateFullHint: 'Download an Excel template with every column for manual import',
     downloadTemplate: 'Download Template',
     dropzone: 'Drop an Excel file here, or click to choose one',
-    dropzoneFormat: 'Format: .xlsx, .xls, .csv (max 5MB, 5000 rows)',
+    dropzoneFormat: (maxRows: number) => `Format: .xlsx, .xls, .csv (max 5MB, ${maxRows.toLocaleString('en-US')} rows)`,
     errorHeading: 'Error',
     confidenceHigh: 'Auto',
     confidenceMedium: 'Review',
@@ -660,7 +660,15 @@ export const en: Translations = {
     msgNoData: 'No data found in the Excel file',
     msgParseFailed: 'Failed to parse file',
     msgImporting: 'Importing transactions...',
-    msgImportFailed: 'Import failed',
+    tooManyRows: (rows: number, max: number) =>
+      `This file has ${rows.toLocaleString('en-US')} rows, but one import can take at most ${max.toLocaleString('en-US')}. Split it into smaller files first.`,
+    importFailed: (saved: number, reason: string | null) => {
+      if (reason === null) {
+        return 'The result is unclear because of a connection or server problem. Press the import button again instead of uploading the file again, so nothing is saved twice.';
+      }
+      if (saved === 0) return `Nothing was saved. ${reason}`;
+      return `The first ${saved.toLocaleString('en-US')} transactions are saved. Press the import button again for the rest instead of uploading the file again. (${reason})`;
+    },
   },
 
   quickForm: {
@@ -2293,8 +2301,7 @@ export const en: Translations = {
           : `${n} rows are missing an account, so they go in as drafts.`,
       draftIncomplete: 'An account is missing, so this is saved as a draft.',
       importCta: (n: number) => `Import ${n} transactions`,
-      importDone: (inserted: number, failed: number) =>
-        `${inserted} saved${failed > 0 ? `, ${failed} failed` : ''}`,
+      importDone: (saved: number) => `${saved} saved`,
       pageLabels: {
         transactions: 'Transactions Page',
         'income-statement': 'Income Statement',

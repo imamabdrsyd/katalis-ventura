@@ -1,6 +1,16 @@
+/** Server menjawab dengan status error. Koneksi yang putus dilempar `fetch` sebagai error biasa. */
+export class ApiError extends Error {
+  readonly status: number;
+
+  constructor(message: string, status: number) {
+    super(message);
+    this.status = status;
+  }
+}
+
 /**
  * Shared fetch helper for client-side calls to internal /api/* route handlers.
- * Adds JSON body, throws on non-2xx with the server's `error` message.
+ * Adds JSON body, throws `ApiError` on non-2xx with the server's `error` message.
  */
 export async function apiFetch<T = unknown>(
   path: string,
@@ -37,7 +47,7 @@ export async function apiFetch<T = unknown>(
       (payload && typeof payload === 'object' && 'error' in payload && typeof (payload as { error: unknown }).error === 'string'
         ? (payload as { error: string }).error
         : null) || `Request failed with status ${res.status}`;
-    throw new Error(errMsg);
+    throw new ApiError(errMsg, res.status);
   }
 
   // Standard route handler shape: { data: ... }. Return data when present, else full payload.

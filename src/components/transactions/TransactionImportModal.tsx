@@ -12,18 +12,15 @@ import { normalizeRowDates } from '@/lib/import/importDate';
 import { validateRows, validateRowsSmart, sanitizeText } from '@/lib/import/excelValidator';
 import { parseImportAmount } from '@/lib/import/importAmount';
 import { downloadTemplate, downloadSmartTemplate, downloadErrorReport } from '@/lib/import/templateGenerator';
-import { postableAccounts, resolveForCategory, smartResolveTransaction } from '@/lib/import/smartResolver';
+import { accountsForCategory, postableAccounts, resolveForCategory, smartResolveTransaction } from '@/lib/import/smartResolver';
 import { createTransactionsBulk, type TransactionInsert } from '@/lib/api/transactions';
-import {
-  createImportBatch,
-  finalizeImportBatch,
-  type ImportBatchError,
-} from '@/lib/api/importBatches';
+import { createImportBatch, finalizeImportBatch } from '@/lib/api/importBatches';
 import { getAccounts } from '@/lib/api/accounts';
-import type { ValidationResult, ImportProgress, SmartResolvedRow, ImportMode } from '@/lib/import/types';
+import type { ValidationResult, ImportProgress, RowValidation, SmartResolvedRow, ImportMode } from '@/lib/import/types';
 import { TransactionExportTab } from './TransactionExportTab';
 import type { Account, TransactionCategory } from '@/types';
 import { formatCurrency } from '@/lib/utils';
+import { MAX_IMPORT_ROWS } from '@/lib/limits';
 
 const CATEGORIES: TransactionCategory[] = ['EARN', 'OPEX', 'VAR', 'CAPEX', 'TAX', 'FIN'];
 
@@ -68,6 +65,7 @@ export default function TransactionImportModal({
     message: ti.msgChooseFile,
   });
   const [importing, setImporting] = useState(false);
+  const [importError, setImportError] = useState<string | null>(null);
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [importMode, setImportMode] = useState<TransactionImportMode>('smart');
   const [smartRows, setSmartRows] = useState<SmartResolvedRow[]>([]);
@@ -157,6 +155,7 @@ export default function TransactionImportModal({
     setFile(null);
     setValidationResult(null);
     setSmartRows([]);
+    setImportError(null);
 
     setProgress({
       stage: 'uploading',
@@ -189,7 +188,7 @@ export default function TransactionImportModal({
         message: ti.msgReadingFile,
       });
 
-      const data = normalizeRowDates(await parseExcelFile(selectedFile));
+      const data = normalizeRowDates(await parseExcelFile(selectedFile)).map((row) => ({ ...row, id: crypto.randomUUID() }));
 
       if (data.length === 0) {
         setProgress({
@@ -202,6 +201,16 @@ export default function TransactionImportModal({
         return;
       }
 
+      if (data.length > MAX_IMPORT_ROWS) {
+        setProgress({
+          stage: 'error',
+          current: 0,
+          total: 0,
+          percentage: 0,
+          message: ti.tooManyRows(data.length, MAX_IMPORT_ROWS),
+        });
+        return;
+      }
 
       // Auto-detect mode
       const detectedMode = detectImportMode(data);
@@ -298,44 +307,83 @@ export default function TransactionImportModal({
     e.preventDefault();
   };
 
-  // Update a smart resolved row field
-  const updateSmartRow = (index: number, field: keyof SmartResolvedRow, value: string) => {
-    setSmartRows((prev) => {
-      const updated = [...prev];
-      const row = { ...updated[index] };
+  // Mengganti kategori ikut mengganti akunnya
+  const updateSmartRow = (index: number, field: 'category' | 'debit_account' | 'credit_account', value: string) => {
+    setSmartRows((rows) =>
+      rows.map((row, i) => {
+        if (i !== index) return row;
+        const follow = field === 'category' ? accountsForCategory(row, accounts, value as TransactionCategory) : {};
+        return { ...row, ...follow, [field]: value, _smart: { ...row._smart, user_edited: true } };
+      })
+    );
+  };
 
-      if (field === 'category') {
-        row.category = value;
-      } else if (field === 'name') {
-        row.name = value;
-      } else if (field === 'debit_account') {
-        row.debit_account = value;
-      } else if (field === 'credit_account') {
-        row.credit_account = value;
-      }
+  const findAccount = (code?: string) =>
+    code?.trim() ? accounts.find((acc) => acc.account_code === code.trim()) : undefined;
 
-      row._smart = { ...row._smart, user_edited: true };
-      updated[index] = row;
-      return updated;
-    });
+  const fromSmartRow = (row: SmartResolvedRow): TransactionInsert => {
+    const debitAccount = findAccount(row.debit_account);
+    const creditAccount = findAccount(row.credit_account);
+    const isDoubleEntry = !!(debitAccount && creditAccount);
+
+    // Build unit_breakdown meta when qty + unit_price are present
+    const qty = row.qty !== undefined && row.qty !== '' ? parseImportAmount(row.qty) : null;
+    const unitPrice = row.unit_price !== undefined && row.unit_price !== '' ? parseImportAmount(row.unit_price) : null;
+
+    return {
+      id: row.id,
+      business_id: businessId,
+      created_by: userId,
+      date: row.date,
+      category: (row.category || 'OPEX').toUpperCase().trim() as TransactionCategory,
+      name: sanitizeText(String(row.name || row.description.slice(0, 50))),
+      description: sanitizeText(String(row.description)),
+      amount: parseImportAmount(row.amount),
+      account: isDoubleEntry ? (debitAccount?.account_name || '') : '',
+      // Kalau baru satu sisi yang diketahui, sisi itu tetap tersimpan di draft
+      debit_account_id: debitAccount?.id,
+      credit_account_id: creditAccount?.id,
+      is_double_entry: isDoubleEntry,
+      meta: qty && unitPrice
+        ? { unit_breakdown: { quantity: qty, price_per_unit: unitPrice, unit: 'pcs' } }
+        : undefined,
+    };
+  };
+
+  const fromFullRow = ({ data: row }: RowValidation): TransactionInsert => {
+    const debitAccount = findAccount(row.debit_account);
+    const creditAccount = findAccount(row.credit_account);
+
+    return {
+      id: row.id,
+      business_id: businessId,
+      created_by: userId,
+      date: row.date,
+      category: row.category.toUpperCase().trim() as TransactionCategory,
+      name: sanitizeText(String(row.name)),
+      description: sanitizeText(String(row.description)),
+      amount: parseImportAmount(row.amount),
+      account: sanitizeText(String(row.account)),
+      ...(debitAccount && creditAccount && {
+        debit_account_id: debitAccount.id,
+        credit_account_id: creditAccount.id,
+        is_double_entry: true,
+      }),
+    };
   };
 
   const handleImport = async () => {
-    if (importMode === 'smart') {
-      await handleSmartImport();
-    } else {
-      await handleFullImport();
-    }
-  };
-
-  const handleSmartImport = async () => {
-    if (smartRows.length === 0) return;
+    const mode: ImportMode = importMode === 'smart' ? 'smart' : 'full';
+    const transactions =
+      mode === 'smart' ? smartRows.map(fromSmartRow) : (validationResult?.validRows ?? []).map(fromFullRow);
+    if (transactions.length === 0) return;
 
     setImporting(true);
+    setImportError(null);
     const importedAt = new Date().toISOString();
 
     // Buat import batch record dulu (status 'pending')
-    let batchId: string | null = null;
+    let batchId: string | undefined;
     try {
       const batch = await createImportBatch({
         business_id: businessId,
@@ -343,158 +391,8 @@ export default function TransactionImportModal({
         file_name: file?.name || 'unknown.xlsx',
         file_size: file?.size,
         mime_type: file?.type || undefined,
-        import_mode: 'smart',
-        total_rows: smartRows.length,
-      });
-      batchId = batch.id;
-    } catch (err) {
-      // Jangan blokir import kalau batch record gagal dibuat —
-      // user tetap bisa import, tapi tanpa history tracking.
-      console.error('Failed to create import batch:', err);
-    }
-
-    try {
-      setProgress({
-        stage: 'importing',
-        current: 0,
-        total: smartRows.length,
-        percentage: 0,
-        message: ti.msgImporting,
-      });
-
-      const transactions: TransactionInsert[] = smartRows.map((row) => {
-        const debitCode = row.debit_account?.trim();
-        const creditCode = row.credit_account?.trim();
-
-        const debitAccount = debitCode ? accounts.find((acc) => acc.account_code === debitCode) : undefined;
-        const creditAccount = creditCode ? accounts.find((acc) => acc.account_code === creditCode) : undefined;
-
-        const isDoubleEntry = !!(debitAccount && creditAccount);
-
-        const transaction: TransactionInsert = {
-          business_id: businessId,
-          created_by: userId,
-          date: row.date,
-          category: (row.category || 'OPEX').toUpperCase().trim() as TransactionCategory,
-          name: sanitizeText(String(row.name || row.description.slice(0, 50))),
-          description: sanitizeText(String(row.description)),
-          amount: parseImportAmount(row.amount),
-          account: isDoubleEntry ? (debitAccount?.account_name || '') : '',
-          // Kalau baru satu sisi yang diketahui, sisi itu tetap tersimpan di draft
-          debit_account_id: debitAccount?.id,
-          credit_account_id: creditAccount?.id,
-          is_double_entry: isDoubleEntry,
-        };
-
-        if (batchId) {
-          transaction.import_batch_id = batchId;
-        }
-
-        // Build unit_breakdown meta when qty + unit_price are present
-        const qty = row.qty !== undefined && row.qty !== '' ? parseImportAmount(row.qty) : null;
-        const unitPrice = row.unit_price !== undefined && row.unit_price !== '' ? parseImportAmount(row.unit_price) : null;
-        if (qty && unitPrice) {
-          transaction.meta = {
-            unit_breakdown: {
-              quantity: qty,
-              price_per_unit: unitPrice,
-              unit: 'pcs',
-            },
-          };
-        }
-
-        return transaction;
-      });
-
-      const result = await createTransactionsBulk(transactions, (current, total) => {
-        setProgress({
-          stage: 'importing',
-          current,
-          total,
-          percentage: Math.round((current / total) * 100),
-          message: `Importing row ${current}/${total}...`,
-        });
-      });
-
-      // Finalize batch status (best-effort, tidak mengganggu alur utama)
-      if (batchId) {
-        const batchErrors: ImportBatchError[] = result.errors.map((msg) => ({ message: msg }));
-        const batchStatus = result.success
-          ? 'success'
-          : result.inserted > 0
-          ? 'partial'
-          : 'failed';
-        finalizeImportBatch({
-          id: batchId,
-          inserted_count: result.inserted,
-          failed_count: result.failed,
-          errors: batchErrors,
-          status: batchStatus,
-        }).catch((err) => console.error('Failed to finalize import batch:', err));
-      }
-
-      if (result.success) {
-        setProgress({
-          stage: 'success',
-          current: result.inserted,
-          total: result.inserted,
-          percentage: 100,
-          message: `Berhasil import ${result.inserted} transaksi!`,
-        });
-
-        setTimeout(() => {
-          onImportComplete(importedAt);
-          handleClose();
-        }, 2000);
-      } else {
-        setProgress({
-          stage: 'error',
-          current: 0,
-          total: 0,
-          percentage: 0,
-          message: `Import failed: ${result.errors.join(', ')}`,
-        });
-        setImporting(false);
-      }
-    } catch (error) {
-      // Finalize batch sebagai failed jika ada exception
-      if (batchId) {
-        finalizeImportBatch({
-          id: batchId,
-          inserted_count: 0,
-          failed_count: smartRows.length,
-          errors: [{ message: error instanceof Error ? error.message : ti.msgImportFailed }],
-          status: 'failed',
-        }).catch((err) => console.error('Failed to finalize import batch:', err));
-      }
-      setProgress({
-        stage: 'error',
-        current: 0,
-        total: 0,
-        percentage: 0,
-        message: error instanceof Error ? error.message : ti.msgImportFailed,
-      });
-      setImporting(false);
-    }
-  };
-
-  const handleFullImport = async () => {
-    if (!validationResult || validationResult.validCount === 0) return;
-
-    setImporting(true);
-    const importedAt = new Date().toISOString();
-
-    // Buat import batch record dulu (status 'pending')
-    let batchId: string | null = null;
-    try {
-      const batch = await createImportBatch({
-        business_id: businessId,
-        imported_by: userId,
-        file_name: file?.name || 'unknown.xlsx',
-        file_size: file?.size,
-        mime_type: file?.type || undefined,
-        import_mode: 'full',
-        total_rows: validationResult.validCount,
+        import_mode: mode,
+        total_rows: transactions.length,
       });
       batchId = batch.id;
     } catch (err) {
@@ -504,118 +402,59 @@ export default function TransactionImportModal({
       toast.warning(ti.batchRecordFailed);
     }
 
-    try {
+    const showProgress = (current: number, total: number) =>
       setProgress({
         stage: 'importing',
-        current: 0,
-        total: validationResult.validCount,
-        percentage: 0,
+        current,
+        total,
+        percentage: Math.round((current / total) * 100),
         message: ti.msgImporting,
       });
 
-      const transactions: TransactionInsert[] = validationResult.validRows.map((row) => {
-        const debitCode = row.data.debit_account?.trim();
-        const creditCode = row.data.credit_account?.trim();
+    showProgress(0, transactions.length);
+    const result = await createTransactionsBulk(
+      transactions.map((transaction) => ({ ...transaction, import_batch_id: batchId })),
+      showProgress
+    );
 
-        const debitAccount = debitCode ? accounts.find((acc) => acc.account_code === debitCode) : undefined;
-        const creditAccount = creditCode ? accounts.find((acc) => acc.account_code === creditCode) : undefined;
-
-        const isDoubleEntry = !!(debitAccount && creditAccount);
-
-        const transaction: TransactionInsert = {
-          business_id: businessId,
-          created_by: userId,
-          date: row.data.date,
-          category: row.data.category.toUpperCase().trim() as TransactionCategory,
-          name: sanitizeText(String(row.data.name)),
-          description: sanitizeText(String(row.data.description)),
-          amount: parseImportAmount(row.data.amount),
-          account: sanitizeText(String(row.data.account)),
-        };
-
-        if (batchId) {
-          transaction.import_batch_id = batchId;
-        }
-
-        if (isDoubleEntry) {
-          transaction.debit_account_id = debitAccount!.id;
-          transaction.credit_account_id = creditAccount!.id;
-          transaction.is_double_entry = true;
-        }
-
-        return transaction;
-      });
-
-      const result = await createTransactionsBulk(transactions, (current, total) => {
-        setProgress({
-          stage: 'importing',
-          current,
-          total,
-          percentage: Math.round((current / total) * 100),
-          message: `Importing row ${current}/${total}...`,
-        });
-      });
-
-      // Finalize batch status (best-effort)
-      if (batchId) {
-        const batchErrors: ImportBatchError[] = result.errors.map((msg) => ({ message: msg }));
-        const batchStatus = result.success
-          ? 'success'
-          : result.inserted > 0
-          ? 'partial'
-          : 'failed';
-        finalizeImportBatch({
-          id: batchId,
-          inserted_count: result.inserted,
-          failed_count: result.failed,
-          errors: batchErrors,
-          status: batchStatus,
-        }).catch((err) => console.error('Failed to finalize import batch:', err));
-      }
-
-      if (result.success) {
-        setProgress({
-          stage: 'success',
-          current: result.inserted,
-          total: result.inserted,
-          percentage: 100,
-          message: `Berhasil import ${result.inserted} transaksi!`,
-        });
-
-        setTimeout(() => {
-          onImportComplete(importedAt);
-          handleClose();
-        }, 2000);
-      } else {
-        setProgress({
-          stage: 'error',
-          current: 0,
-          total: 0,
-          percentage: 0,
-          message: `Import failed: ${result.errors.join(', ')}`,
-        });
-        setImporting(false);
-      }
-    } catch (error) {
-      // Finalize batch sebagai failed jika ada exception
-      if (batchId) {
-        finalizeImportBatch({
-          id: batchId,
-          inserted_count: 0,
-          failed_count: validationResult?.validCount ?? 0,
-          errors: [{ message: error instanceof Error ? error.message : ti.msgImportFailed }],
-          status: 'failed',
-        }).catch((err) => console.error('Failed to finalize import batch:', err));
-      }
-      setProgress({
-        stage: 'error',
-        current: 0,
-        total: 0,
-        percentage: 0,
-        message: error instanceof Error ? error.message : ti.msgImportFailed,
-      });
-      setImporting(false);
+    // Finalize batch status (best-effort, tidak mengganggu alur utama)
+    if (batchId) {
+      finalizeImportBatch({
+        id: batchId,
+        inserted_count: result.inserted,
+        failed_count: result.failed,
+        errors: result.errors.map((message) => ({ message })),
+        status: result.success ? 'success' : result.inserted > 0 ? 'partial' : 'failed',
+      }).catch((err) => console.error('Failed to finalize import batch:', err));
     }
+
+    if (result.success) {
+      setProgress({
+        stage: 'success',
+        current: result.inserted,
+        total: result.inserted,
+        percentage: 100,
+        message: `Berhasil import ${result.inserted} transaksi!`,
+      });
+
+      setTimeout(() => {
+        onImportComplete(importedAt);
+        handleClose();
+      }, 2000);
+      return;
+    }
+
+    // Yang sudah tersimpan keluar dari pratinjau, jadi tombol impornya tinggal melanjutkan sisanya
+    onImportComplete(importedAt);
+    setSmartRows((rows) => rows.slice(result.inserted));
+    setValidationResult((prev) => prev && {
+      ...prev,
+      validRows: prev.validRows.slice(result.inserted),
+      validCount: prev.validCount - result.inserted,
+    });
+    setImportError(ti.importFailed(result.inserted, result.unconfirmed ? null : result.errors.join(', ')));
+    setProgress({ stage: 'previewing', current: 0, total: result.failed, percentage: 100, message: '' });
+    setImporting(false);
   };
 
   const handleDownloadTemplate = () => {
@@ -646,6 +485,7 @@ export default function TransactionImportModal({
     setFile(null);
     setValidationResult(null);
     setSmartRows([]);
+    setImportError(null);
     setProgress({
       stage: 'idle',
       current: 0,
@@ -696,8 +536,8 @@ export default function TransactionImportModal({
           </button>
         </div>
 
-        {/* Content */}
-        <div className="flex-1 overflow-y-auto p-6 space-y-6 min-h-[480px] transition-[min-height] duration-300 ease-out">
+        {/* Content: di layar pendek ikut menyusut, supaya tombol di footer tidak terpotong */}
+        <div className="flex-1 overflow-y-auto p-6 space-y-6 min-h-[min(480px,calc(90dvh-19rem))] transition-[min-height] duration-300 ease-out">
           {/* Mode Toggle */}
           {(progress.stage === 'idle' || progress.stage === 'error' || importMode === 'channel' || importMode === 'export') && (
             <Tabs<TransactionImportMode>
@@ -767,7 +607,7 @@ export default function TransactionImportModal({
                 {ti.dropzone}
               </p>
               <p className="text-sm text-gray-500 dark:text-gray-400">
-                {ti.dropzoneFormat}
+                {ti.dropzoneFormat(MAX_IMPORT_ROWS)}
               </p>
               <input
                 ref={fileInputRef}
@@ -1166,7 +1006,13 @@ export default function TransactionImportModal({
         {progress.stage === 'previewing' && importCount > 0 && (
           <div className="p-6 border-t border-gray-200 dark:border-gray-700 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="text-sm text-gray-500 dark:text-gray-400 empty:hidden">
-              {importMode === 'smart' && sameAccountRows.length === 0 && (
+              {importError && (
+                <span role="alert" className="flex items-start gap-1.5 text-red-500 dark:text-red-400">
+                  <AlertCircle className="h-4 w-4 mt-0.5 shrink-0" />
+                  {importError}
+                </span>
+              )}
+              {importMode === 'smart' && sameAccountRows.length === 0 && !importError && (
                 <span className="flex items-center gap-1.5">
                   <Sparkles className="h-3.5 w-3.5 text-primary-500" />
                   {ti.smartFooter(smartRows.filter((r) => r._smart.confidence === 'high').length)}

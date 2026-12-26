@@ -2,10 +2,12 @@ import { createClient } from '@/lib/supabase';
 import type { Transaction, TransactionCategory, TransactionStatus, TransactionMeta, JournalLineInput } from '@/types';
 import { isSettlementEntry } from '@/lib/accounting/guidance/settlementCore';
 import { isStockTransaction } from '@/lib/utils/inventoryHelper';
-import { apiFetch } from './_fetchHelper';
+import { ApiError, apiFetch } from './_fetchHelper';
 import { fetchAllRows, newestFirst } from './fetchAllRows';
 
 export interface TransactionInsert {
+  /** Diisi pembuatnya kalau transaksi ini bisa terkirim dua kali: id yang sudah ada tidak disimpan lagi. */
+  id?: string;
   business_id: string;
   date: string;
   category: TransactionCategory;
@@ -78,10 +80,12 @@ export interface TransactionUpdate {
 
 export interface BulkImportResult {
   success: boolean;
+  /** Selalu sekian baris pertama, jadi sisanya `transactions.slice(inserted)`. */
   inserted: number;
   failed: number;
   errors: string[];
-  data?: Transaction[];
+  /** Server tidak menjawab dengan pasti: sebagian dari `failed` mungkin sudah tersimpan. */
+  unconfirmed?: boolean;
 }
 
 export interface BulkDeleteEvent {
@@ -527,18 +531,15 @@ export async function postTransactionsBulk(
   return { posted: data.posted, skipped: data.skipped ?? 0 };
 }
 
-// Bulk import transactions (routes through POST /api/transactions/bulk).
-// Server inserts in batches of 100 and returns aggregate counts.
-// The onProgress callback is kept for API compatibility but fires only once
-// at completion since the request is now a single round-trip.
+/**
+ * Impor massal lewat POST /api/transactions/bulk. Tidak pernah melempar: hasilnya ada di
+ * `BulkImportResult`. Kalau penyimpanannya lambat, server menjawab sebelum semuanya masuk dan
+ * sisanya dikirim di permintaan berikutnya.
+ */
 export async function createTransactionsBulk(
   transactions: TransactionInsert[],
   onProgress?: (current: number, total: number) => void
 ): Promise<BulkImportResult> {
-  if (transactions.length === 0) {
-    return { success: true, inserted: 0, failed: 0, errors: [], data: [] };
-  }
-
   const businessIds = new Set(transactions.map((t) => t.business_id));
   if (businessIds.size > 1) {
     return {
@@ -548,7 +549,7 @@ export async function createTransactionsBulk(
       errors: ['Semua transaksi harus dalam bisnis yang sama'],
     };
   }
-  const business_id = transactions[0].business_id;
+  const [business_id] = businessIds;
 
   // Strip business_id and created_by from each row — server fills them in.
   const payload = transactions.map(({ business_id: _b, created_by: _c, ...rest }) => {
@@ -557,21 +558,32 @@ export async function createTransactionsBulk(
     return rest;
   });
 
-  try {
-    const result = await apiFetch<BulkImportResult>('/api/transactions/bulk', {
-      method: 'POST',
-      body: { business_id, transactions: payload },
-    });
-    if (onProgress) onProgress(transactions.length, transactions.length);
-    return result;
-  } catch (err) {
-    return {
-      success: false,
-      inserted: 0,
-      failed: transactions.length,
-      errors: [err instanceof Error ? err.message : 'Unknown error'],
-    };
+  let inserted = 0;
+  const stopped = (errors: string[], unconfirmed = false): BulkImportResult => ({
+    success: false,
+    inserted,
+    failed: payload.length - inserted,
+    errors,
+    unconfirmed,
+  });
+
+  while (inserted < payload.length) {
+    try {
+      const result = await apiFetch<BulkImportResult>('/api/transactions/bulk', {
+        method: 'POST',
+        body: { business_id, transactions: payload.slice(inserted) },
+      });
+      inserted += result.inserted;
+      onProgress?.(inserted, payload.length);
+      if (result.errors.length > 0 || result.inserted === 0) return stopped(result.errors);
+    } catch (err) {
+      // Status 4xx berarti ditolak sebelum ada yang ditulis
+      const rejected = err instanceof ApiError && err.status < 500;
+      return stopped([err instanceof Error ? err.message : 'Unknown error'], !rejected);
+    }
   }
+
+  return { success: true, inserted, failed: 0, errors: [] };
 }
 
 // Update an existing transaction (routes through PUT /api/transactions/[id])

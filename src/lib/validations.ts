@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import type { Json } from '@/types/database.types';
 import { SUPPORTED_CURRENCIES } from '@/lib/currency';
+import { MAX_IMPORT_ROWS, MAX_TRANSACTION_AMOUNT } from '@/lib/limits';
 import {
   INCOMPLETE_DRAFT_MESSAGE,
   satisfiesPostedJournal,
@@ -26,7 +27,6 @@ const VALID_LEAD_CHANNELS = [
 ] as const;
 const VALID_LEAD_STATUSES = ['new', 'contacted', 'qualified', 'converted', 'lost'] as const;
 const VALID_AI_MODES = ['auto', 'draft'] as const;
-const MAX_TRANSACTION_AMOUNT = 100_000_000_000; // 100 billion IDR
 const MAX_FX_RATE = 1_000_000;
 
 /**
@@ -242,6 +242,7 @@ export const bulkCreateTransactionsSchema = z.object({
   transactions: z
     .array(
       z.object({
+        id: z.string().regex(UUID_REGEX).optional(),
         date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
         category: z.enum(VALID_CATEGORIES),
         name: z.string().min(1).max(500),
@@ -261,7 +262,7 @@ export const bulkCreateTransactionsSchema = z.object({
         .refine(satisfiesPostedJournal, POSTED_NEEDS_JOURNAL)
     )
     .min(1)
-    .max(2000),
+    .max(MAX_IMPORT_ROWS),
 });
 
 // Update multi-line transaction
@@ -527,9 +528,8 @@ export const sendLeadReplySchema = z.object({
 /**
  * Export laporan ke spreadsheet baru.
  *
- * `rows` dibatasi 5000 baris agar sejalan dengan MAX_ROWS jalur import, dan
- * tiap sel dibatasi 2000 karakter supaya payload tidak bisa dipakai membanjiri
- * Sheets API.
+ * `rows` dibatasi 5000 baris dan tiap sel 2000 karakter supaya payload tidak
+ * bisa dipakai membanjiri Sheets API.
  */
 export const googleSheetsExportSchema = z.object({
   title: z.string().min(1).max(200),

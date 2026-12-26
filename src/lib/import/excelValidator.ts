@@ -1,27 +1,18 @@
 import { TransactionCategory, Account } from '@/types';
 import { toLocalDateString } from '@/lib/utils/date';
+import { MAX_TRANSACTION_AMOUNT } from '@/lib/limits';
 import { ParsedRow, RowValidation, ValidationError, ValidationResult } from './types';
 import { parseImportAmount } from './importAmount';
 import { parseImportDate } from './importDate';
 
 const VALID_CATEGORIES: TransactionCategory[] = ['EARN', 'OPEX', 'VAR', 'CAPEX', 'TAX', 'FIN'];
 
-/**
- * Batas baris per sekali import.
- *
- * EXPORTED: pemanggil WAJIB pre-check `rows.length > MAX_ROWS` sebelum memanggil
- * `validateRows`/`validateRowsSmart`. Kedua fungsi itu mengembalikan
- * `{ isValid: false, errorCount: 1 }` TANPA detail error apa pun saat batas
- * terlampaui, sehingga UI hanya menampilkan preview kosong tanpa penjelasan.
- */
-export const MAX_ROWS = 5000;
 const MAX_FIELD_LENGTH = 500;
 
 /**
  * Validate all rows from parsed Excel data
  */
 export function validateRows(rows: ParsedRow[], accounts?: Account[]): ValidationResult {
-  // Check total rows limit
   if (rows.length === 0) {
     return {
       isValid: false,
@@ -30,17 +21,6 @@ export function validateRows(rows: ParsedRow[], accounts?: Account[]): Validatio
       totalRows: 0,
       validCount: 0,
       errorCount: 0,
-    };
-  }
-
-  if (rows.length > MAX_ROWS) {
-    return {
-      isValid: false,
-      validRows: [],
-      invalidRows: [],
-      totalRows: rows.length,
-      validCount: 0,
-      errorCount: 1,
     };
   }
 
@@ -264,11 +244,11 @@ function validateAmountField(value: any, row: number): ValidationError | null {
     };
   }
 
-  if (amount > 1e12) {
+  if (amount > MAX_TRANSACTION_AMOUNT) {
     return {
       row,
       column: 'amount',
-      message: 'Amount is too large (max 1 trillion)',
+      message: 'Amount is too large (max 100 billion)',
       severity: 'error',
       originalValue: value,
     };
@@ -428,10 +408,6 @@ export function validateDebitCreditDifferent(
 export function validateRowsSmart(rows: ParsedRow[]): ValidationResult {
   if (rows.length === 0) {
     return { isValid: false, validRows: [], invalidRows: [], totalRows: 0, validCount: 0, errorCount: 0 };
-  }
-
-  if (rows.length > MAX_ROWS) {
-    return { isValid: false, validRows: [], invalidRows: [], totalRows: rows.length, validCount: 0, errorCount: 1 };
   }
 
   const validRows: RowValidation[] = [];

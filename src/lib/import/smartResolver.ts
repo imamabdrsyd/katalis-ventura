@@ -6,6 +6,8 @@ import type { Account, AccountType, TransactionCategory } from '@/types';
 import { isCashAccount, isOperatingPayableAccount } from '@/lib/accounting/classification';
 import { detectPatternFromName, hasWord } from '@/lib/accounting/guidance/transactionPatterns';
 import type { TransactionPattern } from '@/lib/accounting/types';
+import { detectCategory as categoryOfAccounts } from '@/lib/utils/transactionHelpers';
+import type { ParsedRow } from './types';
 
 export interface SmartResolveResult {
   category: TransactionCategory;
@@ -241,6 +243,38 @@ export function resolveForCategory(
   const match = matchText(description);
   if (match?.entry.category === category) return toResult(description, match, accounts);
   return toResult(description, { entry: CATEGORY_ENTRIES[category], pattern: null }, accounts);
+}
+
+type RowAccounts = Pick<ParsedRow, 'debit_account' | 'credit_account'>;
+
+/**
+ * Akun sebuah baris setelah user mengganti kategorinya. Kas atau banknya tetap yang tadi, karena
+ * yang berubah hanya untuk apa uangnya. Akun yang sudah cocok dengan kategori barunya dibiarkan:
+ * user mungkin memilih akunnya lebih dulu.
+ */
+export function accountsForCategory(
+  row: Pick<ParsedRow, 'description' | 'name'> & RowAccounts,
+  accounts: Account[],
+  category: TransactionCategory
+): RowAccounts {
+  const byCode = (code?: string) => accounts.find((a) => a.account_code === code);
+  const debit = byCode(row.debit_account);
+  const credit = byCode(row.credit_account);
+  if (debit && credit) {
+    // Kas ke bank milik sendiri dicatat sebagai FIN
+    const current = [debit, credit].every(isCashAccount)
+      ? 'FIN'
+      : categoryOfAccounts(debit.account_code, credit.account_code, debit, credit);
+    if (current === category) return { debit_account: debit.account_code, credit_account: credit.account_code };
+  }
+
+  const resolved = resolveForCategory(row.description || row.name, accounts, category);
+  const keepCash = (code: string, sameSide?: Account, otherSide?: Account) =>
+    (isCashAccount(byCode(code)) && [sameSide, otherSide].find(isCashAccount)?.account_code) || code;
+  return {
+    debit_account: keepCash(resolved.debit_account_code, debit, credit),
+    credit_account: keepCash(resolved.credit_account_code, credit, debit),
+  };
 }
 
 function toResult(description: string, match: TextMatch | null, accounts: Account[]): SmartResolveResult {

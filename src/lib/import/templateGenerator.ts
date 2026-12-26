@@ -1,4 +1,5 @@
 import * as XLSX from 'xlsx';
+import { MAX_IMPORT_ROWS } from '@/lib/limits';
 
 /**
  * Generate Excel template for transaction import
@@ -129,7 +130,7 @@ export function generateExcelTemplate(): Blob {
     [''],
     ['TIPS:'],
     ['  - You can copy-paste data from other Excel files'],
-    ['  - Maximum 5000 rows per import'],
+    [`  - Maximum ${MAX_IMPORT_ROWS} rows per import`],
     ['  - All rows will be validated before import'],
     ['  - If there are errors, you will get a detailed error report'],
     ['  - Start with legacy format if you are not familiar with double-entry'],
@@ -329,7 +330,7 @@ export function generateSmartTemplate(): Blob {
     ['CATATAN:'],
     ['  - Setelah upload, Anda bisa review & edit hasil auto-detect sebelum import'],
     ['  - Baris dengan confidence rendah akan ditandai untuk direview'],
-    ['  - Maksimal 5000 baris per file, ukuran maks 5MB'],
+    [`  - Maksimal ${MAX_IMPORT_ROWS} baris per file, ukuran maks 5MB`],
   ];
 
   const instructionsSheet = XLSX.utils.aoa_to_sheet(instructionsData);

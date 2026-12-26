@@ -630,7 +630,7 @@ export const id = {
     templateFullHint: 'Download template Excel dengan semua kolom untuk import manual',
     downloadTemplate: 'Download Template',
     dropzone: 'Drop file Excel di sini atau klik untuk pilih file',
-    dropzoneFormat: 'Format: .xlsx, .xls, .csv (maks 5MB, 5000 baris)',
+    dropzoneFormat: (maxRows: number) => `Format: .xlsx, .xls, .csv (maks 5MB, ${maxRows.toLocaleString('id-ID')} baris)`,
     errorHeading: 'Error',
     confidenceHigh: 'Auto',
     confidenceMedium: 'Review',
@@ -668,7 +668,16 @@ export const id = {
     msgNoData: 'Tidak ada data di file Excel',
     msgParseFailed: 'Gagal membaca file',
     msgImporting: 'Mengimpor transaksi...',
-    msgImportFailed: 'Import gagal',
+    tooManyRows: (rows: number, max: number) =>
+      `File ini berisi ${rows.toLocaleString('id-ID')} baris, sedangkan sekali impor paling banyak ${max.toLocaleString('id-ID')}. Bagi dulu menjadi beberapa file.`,
+    /** `reason` null = server tidak menjawab dengan pasti */
+    importFailed: (saved: number, reason: string | null) => {
+      if (reason === null) {
+        return 'Hasilnya belum pasti karena koneksi atau server bermasalah. Tekan tombol impor lagi, jangan unggah ulang filenya, supaya tidak ada yang tersimpan dua kali.';
+      }
+      if (saved === 0) return `Belum ada yang tersimpan. ${reason}`;
+      return `${saved.toLocaleString('id-ID')} transaksi pertama sudah tersimpan. Tekan tombol impor lagi untuk sisanya, jangan unggah ulang filenya. (${reason})`;
+    },
   },
 
   quickForm: {
@@ -2302,8 +2311,7 @@ export const id = {
       incompleteRowsHint: (n: number) => `${n} baris akunnya belum lengkap, jadi masuk sebagai draft.`,
       draftIncomplete: 'Akunnya belum lengkap, jadi disimpan sebagai draft.',
       importCta: (n: number) => `Impor ${n} transaksi`,
-      importDone: (inserted: number, failed: number) =>
-        `${inserted} tersimpan${failed > 0 ? `, ${failed} gagal` : ''}`,
+      importDone: (saved: number) => `${saved} tersimpan`,
       pageLabels: dict({
         transactions: 'Halaman Transaksi',
         'income-statement': 'Laporan Laba Rugi',

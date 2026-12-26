@@ -22,6 +22,7 @@ import { useBusinessContext } from '@/context/BusinessContext';
 import { CATEGORY_BADGE_CLASSES } from '@/lib/categoryColors';
 import { MODEL_LABELS } from '@/lib/ai/provider';
 import { todayLocal, toLocalDateString } from '@/lib/utils/date';
+import { MAX_AI_IMPORT_ROWS, MAX_IMPORT_ROWS, MAX_TRANSACTION_AMOUNT } from '@/lib/limits';
 import { toast } from 'sonner';
 
 type ChatMode = 'ask' | 'record';
@@ -69,6 +70,9 @@ function toISODate(value: unknown): string | null {
   const parsed = new Date(s);
   return Number.isNaN(parsed.getTime()) ? null : toLocalDateString(parsed);
 }
+
+/** Satu nominal yang ditolak server membuat seluruh filenya ikut ditolak, jadi disaring dari sini. */
+const isUsableAmount = (amount: number) => amount > 0 && amount <= MAX_TRANSACTION_AMOUNT;
 
 /**
  * Jurnal yang lengkap langsung diposting. Kalau ada akun yang belum ketemu, transaksinya
@@ -131,7 +135,6 @@ interface Message {
   // Preview import file (mode record + attach file)
   importPreview?: ImportPreview;
   importStatus?: 'pending' | 'importing' | 'done' | 'cancelled';
-  importResult?: { inserted: number; failed: number };
   // Pertanyaan follow-up dari LLM import (provider Vertex) saat ada baris yang ragu.
   // Saat aktif, jawaban user berikutnya diteruskan ke LLM untuk finalisasi impor.
   importQuestions?: string[];
@@ -816,13 +819,14 @@ export function AIChatPanel({ isOpen, onClose, businessId, businessName, onQuick
 
       for (const tx of llmTxs) {
         const amountNum = parseImportAmount(tx.amount);
-        if (!Number.isFinite(amountNum) || amountNum <= 0) continue;
+        if (!isUsableAmount(amountNum)) continue;
 
         // LLM sudah klasifikasi per-baris, jadi akunnya mengikuti kategori itu.
         const resolved = resolveForCategory(tx.description || tx.name, accounts, tx.category);
         if (resolved.confidence !== 'high') lowConfidenceCount++;
 
         ready.push({
+          id: crypto.randomUUID(),
           business_id: businessId,
           date: toISODate(tx.date) ?? today,
           category: resolved.category,
@@ -908,6 +912,9 @@ export function AIChatPanel({ isOpen, onClose, businessId, businessName, onQuick
           setMessages(prev => [...prev, { role: 'assistant', content: `⚠️ ${t.aiChat.panel.emptyFile}` }]);
           return;
         }
+        if (raw.rows.length > MAX_AI_IMPORT_ROWS) {
+          throw new Error(t.importModal.tooManyRows(raw.rows.length, MAX_AI_IMPORT_ROWS));
+        }
         await runLLMImport(file.name, raw.rows, selectedProvider);
         return;
       } catch (err) {
@@ -940,7 +947,7 @@ export function AIChatPanel({ isOpen, onClose, businessId, businessName, onQuick
 
           // Sanitize amount: handle format Indonesia (1.234.567) & internasional ($1,234.56)
           const amountNum = parseImportAmount(r.amount);
-          if (!Number.isFinite(amountNum) || amountNum <= 0) continue;
+          if (!isUsableAmount(amountNum)) continue;
 
           const categoryHint = String(r.category || '').trim() || defaultCategory || undefined;
           const resolved = smartResolveTransaction(r.description || r.name, accounts, categoryHint);
@@ -951,6 +958,7 @@ export function AIChatPanel({ isOpen, onClose, businessId, businessName, onQuick
           const isoDate = parseImportDate(r.date, 'mdy') ?? today;
 
           ready.push({
+            id: crypto.randomUUID(),
             business_id: businessId,
             date: isoDate,
             category: resolved.category,
@@ -967,6 +975,7 @@ export function AIChatPanel({ isOpen, onClose, businessId, businessName, onQuick
 
       // 1) Coba parser rule-based dulu (cepat, gratis).
       const rows = await parseExcelFile(file);
+      if (rows.length > MAX_IMPORT_ROWS) throw new Error(t.importModal.tooManyRows(rows.length, MAX_IMPORT_ROWS));
       let { validation, ready, lowConfidenceCount } = buildReady(rows);
 
       // 2) Kalau hasil rule-based buruk (>40% baris gagal jadi transaksi),
@@ -1038,7 +1047,7 @@ export function AIChatPanel({ isOpen, onClose, businessId, businessName, onQuick
     } finally {
       setLoading(false);
     }
-  }, [loading, businessId, selectedProvider, runLLMImport]);
+  }, [loading, businessId, selectedProvider, runLLMImport, t]);
 
   // Attach gambar (struk/invoice) → upload → OCR scan server-side → resolve akun →
   // preview import (pakai UI ImportPreview yang sama dgn Excel/CSV).
@@ -1067,7 +1076,7 @@ export function AIChatPanel({ isOpen, onClose, businessId, businessName, onQuick
       const p = ocr.parsed;
       const amountNum = parseImportAmount(p.total ?? 0);
 
-      if (!Number.isFinite(amountNum) || amountNum <= 0) {
+      if (!isUsableAmount(amountNum)) {
         setMessages(prev => {
           const updated = [...prev];
           updated[updated.length - 1] = {
@@ -1097,6 +1106,7 @@ export function AIChatPanel({ isOpen, onClose, businessId, businessName, onQuick
         ? matchedAccount.id
         : resolved.debit_account_id;
       const receipt: TransactionInsert = {
+        id: crypto.randomUUID(),
         business_id: businessId,
         date: toISODate(p.date) ?? today,
         category: resolved.category,
@@ -1154,42 +1164,39 @@ export function AIChatPanel({ isOpen, onClose, businessId, businessName, onQuick
     if (!msg?.importPreview || msg.importStatus !== 'pending') return;
     const preview = msg.importPreview;
 
-    // Isi created_by dari user session sekarang
-    const supabase = createClient();
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) {
-      setMessages(prev => [...prev, { role: 'assistant', content: `⚠️ ${t.aiChat.panel.sessionExpired}` }]);
-      return;
-    }
-    const toInsert = preview.ready.map(t => ({ ...t, created_by: user.id }));
+    const updateCard = (changes: Partial<Message>, warning?: string) =>
+      setMessages(prev => {
+        const updated = [...prev];
+        updated[msgIndex] = { ...updated[msgIndex], ...changes };
+        return warning ? [...updated, { role: 'assistant', content: `⚠️ ${warning}` }] : updated;
+      });
 
-    setMessages(prev => {
-      const updated = [...prev];
-      updated[msgIndex] = { ...updated[msgIndex], importStatus: 'importing' };
-      return updated;
-    });
+    // Tombolnya dimatikan sebelum menunggu apa pun, supaya klik ganda tidak mengirim dua kali
+    updateCard({ importStatus: 'importing' });
 
     try {
-      const result = await createTransactionsBulk(toInsert);
-      setMessages(prev => {
-        const updated = [...prev];
-        updated[msgIndex] = {
-          ...updated[msgIndex],
-          importStatus: 'done',
-          importResult: { inserted: result.inserted, failed: result.failed },
-        };
-        return updated;
-      });
+      const supabase = createClient();
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) {
+        updateCard({ importStatus: 'pending' }, t.aiChat.panel.sessionExpired);
+        return;
+      }
+
+      const result = await createTransactionsBulk(preview.ready.map(tx => ({ ...tx, created_by: user.id })));
       window.dispatchEvent(new Event('transaction-saved'));
+      if (result.success) {
+        updateCard({ importStatus: 'done' });
+        return;
+      }
+      // Kartunya bisa ditekan lagi, tinggal berisi yang belum tersimpan
+      updateCard(
+        { importStatus: 'pending', importPreview: { ...preview, ready: preview.ready.slice(result.inserted) } },
+        t.importModal.importFailed(result.inserted, result.unconfirmed ? null : result.errors.join(', '))
+      );
     } catch (err) {
-      const errMsg = err instanceof Error ? err.message : t.aiChat.panel.failedImport;
-      setMessages(prev => {
-        const updated = [...prev];
-        updated[msgIndex] = { ...updated[msgIndex], importStatus: 'pending' };
-        return [...updated, { role: 'assistant', content: `⚠️ ${errMsg}` }];
-      });
+      updateCard({ importStatus: 'pending' }, err instanceof Error ? err.message : t.aiChat.panel.failedImport);
     }
-  }, [messages]);
+  }, [messages, t]);
 
   const cancelImport = useCallback((msgIndex: number) => {
     setMessages(prev => {
@@ -1756,7 +1763,6 @@ function ChatBubble({
               <ImportPreviewCard
                 preview={message.importPreview}
                 status={message.importStatus ?? 'pending'}
-                result={message.importResult}
                 onImport={onRunImport}
                 onCancel={onCancelImport}
               />
@@ -1941,13 +1947,11 @@ function DraftCard({
 function ImportPreviewCard({
   preview,
   status,
-  result,
   onImport,
   onCancel,
 }: {
   preview: ImportPreview;
   status: 'pending' | 'importing' | 'done' | 'cancelled';
-  result?: { inserted: number; failed: number };
   onImport: () => void;
   onCancel: () => void;
 }) {
@@ -2008,9 +2012,9 @@ function ImportPreviewCard({
           <Loader2 className="w-3.5 h-3.5 animate-spin" /> {t.aiChat.panel.importing}
         </div>
       )}
-      {status === 'done' && result && (
+      {status === 'done' && (
         <div className="flex items-center justify-center gap-1.5 py-2 text-[12px] font-medium text-emerald-600 dark:text-emerald-400 bg-emerald-50/60 dark:bg-emerald-900/15 border-t border-emerald-100 dark:border-emerald-900/30">
-          <Check className="w-3.5 h-3.5" /> {t.aiChat.panel.importDone(result.inserted, result.failed)}
+          <Check className="w-3.5 h-3.5" /> {t.aiChat.panel.importDone(preview.ready.length)}
         </div>
       )}
       {status === 'cancelled' && (

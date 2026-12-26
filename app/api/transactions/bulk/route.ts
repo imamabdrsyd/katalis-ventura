@@ -6,12 +6,16 @@ import { badRequest, forbidden, serverError, unauthorized, validationError } fro
 import { normalizeCurrencyFields } from '@/lib/currency';
 
 const BATCH_SIZE = 100;
+/** Vercel memutus di detik ke-60. Kalau penyimpanannya lambat, jawab lebih awal dan sisanya dikirim lagi. */
+const TIME_BUDGET_MS = 20_000;
 
 /**
  * POST /api/transactions/bulk
  * Body: { business_id: string, transactions: TransactionInsert[] }
  * Bulk-insert transactions from import (excel/csv). Manager-only.
- * Returns counts of inserted/failed plus per-batch errors.
+ *
+ * Disimpan berurutan dan berhenti di kegagalan pertama, jadi `inserted: 300` selalu berarti
+ * 300 baris pertama. `failed` tanpa `errors` berarti waktunya habis: kirim lagi sisanya.
  */
 export async function POST(request: NextRequest) {
   try {
@@ -77,36 +81,26 @@ export async function POST(request: NextRequest) {
       };
     });
 
+    const startedAt = Date.now();
     let inserted = 0;
-    let failed = 0;
     const errors: string[] = [];
-    const insertedData: unknown[] = [];
 
-    for (let i = 0; i < stamped.length; i += BATCH_SIZE) {
-      const batch = stamped.slice(i, i + BATCH_SIZE);
-      const { data, error } = await supabase
+    while (inserted < stamped.length && (inserted === 0 || Date.now() - startedAt < TIME_BUDGET_MS)) {
+      const batch = stamped.slice(inserted, inserted + BATCH_SIZE);
+      // Id-nya dibuat browser: baris yang sudah masuk dilewati, jadi aman dikirim ulang
+      const { error } = await supabase
         .from('transactions')
-        .insert(batch)
-        .select();
+        .upsert(batch, { onConflict: 'id', ignoreDuplicates: true });
 
       if (error) {
-        failed += batch.length;
-        errors.push(`Batch ${Math.floor(i / BATCH_SIZE) + 1}: ${error.message}`);
-      } else if (data) {
-        inserted += data.length;
-        insertedData.push(...data);
+        errors.push(error.message);
+        break;
       }
+      inserted += batch.length;
     }
 
-    return NextResponse.json({
-      data: {
-        success: failed === 0,
-        inserted,
-        failed,
-        errors,
-        data: insertedData,
-      },
-    });
+    const failed = stamped.length - inserted;
+    return NextResponse.json({ data: { success: failed === 0, inserted, failed, errors } });
   } catch (err) {
     return serverError(err);
   }

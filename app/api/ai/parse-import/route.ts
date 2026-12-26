@@ -6,12 +6,13 @@ import { createServerClient, getAuthenticatedUser, getBusinessRoleForUser } from
 import { isManagerRole } from '@/lib/roles';
 import { IMPORT_PARSE_PROMPT } from '@/lib/ai/prompts';
 import { generateTextGeminiVertex, generateTextClaude } from '@/lib/ai/provider';
+import { MAX_AI_IMPORT_ROWS } from '@/lib/limits';
 
 const bodySchema = z.object({
   business_id: z.string().uuid(),
   provider: z.enum(['gemini-vertex', 'claude']).default('gemini-vertex'),
-  // Raw rows dari file (key = header asli). Cap 200 baris per request.
-  rows: z.array(z.record(z.string(), z.any())).min(1).max(200),
+  // Raw rows dari file (key = header asli).
+  rows: z.array(z.record(z.string(), z.any())).min(1).max(MAX_AI_IMPORT_ROWS),
   // Konteks tambahan opsional (mis. jawaban user atas pertanyaan follow-up sebelumnya).
   clarifications: z.array(z.object({ question: z.string(), answer: z.string() })).optional(),
 });

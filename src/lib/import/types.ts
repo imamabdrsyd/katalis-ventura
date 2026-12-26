@@ -1,6 +1,8 @@
 // Import-specific type definitions for Excel import functionality
 
 export interface ParsedRow {
+  /** Dipakai sebagai id transaksinya, supaya mengirim ulang tidak menyimpan dua kali. */
+  id?: string;
   date: string;
   category: string;
   name: string;
