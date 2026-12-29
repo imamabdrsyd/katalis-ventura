@@ -20,6 +20,7 @@ import Image from 'next/image';
 import { SegmentedToggle } from '@/components/ui/SegmentedToggle';
 import FloatingField, { FloatingSelect } from '@/components/ui/FloatingField';
 import { GoogleSheetsCard } from '@/components/google/GoogleSheetsCard';
+import { IconLibrary } from '@/components/settings/IconLibrary';
 import { FormSkeleton } from '@/components/ui/PageSkeleton';
 import { AnalyticsIcon, BusinessIcon, DashboardIcon, ReportsIcon } from '@/lib/navIcons';
 import { NAV_ICON_STYLES } from '@/lib/navIconStyle';
@@ -472,6 +473,7 @@ export default function SettingsPage() {
                 </label>
               ))}
             </fieldset>
+            <IconLibrary />
           </div>
 
           {/* Preferensi Tampilan — FAB AI Chat */}

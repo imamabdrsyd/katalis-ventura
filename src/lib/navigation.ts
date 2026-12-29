@@ -24,6 +24,7 @@ import {
   TrialBalanceIcon,
 } from '@/lib/navIcons';
 import { isAssetConsoleSector, supportsEventRegistration } from '@/lib/businessSectors';
+import type { Translations } from '@/lib/i18n/types';
 
 export type NavItem = {
   href: string;
@@ -111,20 +112,12 @@ export function getAssetConsoleNavItem(nav: { assetConsole: string }): NavItem {
 }
 
 /**
- * Sumber tunggal data navigasi bagian AKUNTANSI / LAPORAN KEUANGAN / ANALITIK.
- * Dipakai oleh sidebar (routing ke hub), SearchDialog (daftar sub-menu), dan
- * halaman hub (kartu-kartu). Satu tempat agar tidak drift.
+ * Bagian AKUNTANSI / LAPORAN KEUANGAN / ANALITIK beserta halamannya: nama, ikon,
+ * dan tujuannya. Fungsi biasa, supaya Pustaka Ikon (iconLibrary.ts) dan tesnya
+ * bisa membacanya di luar React.
  */
-export function useNavData() {
-  const { t } = useLanguage();
-
-  const roleLabels: Record<string, string> = useMemo(() => ({
-    business_manager: t.roles.businessManager,
-    investor: t.roles.investor,
-    superadmin: t.roles.superAdmin,
-  }), [t]);
-
-  const navSections: NavSection[] = useMemo(() => [
+export function buildNavSections(t: Translations): NavSection[] {
+  return [
     {
       key: 'accounting',
       label: t.nav.accounting,
@@ -169,7 +162,24 @@ export function useNavData() {
         { href: '/market', label: t.nav.marketTracker, icon: MarketIcon, description: t.navHub.desc.marketTracker },
       ],
     },
-  ], [t]);
+  ];
+}
+
+/**
+ * Sumber tunggal data navigasi bagian AKUNTANSI / LAPORAN KEUANGAN / ANALITIK.
+ * Dipakai oleh sidebar (routing ke hub), SearchDialog (daftar sub-menu), dan
+ * halaman hub (kartu-kartu). Satu tempat agar tidak drift.
+ */
+export function useNavData() {
+  const { t } = useLanguage();
+
+  const roleLabels: Record<string, string> = useMemo(() => ({
+    business_manager: t.roles.businessManager,
+    investor: t.roles.investor,
+    superadmin: t.roles.superAdmin,
+  }), [t]);
+
+  const navSections = useMemo(() => buildNavSections(t), [t]);
 
   return { roleLabels, navSections, t };
 }
