@@ -23,7 +23,6 @@ import {
   FileText,
   RefreshCw,
   Upload,
-  Paperclip,
   Loader2,
 } from 'lucide-react';
 import { useDialogA11y } from '@/hooks/useDialogA11y';
@@ -36,7 +35,7 @@ import {
   getAssetConsoleNavItem,
   type NavItem,
 } from '@/lib/navigation';
-import { BusinessIcon, DashboardIcon, LeadsIcon } from '@/lib/navIcons';
+import { AttachmentsIcon, BusinessIcon, DashboardIcon, LeadsIcon, TransactionsIcon } from '@/lib/navIcons';
 
 type SearchResult = {
   type: 'page' | 'data';
@@ -134,7 +133,7 @@ export function SearchDialog({ open, onClose }: { open: boolean; onClose: () => 
       { href: '/businesses', label: t.nav.manageBusiness, icon: BusinessIcon },
       // Tidak ada di sidebar (pintunya di halaman Transaksi) — tapi tetap harus
       // bisa ditemukan lewat ⌘K, kalau tidak fitur ini praktis tersembunyi.
-      { href: '/transactions/attachments', label: t.attachmentGallery.navLabel, icon: Paperclip },
+      { href: '/transactions/attachments', label: t.attachmentGallery.navLabel, icon: AttachmentsIcon },
       ...navSections.flatMap((s) => s.items),
       { href: '/settings', label: t.nav.settings, icon: Settings },
     ];
@@ -144,7 +143,7 @@ export function SearchDialog({ open, onClose }: { open: boolean; onClose: () => 
       // (mencegah duplikat key di SearchDialog).
       pages.splice(isAssetConsoleEnabled(activeBusiness?.business_sector) ? 3 : 2, 0,
         getPosNavItem(activeBusiness?.business_type, { ...t.nav, events: t.events.hubTitle }, activeBusiness?.business_sector),
-        { href: '/transactions', label: t.nav.transactions, icon: CreditCard },
+        { href: '/transactions', label: t.nav.transactions, icon: TransactionsIcon },
         { href: '/transactions/journal-entry', label: t.nav.journalEntry, icon: Plus }
       );
     }

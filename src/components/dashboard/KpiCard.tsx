@@ -61,8 +61,8 @@ export function KpiCard({
       back={({ titleId, close }) => (
         <div className="p-5 sm:p-6">
           <div className="flex items-start gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gray-900 text-white dark:bg-gray-100 dark:text-gray-900">
-              <Icon className="h-5 w-5" aria-hidden="true" />
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gray-100 dark:bg-gray-700">
+              <Icon className="nav-icon-on h-5 w-5" aria-hidden="true" />
             </div>
             <div className="min-w-0 flex-1">
               <h2 id={titleId} className="text-xs font-semibold text-gray-500 dark:text-gray-400">
@@ -92,8 +92,8 @@ export function KpiCard({
       )}
     >
       <div className="flex items-start justify-between mb-3">
-        <div className="w-10 h-10 rounded-xl bg-gray-100 dark:bg-gray-700 text-gray-500 dark:text-gray-400 flex items-center justify-center transition-colors duration-200 group-hover:bg-gray-900 group-hover:text-white dark:group-hover:bg-gray-100 dark:group-hover:text-gray-900 group-aria-expanded:bg-gray-900 group-aria-expanded:text-white dark:group-aria-expanded:bg-gray-100 dark:group-aria-expanded:text-gray-900">
-          <Icon className="w-5 h-5" aria-hidden="true" />
+        <div className="w-10 h-10 rounded-xl bg-gray-100 dark:bg-gray-700 text-gray-500 dark:text-gray-400 flex items-center justify-center">
+          <Icon className="card-icon w-5 h-5" aria-hidden="true" />
         </div>
         {badge}
       </div>

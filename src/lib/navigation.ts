@@ -1,31 +1,27 @@
 import { useMemo } from 'react';
-import {
-  Scale,
-  BookOpen,
-  BookOpenCheck,
-  ClipboardCheck,
-  HandCoins,
-  FileText,
-  Landmark,
-  DollarSign,
-  ArrowLeftRight,
-  GitBranch,
-  FlaskConical,
-  Target,
-  LineChart,
-  Plus,
-  LucideIcon,
-} from 'lucide-react';
+import { Plus, type LucideIcon } from 'lucide-react';
 import { useLanguage } from '@/context/LanguageContext';
 import {
   AccountingIcon,
+  AccountsIcon,
   AnalyticsIcon,
+  ArApIcon,
   AssetConsoleIcon,
+  BankIcon,
+  BudgetIcon,
   CalendarIcon,
+  CashFlowIcon,
   CatalogIcon,
+  EquityIcon,
   EventsIcon,
+  InvoiceIcon,
+  LedgerIcon,
+  MarketIcon,
+  ProfitLossIcon,
   ReportsIcon,
+  ScenarioIcon,
   StoreIcon,
+  TrialBalanceIcon,
 } from '@/lib/navIcons';
 import { isAssetConsoleSector, supportsEventRegistration } from '@/lib/businessSectors';
 
@@ -138,12 +134,12 @@ export function useNavData() {
       icon: AccountingIcon,
       cta: { href: '/transactions/journal-entry', label: t.nav.journalEntry, icon: Plus },
       items: [
-        { href: '/accounts', label: t.nav.chartOfAccounts, icon: BookOpen, description: t.navHub.desc.chartOfAccounts },
-        { href: '/general-ledger', label: t.nav.generalLedger, icon: BookOpenCheck, description: t.navHub.desc.generalLedger },
-        { href: '/trial-balance', label: t.nav.trialBalance, icon: ClipboardCheck, description: t.navHub.desc.trialBalance },
-        { href: '/ar-ap', label: t.nav.arAp, icon: HandCoins, description: t.navHub.desc.arAp },
-        { href: '/invoices', label: t.nav.invoice, icon: FileText, description: t.navHub.desc.invoice },
-        { href: '/reconciliation', label: t.nav.bankReconciliation, icon: Landmark, description: t.navHub.desc.bankReconciliation },
+        { href: '/accounts', label: t.nav.chartOfAccounts, icon: AccountsIcon, description: t.navHub.desc.chartOfAccounts },
+        { href: '/general-ledger', label: t.nav.generalLedger, icon: LedgerIcon, description: t.navHub.desc.generalLedger },
+        { href: '/trial-balance', label: t.nav.trialBalance, icon: TrialBalanceIcon, description: t.navHub.desc.trialBalance },
+        { href: '/ar-ap', label: t.nav.arAp, icon: ArApIcon, description: t.navHub.desc.arAp },
+        { href: '/invoices', label: t.nav.invoice, icon: InvoiceIcon, description: t.navHub.desc.invoice },
+        { href: '/reconciliation', label: t.nav.bankReconciliation, icon: BankIcon, description: t.navHub.desc.bankReconciliation },
       ],
     },
     {
@@ -154,10 +150,10 @@ export function useNavData() {
       href: '/financial-reports',
       icon: ReportsIcon,
       items: [
-        { href: '/income-statement', label: t.nav.profitLoss, icon: DollarSign, description: t.navHub.desc.profitLoss },
-        { href: '/balance-sheet', label: t.nav.balanceSheet, icon: Scale, description: t.navHub.desc.balanceSheet },
-        { href: '/cash-flow', label: t.nav.cashFlow, icon: ArrowLeftRight, description: t.navHub.desc.cashFlow },
-        { href: '/statement-of-changes-in-equity', label: t.nav.changesInEquity, icon: GitBranch, description: t.navHub.desc.changesInEquity },
+        { href: '/income-statement', label: t.nav.profitLoss, icon: ProfitLossIcon, description: t.navHub.desc.profitLoss },
+        { href: '/balance-sheet', label: t.nav.balanceSheet, icon: ReportsIcon, description: t.navHub.desc.balanceSheet },
+        { href: '/cash-flow', label: t.nav.cashFlow, icon: CashFlowIcon, description: t.navHub.desc.cashFlow },
+        { href: '/statement-of-changes-in-equity', label: t.nav.changesInEquity, icon: EquityIcon, description: t.navHub.desc.changesInEquity },
       ],
     },
     {
@@ -168,9 +164,9 @@ export function useNavData() {
       href: '/analytics',
       icon: AnalyticsIcon,
       items: [
-        { href: '/scenario-modeling', label: t.nav.scenarioModeling, icon: FlaskConical, description: t.navHub.desc.scenarioModeling },
-        { href: '/roi-forecast', label: t.nav.budgetForecast, icon: Target, description: t.navHub.desc.budgetForecast },
-        { href: '/market', label: t.nav.marketTracker, icon: LineChart, description: t.navHub.desc.marketTracker },
+        { href: '/scenario-modeling', label: t.nav.scenarioModeling, icon: ScenarioIcon, description: t.navHub.desc.scenarioModeling },
+        { href: '/roi-forecast', label: t.nav.budgetForecast, icon: BudgetIcon, description: t.navHub.desc.budgetForecast },
+        { href: '/market', label: t.nav.marketTracker, icon: MarketIcon, description: t.navHub.desc.marketTracker },
       ],
     },
   ], [t]);

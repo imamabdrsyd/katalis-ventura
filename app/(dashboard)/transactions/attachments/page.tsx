@@ -8,11 +8,11 @@ import {
   FileText,
   Images,
   Maximize2,
-  Paperclip,
   ScanText,
   Search,
   X,
 } from 'lucide-react';
+import { AttachmentsIcon } from '@/lib/navIcons';
 import { useAttachmentGallery, type AttachmentKind, type GalleryAttachment } from '@/hooks/useAttachmentGallery';
 import { useLanguage } from '@/context/LanguageContext';
 import { SegmentedToggle } from '@/components/ui/SegmentedToggle';
@@ -79,7 +79,7 @@ export default function AttachmentGalleryPage() {
           {t.attachmentGallery.backToTransactions}
         </Link>
         <h1 className="text-3xl font-bold text-gray-800 dark:text-gray-100 flex items-center gap-3">
-          <Paperclip className="w-7 h-7 text-indigo-500 dark:text-indigo-400" />
+          <AttachmentsIcon className="page-icon" />
           {t.attachmentGallery.title}
         </h1>
         <p className="text-sm text-gray-500 dark:text-gray-400 mt-1.5">
@@ -328,7 +328,7 @@ function GalleryEmptyState({
   if (!hasAny) {
     return (
       <EmptyState
-        icon={Paperclip}
+        icon={AttachmentsIcon}
         title={t.attachmentGallery.emptyTitle}
         description={t.attachmentGallery.emptyDescription}
       />

@@ -1,11 +1,10 @@
 'use client';
 
 import { useState, type ReactNode } from 'react';
-import { ShoppingCart } from 'lucide-react';
 import { useBusinessContext } from '@/context/BusinessContext';
 import { useLanguage } from '@/context/LanguageContext';
 import { supportsEventRegistration } from '@/lib/businessSectors';
-import { CalendarIcon, CatalogIcon, EventsIcon } from '@/lib/navIcons';
+import { CalendarIcon, CashierIcon, CatalogIcon, EventsIcon } from '@/lib/navIcons';
 import { Tabs } from '@/components/ui/Tabs';
 import { CatalogPanel } from './CatalogPanel';
 import { AiKnowledgePanel } from './AiKnowledgePanel';
@@ -61,7 +60,7 @@ function HubPageInner({ variant }: { variant: HubVariant }): ReactNode {
   const isEventHub =
     variant === 'calendar' &&
     supportsEventRegistration(activeBusiness?.business_type, activeBusiness?.business_sector);
-  const OperationalIcon = isPos ? ShoppingCart : isEventHub ? EventsIcon : CalendarIcon;
+  const OperationalIcon = isPos ? CashierIcon : isEventHub ? EventsIcon : CalendarIcon;
   const operationalLabel = isPos ? th.tabKasir : isEventHub ? t.events.hubTitle : th.tabKalender;
   // Hub jasa (kalender): tab katalog di-brand "Layanan"/"Services". POS/finance tetap "Katalog".
   const catalogLabel = isPos || isFinance ? th.tabCatalog : th.tabServices;
@@ -93,7 +92,7 @@ function HubPageInner({ variant }: { variant: HubVariant }): ReactNode {
       <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4 mb-6">
         <div>
           <h1 className="text-2xl md:text-3xl font-bold text-gray-900 dark:text-gray-100 flex items-center gap-3">
-            <HeaderIcon className="w-7 h-7 text-indigo-500 dark:text-indigo-400" />
+            <HeaderIcon className="page-icon" />
             {title}
           </h1>
           <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">{subtitle}</p>

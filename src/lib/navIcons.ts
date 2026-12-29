@@ -1,7 +1,8 @@
 import { createLucideIcon, type IconNode } from 'lucide-react';
 
 /**
- * Ikon menu, masing-masing dalam dua gaya yang bisa dipilih user di Pengaturan:
+ * Ikon menu dan halaman, masing-masing dalam dua gaya yang dipilih user di Pengaturan
+ * (ikon kartu KPI: kpiIcons.ts):
  *
  * - `axion` (bawaan): "cincin di atas garis", diambil dari huruf O di logo. Garis
  *   netral (bentuk bendanya) + TEPAT satu cincin + satu garis di bawahnya.
@@ -12,15 +13,16 @@ import { createLucideIcon, type IconNode } from 'lucide-react';
  * jadi pemakaiannya sama persis dengan ikon lucide lain (tebal garis 2, ujung
  * bulat, warna ikut `text-*`).
  *
- * Aksennya jadi indigo hanya di menu sidebar yang disorot atau aktif. Di tempat
- * lain — judul halaman, tab, ⌘K — ikonnya satu warna mengikuti teks. Aturan
- * menggambar ikon baru: DESIGN_SYSTEM.md §1.13.
+ * Aksennya jadi indigo saat ikonnya disorot atau terpilih: menu sidebar, judul halaman
+ * (`.page-icon`), kartu KPI dan kartu hub (`.card-icon`). Di tempat lain — tab, ⌘K,
+ * tombol — ikonnya satu warna mengikuti teks. Aturan menggambar ikon baru:
+ * DESIGN_SYSTEM.md §1.13.
  */
 
 /** Isi `d` sebuah path, atau elemen lucide yang bukan path. */
-type Stroke = string | [tag: 'rect' | 'circle', attrs: Record<string, string>];
+type Stroke = string | [tag: 'rect' | 'circle' | 'ellipse', attrs: Record<string, string>];
 
-interface AxionShape {
+export interface AxionShape {
   body: string[];
   ring: [cx: number, cy: number, r: number];
   baseline: string;
@@ -38,7 +40,7 @@ function toNodes(strokes: Stroke[], key: string, className: string): IconNode {
   });
 }
 
-function navIcon(name: string, axion: AxionShape, classic: ClassicShape) {
+export function navIcon(name: string, axion: AxionShape, classic: ClassicShape) {
   const [cx, cy, r] = axion.ring;
   const ring: Stroke = ['circle', { cx: `${cx}`, cy: `${cy}`, r: `${r}` }];
 
@@ -51,23 +53,62 @@ function navIcon(name: string, axion: AxionShape, classic: ClassicShape) {
   ]);
 }
 
+// Bentuk AXION yang dipakai lebih dari satu ikon, termasuk kartu KPI.
+
+/** Meteran, porosnya jadi cincin. */
+export const METER: AxionShape = {
+  body: ['M4.6 17.2a9.2 9.2 0 1 1 14.8 0', 'm14 9.9 2.6-2.7'],
+  ring: [12, 12, 2.6],
+  baseline: 'M8.5 21h7',
+};
+
+/** Timbangan, cincin jadi poros lengannya. */
+export const SCALES: AxionShape = {
+  body: [
+    'M12 7.2V18',
+    'M9.6 5.2 5 6.6 2 14.2a4.4 4.4 0 0 0 6 0L5 6.6',
+    'M14.4 5.2 19 6.6l3 7.6a4.4 4.4 0 0 1-6 0l3-7.6',
+  ],
+  ring: [12, 4.6, 2.4],
+  baseline: 'M7.5 21h9',
+};
+
+/** Kalender dengan satu tanggal terpilih. */
+export const CALENDAR: AxionShape = {
+  body: ['M20.5 17V7A2.5 2.5 0 0 0 18 4.5H6A2.5 2.5 0 0 0 3.5 7v10', 'M8 2.3v4', 'M16 2.3v4', 'M3.5 9.6h17'],
+  ring: [12, 14.8, 2],
+  baseline: 'M4 21h16',
+};
+
+/** Batang yang makin tinggi, cincin di puncak yang tertinggi. */
+export const BARS: AxionShape = {
+  body: ['M5 13v4', 'M12 9.5V17', 'M19 8.2V17'],
+  ring: [19, 5.6, 2.6],
+  baseline: 'M4 21h16',
+};
+
+/** Dua lilin harga, badan lilin kedua jadi cincin. */
+export const CANDLES: AxionShape = {
+  body: [
+    'M6.5 2.8v2.4',
+    'M5 5.2h3a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-6a1 1 0 0 1 1-1z',
+    'M6.5 13.2V17',
+    'M16.8 3.6V7',
+    'M16.8 12.8V17',
+  ],
+  ring: [16.8, 9.9, 2.9],
+  baseline: 'M4 21h16',
+};
+
 const CARD = 'M7 2.5h10a3 3 0 0 1 3 3v13a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3v-13a3 3 0 0 1 3-3z';
 
-/** AXION: meteran, porosnya jadi cincin. Klasik: PieChart. */
-export const DashboardIcon = navIcon(
-  'dashboard',
-  {
-    body: ['M4.6 17.2a9.2 9.2 0 1 1 14.8 0', 'm14 9.9 2.6-2.7'],
-    ring: [12, 12, 2.6],
-    baseline: 'M8.5 21h7',
-  },
-  {
-    body: ['M21.21 15.89A10 10 0 1 1 8 2.83'],
-    accent: [
-      'M21 12c.552 0 1.005-.449.95-.998a10 10 0 0 0-8.953-8.951c-.55-.055-.998.398-.998.95v8a1 1 0 0 0 1 1z',
-    ],
-  }
-);
+/** AXION: meteran. Klasik: PieChart. */
+export const DashboardIcon = navIcon('dashboard', METER, {
+  body: ['M21.21 15.89A10 10 0 1 1 8 2.83'],
+  accent: [
+    'M21 12c.552 0 1.005-.449.95-.998a10 10 0 0 0-8.953-8.951c-.55-.055-.998.398-.998.95v8a1 1 0 0 0 1 1z',
+  ],
+});
 
 /** AXION: gedung di atas tanah. Klasik: Building2. */
 export const BusinessIcon = navIcon(
@@ -110,23 +151,11 @@ export const AccountingIcon = navIcon(
   }
 );
 
-/** AXION: cincin jadi poros lengan timbangan. Klasik: Scale. */
-export const ReportsIcon = navIcon(
-  'reports',
-  {
-    body: [
-      'M12 7.2V18',
-      'M9.6 5.2 5 6.6 2 14.2a4.4 4.4 0 0 0 6 0L5 6.6',
-      'M14.4 5.2 19 6.6l3 7.6a4.4 4.4 0 0 1-6 0l3-7.6',
-    ],
-    ring: [12, 4.6, 2.4],
-    baseline: 'M7.5 21h9',
-  },
-  {
-    body: ['M12 3v18', 'M3 7h1a17 17 0 0 0 8-2 17 17 0 0 0 8 2h1', 'M7 21h10'],
-    accent: ['m19 8 3 8a5 5 0 0 1-6 0zV7', 'm5 8 3 8a5 5 0 0 1-6 0zV7'],
-  }
-);
+/** Laporan Keuangan dan Neraca. AXION: timbangan. Klasik: Scale. */
+export const ReportsIcon = navIcon('reports', SCALES, {
+  body: ['M12 3v18', 'M3 7h1a17 17 0 0 0 8-2 17 17 0 0 0 8 2h1', 'M7 21h10'],
+  accent: ['m19 8 3 8a5 5 0 0 1-6 0zV7', 'm5 8 3 8a5 5 0 0 1-6 0zV7'],
+});
 
 /** AXION: garis tren yang berujung di satu titik. Klasik: ChartNoAxesCombined. */
 export const AnalyticsIcon = navIcon(
@@ -160,27 +189,19 @@ export const LeadsIcon = navIcon(
   }
 );
 
-/** AXION: kalender dengan satu tanggal terpilih. Klasik: CalendarDays. */
-export const CalendarIcon = navIcon(
-  'calendar',
-  {
-    body: ['M20.5 17V7A2.5 2.5 0 0 0 18 4.5H6A2.5 2.5 0 0 0 3.5 7v10', 'M8 2.3v4', 'M16 2.3v4', 'M3.5 9.6h17'],
-    ring: [12, 14.8, 2],
-    baseline: 'M4 21h16',
-  },
-  {
-    body: [['rect', { width: '18', height: '18', x: '3', y: '4', rx: '2' }], 'M8 2v4', 'M16 2v4'],
-    accent: [
-      'M3 10h18',
-      'M8 14h.01',
-      'M12 14h.01',
-      'M16 14h.01',
-      'M8 18h.01',
-      'M12 18h.01',
-      'M16 18h.01',
-    ],
-  }
-);
+/** AXION: kalender. Klasik: CalendarDays. */
+export const CalendarIcon = navIcon('calendar', CALENDAR, {
+  body: [['rect', { width: '18', height: '18', x: '3', y: '4', rx: '2' }], 'M8 2v4', 'M16 2v4'],
+  accent: [
+    'M3 10h18',
+    'M8 14h.01',
+    'M12 14h.01',
+    'M16 14h.01',
+    'M8 18h.01',
+    'M12 18h.01',
+    'M16 18h.01',
+  ],
+});
 
 /** AXION: dua orang, kepala yang di depan jadi cincin. Klasik: Users. */
 export const MembersIcon = navIcon(
@@ -299,5 +320,285 @@ export const SiteContentIcon = navIcon(
   {
     body: [['circle', { cx: '12', cy: '12', r: '10' }]],
     accent: ['M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20', 'M2 12h20'],
+  }
+);
+
+/** AXION: kartu, cincin jadi lambang di sudutnya. Klasik: CreditCard. */
+export const TransactionsIcon = navIcon(
+  'transactions',
+  {
+    body: ['M5.5 3h13a3 3 0 0 1 3 3v8.5a3 3 0 0 1-3 3h-13a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3z', 'M2.5 7.4h19'],
+    ring: [16.4, 12.4, 1.9],
+    baseline: 'M4 21h16',
+  },
+  {
+    body: [['rect', { width: '20', height: '14', x: '2', y: '5', rx: '2' }]],
+    accent: ['M2 10h20'],
+  }
+);
+
+/** AXION: dua lembar bertumpuk, yang depan berisi foto. Klasik: Paperclip. */
+export const AttachmentsIcon = navIcon(
+  'attachments',
+  {
+    body: [
+      'M5.5 7h9a3 3 0 0 1 3 3v8.5a3 3 0 0 1-3 3h-9a3 3 0 0 1-3-3V10a3 3 0 0 1 3-3z',
+      'M7.5 2.5h11a3 3 0 0 1 3 3V16',
+    ],
+    ring: [10, 12.3, 2],
+    baseline: 'M6.8 17.6h6.4',
+  },
+  {
+    body: ['M18.829 8.829a4 4 0 1 0-5.657-5.657l-8.379 8.551a6 6 0 1 0 8.485 8.485l8.379-8.551'],
+    accent: ['m16 6-8.414 8.586a2 2 0 0 0 2.829 2.829l8.414-8.586'],
+  }
+);
+
+const OPEN_BOOK: ClassicShape = {
+  body: [
+    'M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z',
+  ],
+  accent: ['M12 7v14'],
+};
+
+/** AXION: mata pena. Klasik: BookOpen. */
+export const JournalIcon = navIcon(
+  'journal',
+  {
+    body: [
+      'M12 17.4 6.1 10.2a2 2 0 0 1-.3-2L8 3.4a1.5 1.5 0 0 1 1.4-.9h5.2a1.5 1.5 0 0 1 1.4.9l2.2 4.8a2 2 0 0 1-.3 2z',
+      'M12 12.4v4',
+    ],
+    ring: [12, 8.7, 1.9],
+    baseline: 'M4 21h16',
+  },
+  OPEN_BOOK
+);
+
+/** AXION: pohon akun, cincin jadi induknya. Klasik: BookOpen. */
+export const AccountsIcon = navIcon(
+  'accounts',
+  {
+    body: ['M5.7 8.2V14a2.5 2.5 0 0 0 2.5 2.5h1.3', 'M5.7 10.8h3.8', 'M12.2 5.2H21', 'M13.6 10.8H21', 'M13.6 16.5H21'],
+    ring: [5.7, 5.2, 2.6],
+    baseline: 'M4 21h16',
+  },
+  OPEN_BOOK
+);
+
+/** AXION: buku terbuka, cincin di lipatannya. Klasik: BookOpenCheck. */
+export const LedgerIcon = navIcon(
+  'ledger',
+  {
+    body: [
+      'M6.4 5.6C5.4 5.4 4.2 5.3 3 5.3v10.4c3.8 0 6.6.5 9 1.8 2.4-1.3 5.2-1.8 9-1.8V5.3c-1.2 0-2.4.1-3.4.3',
+      'M12 12v5.5',
+    ],
+    ring: [12, 5.9, 2.5],
+    baseline: 'M4 21h16',
+  },
+  {
+    body: [
+      'M12 21V7',
+      'M22 6V4a1 1 0 0 0-1-1h-5a4 4 0 0 0-4 4 4 4 0 0 0-4-4H3a1 1 0 0 0-1 1v13a1 1 0 0 0 1 1h6a3 3 0 0 1 3 3 3 3 0 0 1 3-3h6a1 1 0 0 0 1-1v-1.3',
+    ],
+    accent: ['m16 12 2 2 4-4'],
+  }
+);
+
+/** AXION: akun T, debit dan kredit sama banyak. Klasik: ClipboardCheck. */
+export const TrialBalanceIcon = navIcon(
+  'trial-balance',
+  {
+    body: ['M3 5.6h6.6', 'M14.4 5.6H21', 'M12 8V17', 'M4 10.9h4', 'M16 10.9h4', 'M4 16h4', 'M16 16h4'],
+    ring: [12, 5.6, 2.4],
+    baseline: 'M4 21h16',
+  },
+  {
+    body: [
+      ['rect', { width: '8', height: '4', x: '8', y: '2', rx: '1' }],
+      'M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2',
+    ],
+    accent: ['m9 14 2 2 4-4'],
+  }
+);
+
+/** AXION: tangan menerima koin. Klasik: HandCoins. */
+export const ArApIcon = navIcon(
+  'ar-ap',
+  {
+    body: [
+      'M3 11.6v5.8',
+      'M3 12.8h3.8a4 4 0 0 1 2.3.7l1.4 1h3.2a1.5 1.5 0 0 1 0 3h-3.2',
+      'm15 15.6 3.9-2.1a1.55 1.55 0 0 1 1.5 2.7l-2 1.2',
+    ],
+    ring: [14, 6.8, 2.9],
+    baseline: 'M4 21h16',
+  },
+  {
+    body: [
+      'M11 15h2a2 2 0 1 0 0-4h-3c-.6 0-1.1.2-1.4.6L3 17',
+      'm7 21 1.6-1.4c.3-.4.8-.6 1.4-.6h4c1.1 0 2.1-.4 2.8-1.2l4.6-4.4a2 2 0 0 0-2.75-2.91l-4.2 3.9',
+      'm2 16 6 6',
+    ],
+    accent: [['circle', { cx: '16', cy: '9', r: '2.9' }], ['circle', { cx: '6', cy: '5', r: '3' }]],
+  }
+);
+
+/** AXION: struk bertepi sobekan. Klasik: FileText. */
+export const InvoiceIcon = navIcon(
+  'invoice',
+  {
+    body: ['M5 21V5a2.5 2.5 0 0 1 2.5-2.5h9A2.5 2.5 0 0 1 19 5v16l-2.33-1.7L14.33 21 12 19.3 9.67 21l-2.34-1.7z'],
+    ring: [12, 8.2, 2.2],
+    baseline: 'M9 14.4h6',
+  },
+  {
+    body: [
+      'M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z',
+      'M14 2v5a1 1 0 0 0 1 1h5',
+    ],
+    accent: ['M10 9H8', 'M16 13H8', 'M16 17H8'],
+  }
+);
+
+/** AXION: gedung bank berpilar. Klasik: Landmark. */
+export const BankIcon = navIcon(
+  'bank',
+  {
+    body: ['M11 2.9a2.2 2.2 0 0 1 2 0l7.3 3.7c1 .5.6 2-.5 2H4.2c-1.1 0-1.5-1.5-.5-2z', 'M5.5 12.2V17', 'M18.5 12.2V17'],
+    ring: [12, 14, 2.3],
+    baseline: 'M4 21h16',
+  },
+  {
+    body: [
+      'M11.12 2.198a2 2 0 0 1 1.76.006l7.866 3.847c.476.233.31.949-.22.949H3.474c-.53 0-.695-.716-.22-.949z',
+      'M3 22h18',
+    ],
+    accent: ['M6 18v-7', 'M10 18v-7', 'M14 18v-7', 'M18 18v-7'],
+  }
+);
+
+/** AXION: batang yang makin tinggi. Klasik: DollarSign. */
+export const ProfitLossIcon = navIcon('profit-loss', BARS, {
+  body: ['M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6'],
+  accent: ['M12 2v20'],
+});
+
+/** AXION: uang di antara panah masuk dan keluar. Klasik: ArrowLeftRight. */
+export const CashFlowIcon = navIcon(
+  'cash-flow',
+  {
+    body: ['M5 3.5v12.7', 'm2.4 13.6 2.6 2.6 2.6-2.6', 'M19 16.2V3.5', 'm16.4 6.1 2.6-2.6 2.6 2.6'],
+    ring: [12, 9.85, 2.6],
+    baseline: 'M4 21h16',
+  },
+  {
+    body: ['M8 3 4 7l4 4', 'M4 7h16'],
+    accent: ['m16 21 4-4-4-4', 'M20 17H4'],
+  }
+);
+
+/** AXION: tunas yang tumbuh. Klasik: GitBranch. */
+export const EquityIcon = navIcon(
+  'equity',
+  {
+    body: ['M12 17v-4.2', 'M12 13.4c-4.7 0-7.6-2.4-7.8-6.9 4.7 0 7.6 2.4 7.8 6.9z', 'M12 13c0-2.2.9-4 2.8-5'],
+    ring: [17.2, 6.2, 2.6],
+    baseline: 'M6 21h12',
+  },
+  {
+    body: ['M15 6a9 9 0 0 0-9 9V3'],
+    accent: [['circle', { cx: '18', cy: '6', r: '3' }], ['circle', { cx: '6', cy: '18', r: '3' }]],
+  }
+);
+
+/** AXION: labu percobaan. Klasik: FlaskConical. */
+export const ScenarioIcon = navIcon(
+  'scenario',
+  {
+    body: ['M8.6 2.5h6.8', 'M9.8 2.5v5L3.4 18.2a2.2 2.2 0 0 0 1.9 3.3h13.4a2.2 2.2 0 0 0 1.9-3.3L14.2 7.5v-5'],
+    ring: [12, 13, 2],
+    baseline: 'M8.4 17.8h7.2',
+  },
+  {
+    body: [
+      'M14 2v6a2 2 0 0 0 .245.96l5.51 10.08A2 2 0 0 1 18 22H6a2 2 0 0 1-1.755-2.96l5.51-10.08A2 2 0 0 0 10 8V2',
+      'M8.5 2h7',
+    ],
+    accent: ['M6.453 15h11.094'],
+  }
+);
+
+/** AXION: bendera sasaran. Klasik: Target. */
+export const BudgetIcon = navIcon(
+  'budget',
+  {
+    body: ['M5.5 17V3.3h11.2l-2.1 2.8 2.1 2.8H5.5'],
+    ring: [17, 14.3, 2.4],
+    baseline: 'M3.5 21h17',
+  },
+  {
+    body: [['circle', { cx: '12', cy: '12', r: '10' }]],
+    accent: [['circle', { cx: '12', cy: '12', r: '6' }], ['circle', { cx: '12', cy: '12', r: '2' }]],
+  }
+);
+
+/** AXION: lilin harga. Klasik: ChartLine. */
+export const MarketIcon = navIcon('market', CANDLES, {
+  body: ['M3 3v16a2 2 0 0 0 2 2h16'],
+  accent: ['m19 9-5 5-4-4-3 3'],
+});
+
+/** AXION: keranjang dengan satu barang. Klasik: ShoppingCart. */
+export const CashierIcon = navIcon(
+  'cashier',
+  {
+    body: ['M2.5 4.4h1.4a1.6 1.6 0 0 1 1.6 1.3l1.7 9.7A2 2 0 0 0 9.2 17h8a2 2 0 0 0 1.9-1.5l1.6-5.7H6.3'],
+    ring: [13.6, 4.5, 2.3],
+    baseline: 'M7 21h11',
+  },
+  {
+    body: ['M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12'],
+    accent: [['circle', { cx: '8', cy: '21', r: '1' }], ['circle', { cx: '19', cy: '21', r: '1' }]],
+  }
+);
+
+/** Omni-Channel: halaman publik bisnis, jadi globenya sama dengan Konten Situs. */
+export const OmniChannelIcon = SiteContentIcon;
+
+/** AXION: colokan. Klasik: Blocks, balok yang terpisah jadi aksen. */
+export const IntegrationsIcon = navIcon(
+  'integrations',
+  {
+    body: ['M8.5 2.5v4', 'M15.5 2.5v4', 'M5 6.8h14v3.4a7 7 0 0 1-14 0z'],
+    ring: [12, 11.7, 1.9],
+    baseline: 'M8 21h8',
+  },
+  {
+    body: ['M10 22V7a1 1 0 0 0-1-1H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5a1 1 0 0 0-1-1H2'],
+    accent: [['rect', { x: '14', y: '2', width: '8', height: '8', rx: '1' }]],
+  }
+);
+
+/** AXION: tabung data. Klasik: DatabaseBackup, panah pemulihannya jadi aksen. */
+export const DataIcon = navIcon(
+  'data',
+  {
+    body: [
+      'M4 5.2c0-1.5 3.6-2.7 8-2.7s8 1.2 8 2.7-3.6 2.7-8 2.7-8-1.2-8-2.7z',
+      'M4 5.2v13.6c0 1.5 3.6 2.7 8 2.7s8-1.2 8-2.7V5.2',
+    ],
+    ring: [12, 12.9, 1.9],
+    baseline: 'M9 17.7h6',
+  },
+  {
+    body: [
+      ['ellipse', { cx: '12', cy: '5', rx: '9', ry: '3' }],
+      'M3 12a9 3 0 0 0 5 2.69',
+      'M21 9.3V5',
+      'M3 5v14a9 3 0 0 0 6.47 2.88',
+    ],
+    accent: ['M12 12v4h4', 'M13 20a5 5 0 0 0 9-3 4.5 4.5 0 0 0-4.5-4.5c-1.33 0-2.54.54-3.41 1.41L12 16'],
   }
 );

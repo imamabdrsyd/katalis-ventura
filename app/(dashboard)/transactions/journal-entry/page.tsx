@@ -49,7 +49,6 @@ import type { Translations, JournalEntryTypeKey, JournalEntryTypeStrings } from 
 import { isAnyReceivableAccount } from '@/lib/accounting/classification';
 import {
   ArrowLeft,
-  BookOpen,
   Save,
   TrendingUp,
   TrendingDown,
@@ -75,6 +74,7 @@ import {
   BookTemplate,
   RefreshCw,
 } from 'lucide-react';
+import { JournalIcon } from '@/lib/navIcons';
 import { CurrencyInputWithCalculator } from '@/components/ui/CurrencyInputWithCalculator';
 import FloatingField, { FloatingSelect } from '@/components/ui/FloatingField';
 import { UnitBreakdownSection } from '@/components/transactions/UnitBreakdownSection';
@@ -1217,9 +1217,7 @@ export default function JournalEntryPage() {
         >
           <ArrowLeft className="w-5 h-5" />
         </button>
-        <div className="w-10 h-10 rounded-xl bg-primary-500 flex items-center justify-center">
-          <BookOpen className="w-5 h-5 text-white" />
-        </div>
+        <JournalIcon className="page-icon w-8 h-8" />
         <div className="flex items-center gap-3">
           <div>
             <h1 className="text-2xl font-bold text-gray-800 dark:text-gray-100">{t.nav.journalEntry}</h1>

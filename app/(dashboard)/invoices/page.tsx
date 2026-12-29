@@ -2,7 +2,8 @@
 
 import { Suspense, useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
-import { FileText, SlidersVertical, Plus, Trash2 } from 'lucide-react';
+import { SlidersVertical, Plus, Trash2 } from 'lucide-react';
+import { InvoiceIcon } from '@/lib/navIcons';
 import { useInvoices } from '@/hooks/useInvoices';
 import { InvoiceForm } from '@/components/invoices/InvoiceForm';
 import { InvoiceList } from '@/components/invoices/InvoiceList';
@@ -82,7 +83,7 @@ function InvoicesPageInner() {
       <div className="flex items-center justify-between mb-8">
         <div>
           <h1 className="text-3xl font-bold text-gray-800 dark:text-gray-100 flex items-center gap-3">
-            <FileText className="w-7 h-7 text-indigo-500 dark:text-indigo-400" />
+            <InvoiceIcon className="page-icon" />
             {t.invoices.title}
           </h1>
         </div>

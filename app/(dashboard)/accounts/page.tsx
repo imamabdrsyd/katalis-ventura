@@ -13,7 +13,8 @@ import { createAccountFromForm } from '@/components/accounts/createAccountFromFo
 import { AccountDeleteModal } from '@/components/accounts/AccountDeleteModal';
 import { AnimatedDialog } from '@/components/ui/AnimatedDialog';
 import { EmptyState } from '@/components/ui/EmptyState';
-import { Plus, Search, ChevronDown, ChevronRight, Lock, CheckCircle2, BookOpen as BookOpenIcon, MoreVertical, Building2, BadgeDollarSign } from 'lucide-react';
+import { Plus, Search, ChevronDown, ChevronRight, Lock, CheckCircle2, MoreVertical, Building2, BadgeDollarSign } from 'lucide-react';
+import { AccountsIcon } from '@/lib/navIcons';
 import { ACCOUNT_TYPE_DOT_CLASSES } from '@/lib/accountTypeColors';
 
 
@@ -235,7 +236,7 @@ export default function AccountsPage() {
         <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
           <div>
             <h1 className="text-2xl md:text-3xl font-bold text-gray-900 dark:text-gray-100 flex items-center gap-3">
-              <BookOpenIcon className="w-7 h-7 text-indigo-500 dark:text-indigo-400" />
+              <AccountsIcon className="page-icon" />
               {t.accounts.title}
             </h1>
             <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">

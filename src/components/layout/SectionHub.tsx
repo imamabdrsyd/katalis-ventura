@@ -28,7 +28,7 @@ export function SectionHub({ sectionKey }: { sectionKey: NavSectionKey }) {
     <div className="max-w-5xl mx-auto px-4 sm:px-6 py-8">
       {/* Header */}
       <div className="flex items-center gap-4 mb-8">
-        <HeaderIcon className="w-8 h-8 text-indigo-500 dark:text-indigo-400 flex-shrink-0" />
+        <HeaderIcon className="page-icon w-8 h-8" />
         <div>
           <h1 className="text-2xl font-bold text-gray-800 dark:text-gray-100">{section.title}</h1>
           <p className="text-sm text-gray-500 dark:text-gray-400 mt-0.5">{section.subtitle}</p>
@@ -55,8 +55,8 @@ export function SectionHub({ sectionKey }: { sectionKey: NavSectionKey }) {
               className="card group flex flex-col gap-3 !p-5"
             >
               <div className="flex items-start justify-between">
-                <div className="w-11 h-11 rounded-xl bg-indigo-50 dark:bg-indigo-900/30 flex items-center justify-center flex-shrink-0 transition-colors group-hover:bg-indigo-100 dark:group-hover:bg-indigo-900/50">
-                  <Icon className="w-5 h-5 text-indigo-500 dark:text-indigo-400" />
+                <div className="w-11 h-11 rounded-xl bg-gray-100 dark:bg-gray-700 text-gray-500 dark:text-gray-400 flex items-center justify-center flex-shrink-0">
+                  <Icon className="card-icon w-5 h-5" />
                 </div>
                 <ArrowUpRight className="w-5 h-5 text-gray-300 dark:text-gray-600 transition-colors group-hover:text-indigo-500 dark:group-hover:text-indigo-400" />
               </div>

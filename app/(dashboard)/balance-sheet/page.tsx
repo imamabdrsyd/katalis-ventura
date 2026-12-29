@@ -3,7 +3,8 @@
 import { Suspense, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { Scale, Download, FileText, FileSpreadsheet, CheckCircle, AlertCircle, ArrowUpRight, ChevronDown } from 'lucide-react';
+import { Download, FileText, FileSpreadsheet, CheckCircle, AlertCircle, ArrowUpRight, ChevronDown } from 'lucide-react';
+import { ReportsIcon } from '@/lib/navIcons';
 import type { AccountBalanceLine } from '@/lib/calculations';
 import { useBalanceSheet } from '@/hooks/useBalanceSheet';
 import { useLanguage } from '@/context/LanguageContext';
@@ -97,7 +98,7 @@ function BalanceSheetPageInner() {
     return (
       <div className="flex items-center justify-center min-h-[60vh]">
         <div className="text-center">
-          <Scale className="w-16 h-16 text-gray-400 dark:text-gray-600 mx-auto mb-4" />
+          <ReportsIcon className="w-16 h-16 text-gray-400 dark:text-gray-600 mx-auto mb-4" />
           <p className="text-gray-500 dark:text-gray-400">{t.common.selectBusinessFirst}</p>
         </div>
       </div>
@@ -154,7 +155,7 @@ function BalanceSheetPageInner() {
       {/* Header */}
       <div className="mb-6 flex items-center justify-between gap-4">
         <h1 className="text-3xl font-bold text-gray-800 dark:text-gray-100 flex items-center gap-3">
-          <Scale className="w-8 h-8 text-primary-600 dark:text-primary-400" />
+          <ReportsIcon className="page-icon" />
           {t.balanceSheetPage.title}
         </h1>
 

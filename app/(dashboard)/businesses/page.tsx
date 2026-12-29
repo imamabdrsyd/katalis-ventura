@@ -10,8 +10,8 @@ import { BusinessCard } from '@/components/business/BusinessCard';
 import { BusinessForm, type BusinessFormData } from '@/components/business/BusinessForm';
 import { InviteCodeManager } from '@/components/business/InviteCodeManager';
 import { PeriodLockManager } from '@/components/business/PeriodLockManager';
-import { Building2, Archive, Lock, Globe, Blocks, DatabaseBackup } from 'lucide-react';
-import { BusinessIcon, ContactsIcon, MembersIcon } from '@/lib/navIcons';
+import { Building2, Archive, Lock } from 'lucide-react';
+import { BusinessIcon, ContactsIcon, DataIcon, IntegrationsIcon, MembersIcon, OmniChannelIcon } from '@/lib/navIcons';
 import { useLanguage } from '@/context/LanguageContext';
 import { Tabs } from '@/components/ui/Tabs';
 import { EmptyState } from '@/components/ui/EmptyState';
@@ -242,7 +242,7 @@ export default function BusinessesPage() {
       <div className="flex items-center justify-between mb-8">
         <div>
           <h1 className="text-3xl font-bold text-gray-800 dark:text-gray-100 flex items-center gap-3">
-            <BusinessIcon className="w-7 h-7 text-indigo-500 dark:text-indigo-400" />
+            <BusinessIcon className="page-icon" />
             {isInvestor ? `${t.businesses.portfolio} ${firstName}` : t.businesses.manageBusiness}
           </h1>
           {/* <p className="text-gray-500 mt-1">
@@ -256,9 +256,9 @@ export default function BusinessesPage() {
               {[
                 { value: 'members', label: t.businessConfig.tabMembers, Icon: MembersIcon, show: true },
                 { value: 'contacts', label: t.businessConfig.tabContacts, Icon: ContactsIcon, show: true },
-                { value: 'omni-channel', label: t.businessConfig.tabOmnichannel, Icon: Globe, show: !isInvestor },
-                { value: 'integrations', label: t.businessConfig.tabIntegrations, Icon: Blocks, show: !isInvestor },
-                { value: 'data', label: t.businessConfig.tabData, Icon: DatabaseBackup, show: !isInvestor },
+                { value: 'omni-channel', label: t.businessConfig.tabOmnichannel, Icon: OmniChannelIcon, show: !isInvestor },
+                { value: 'integrations', label: t.businessConfig.tabIntegrations, Icon: IntegrationsIcon, show: !isInvestor },
+                { value: 'data', label: t.businessConfig.tabData, Icon: DataIcon, show: !isInvestor },
               ]
                 .filter((s) => s.show)
                 .map(({ value, label, Icon }, idx) => (

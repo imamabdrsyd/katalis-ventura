@@ -9,7 +9,8 @@
  */
 
 import { useState, useCallback } from 'react';
-import { ShoppingCart, ArrowRight, Loader2, Lock } from 'lucide-react';
+import { ArrowRight, Loader2, Lock } from 'lucide-react';
+import { CashierIcon } from '@/lib/navIcons';
 import { toast } from 'sonner';
 import { useLanguage } from '@/context/LanguageContext';
 import { useBusinessContext } from '@/context/BusinessContext';
@@ -81,7 +82,7 @@ export function CashierLauncher() {
     <>
       <div className="max-w-md mx-auto text-center py-12">
         <div className="w-16 h-16 rounded-2xl bg-primary-50 dark:bg-primary-900/30 flex items-center justify-center mx-auto mb-5">
-          <ShoppingCart className="w-8 h-8 text-primary-500 dark:text-primary-400" />
+          <CashierIcon className="nav-icon-on w-8 h-8" />
         </div>
         <h3 className="text-lg font-bold text-gray-900 dark:text-gray-100">{tk.launcherTitle}</h3>
         <p className="text-sm text-gray-500 dark:text-gray-400 mt-1.5 mb-6">

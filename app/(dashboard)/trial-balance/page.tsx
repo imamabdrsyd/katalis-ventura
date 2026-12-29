@@ -1,7 +1,8 @@
 'use client';
 
 import React, { Suspense } from 'react';
-import { ClipboardCheck, Calendar, CheckCircle, AlertCircle } from 'lucide-react';
+import { Calendar, CheckCircle, AlertCircle } from 'lucide-react';
+import { TrialBalanceIcon } from '@/lib/navIcons';
 import { useTrialBalance } from '@/hooks/useTrialBalance';
 import { useLanguage } from '@/context/LanguageContext';
 import { formatCurrency } from '@/lib/utils';
@@ -49,7 +50,7 @@ function TrialBalancePageInner() {
   if (!activeBusiness) {
     return (
       <div className="flex items-center justify-center min-h-[60vh]">
-        <EmptyState icon={ClipboardCheck} title={t.common.selectBusinessFirst} />
+        <EmptyState icon={TrialBalanceIcon} title={t.common.selectBusinessFirst} />
       </div>
     );
   }
@@ -73,7 +74,7 @@ function TrialBalancePageInner() {
       {/* Header */}
       <div className="mb-6">
         <h1 className="text-2xl md:text-3xl font-bold text-gray-800 dark:text-gray-100 flex items-center gap-3">
-          <ClipboardCheck className="w-7 h-7 text-indigo-500 dark:text-indigo-400" />
+          <TrialBalanceIcon className="page-icon" />
           {t.trialBalance.title}
         </h1>
         <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">

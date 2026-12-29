@@ -239,46 +239,65 @@
   }
 
   /* ─── Menu sidebar ───
-     Diam: polos. Disorot: terangkat jadi kartu kecil. Aktif: latar indigo dan tetap
-     datar, supaya "kamu di sini" tidak tertukar dengan "kursor di sini".
+     Diam: polos. Disorot: terangkat jadi kartu kecil. Aktif: latar indigo muda,
+     namanya hitam tebal, dan tetap datar, supaya "kamu di sini" tidak tertukar
+     dengan "kursor di sini".
      Dipasang di anak langsung sebuah `.group`. Pemicunya hover di pembungkus itu,
      bukan di menunya: pembungkus tidak ikut naik, jadi kursor di tepi bawah tidak
      membuat menu naik-turun terus. */
   .nav-item {
-    @apply relative rounded-xl text-gray-500 dark:text-gray-400
+    @apply relative rounded-xl font-medium text-gray-500 dark:text-gray-400
            transition duration-200 ease-out active:bg-gray-100 dark:active:bg-gray-700;
   }
 
+  .nav-item-active {
+    @apply bg-primary-50 font-bold text-gray-900 dark:bg-primary-900/30 dark:text-gray-100
+           active:bg-primary-50 dark:active:bg-primary-900/30;
+  }
+
+  /* ─── Ikon dua warna (src/lib/navIcons.ts) ───
+     Diam: satu warna, abu-abu. Menyala: badannya abu-abu tua, aksennya indigo.
+     Menyala berarti disorot atau terpilih:
+     - `.nav-icon` di sidebar, bersama menunya;
+     - `.card-icon` di kartu KPI dan kartu hub, saat kartunya (`.group`) disorot atau
+       popup-nya terbuka. Warna diamnya ikut teks pembungkusnya;
+     - `.page-icon` di judul halaman, selalu, karena halamannya sedang dibuka;
+     - `.nav-icon-on` memaksanya: contoh di Pengaturan, kepala popup KPI.
+     Tanpa kelas ini (tab, ⌘K, tombol) ikonnya satu warna mengikuti teks. */
   .nav-icon {
     @apply w-5 h-5 flex-shrink-0 text-gray-400 dark:text-gray-500 transition-colors duration-200 ease-out;
   }
 
-  .nav-icon .nav-icon-accent {
+  .card-icon {
+    @apply flex-shrink-0 transition-colors duration-200 ease-out;
+  }
+
+  .page-icon {
+    @apply w-7 h-7 flex-shrink-0;
+  }
+
+  .nav-icon .nav-icon-accent,
+  .card-icon .nav-icon-accent {
     @apply transition-[stroke] duration-200 ease-out;
   }
 
-  .nav-item-active {
-    @apply bg-primary-50 text-primary-500 dark:bg-primary-900/30 dark:text-primary-400
-           active:bg-primary-50 dark:active:bg-primary-900/30;
-  }
-
-  /* Ikon menu yang menyala: badannya abu-abu tua, aksennya indigo. Sama untuk menu
-     aktif dan menu yang disorot (di bawah). `.nav-icon-on` memaksanya menyala di
-     luar menu, untuk contoh di Pengaturan. Selain itu ikonnya satu warna: judul
-     halaman, tab, dan hasil pencarian bukan tempat aksen. */
   .nav-item-active .nav-icon,
-  .nav-icon.nav-icon-on {
+  .group[aria-expanded='true'] .card-icon,
+  .page-icon,
+  .nav-icon-on {
     @apply text-gray-600 dark:text-gray-300;
   }
 
   .nav-item-active .nav-icon-accent,
+  .group[aria-expanded='true'] .card-icon .nav-icon-accent,
+  .page-icon .nav-icon-accent,
   .nav-icon-on .nav-icon-accent {
     @apply stroke-primary-500 dark:stroke-primary-400;
   }
 
-  /* Tiap ikon menu memuat dua gaya (src/lib/navIcons.ts); yang tampil ditentukan
-     `data-nav-icons` terdekat: di <html> sesuai pilihan user, atau di kartu contoh
-     Pengaturan. Lewat variabel, karena selektor turunan tidak mengenal "terdekat". */
+  /* Tiap ikon memuat dua gaya; yang tampil ditentukan `data-nav-icons` terdekat:
+     di <html> sesuai pilihan user, atau di kartu contoh Pengaturan. Lewat variabel,
+     karena selektor turunan tidak mengenal "terdekat". */
   [data-nav-icons='axion'] {
     --nav-icon-axion: inline;
     --nav-icon-classic: none;
@@ -304,11 +323,13 @@
              dark:bg-gray-700 dark:border-gray-600 dark:text-gray-100;
     }
 
-    .group:hover > .nav-item .nav-icon {
+    .group:hover > .nav-item .nav-icon,
+    .group:hover .card-icon {
       @apply text-gray-600 dark:text-gray-300;
     }
 
-    .group:hover > .nav-item .nav-icon-accent {
+    .group:hover > .nav-item .nav-icon-accent,
+    .group:hover .card-icon .nav-icon-accent {
       @apply stroke-primary-500 dark:stroke-primary-400;
     }
   }

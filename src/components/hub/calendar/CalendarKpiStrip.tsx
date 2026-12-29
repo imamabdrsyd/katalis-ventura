@@ -3,7 +3,7 @@
 import { useMemo } from 'react';
 import { format } from 'date-fns';
 import { id as idLocale } from 'date-fns/locale';
-import { TrendingUp, Percent, Gauge, CalendarCheck, Wallet } from 'lucide-react';
+import { BookingsKpiIcon, OccupancyKpiIcon, RevParKpiIcon, UpKpiIcon, WalletKpiIcon } from '@/lib/kpiIcons';
 import type { LucideIcon } from 'lucide-react';
 import type { Booking } from '@/types';
 import { calculateBookingMetrics } from '@/lib/calculations';
@@ -50,28 +50,28 @@ export function CalendarKpiStrip({ bookings, monthCursor, unitsCount }: Calendar
     hint: string;
   }[] = [
     {
-      icon: TrendingUp,
+      icon: UpKpiIcon,
       label: c.kpiAdr,
       value: m.adr,
       formatter: fmtCurrency,
       hint: c.kpiAdrHint.replace('{n}', String(m.bookedNights)),
     },
     {
-      icon: Percent,
+      icon: OccupancyKpiIcon,
       label: c.kpiOccupancy,
       value: m.occupancyPct,
       formatter: fmtPercent,
       hint: c.kpiOccupancyHint.replace('{booked}', String(m.bookedNights)).replace('{available}', String(m.availableNights)),
     },
     {
-      icon: Gauge,
+      icon: RevParKpiIcon,
       label: c.kpiRevpar,
       value: m.revPar,
       formatter: fmtCurrency,
       hint: c.kpiRevparHint,
     },
     {
-      icon: CalendarCheck,
+      icon: BookingsKpiIcon,
       label: c.kpiBookings,
       value: m.bookingsCount,
       formatter: fmtInteger,
@@ -81,7 +81,7 @@ export function CalendarKpiStrip({ bookings, monthCursor, unitsCount }: Calendar
           : c.kpiBookingsHintNone,
     },
     {
-      icon: Wallet,
+      icon: WalletKpiIcon,
       label: c.kpiRoomRevenue,
       value: m.roomRevenue,
       formatter: fmtCurrency,
@@ -92,10 +92,10 @@ export function CalendarKpiStrip({ bookings, monthCursor, unitsCount }: Calendar
   return (
     <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-3">
       {cards.map(({ icon: Icon, label, value, formatter, hint }) => (
-        <div key={label} className="card-static p-4 transition-all duration-200 hover:shadow-card-hover dark:hover:border-gray-600 hover:-translate-y-1">
-          <div className="flex items-center gap-2 text-gray-500 dark:text-gray-400">
-            <Icon className="w-4 h-4 text-primary-500 dark:text-primary-400" />
-            <span className="text-xs font-medium truncate">{label}</span>
+        <div key={label} className="card-static group p-4 transition-all duration-200 hover:shadow-card-hover dark:hover:border-gray-600 hover:-translate-y-1">
+          <div className="flex items-center gap-2 text-gray-400 dark:text-gray-500">
+            <Icon className="card-icon w-4 h-4" />
+            <span className="text-xs font-medium text-gray-500 dark:text-gray-400 truncate">{label}</span>
           </div>
           <p className="mt-2 text-xl font-bold text-gray-900 dark:text-gray-100 tabular-nums truncate">
             <AnimatedNumber value={value} formatter={formatter} replayKey={animationKey} />

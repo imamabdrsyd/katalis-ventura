@@ -1,6 +1,6 @@
 'use client';
 
-import { TrendingUp, TrendingDown, Wallet, Clock } from 'lucide-react';
+import { DownKpiIcon, TimeLeftKpiIcon, UpKpiIcon, WalletKpiIcon } from '@/lib/kpiIcons';
 import { formatCurrency } from '@/lib/utils';
 import type { BudgetSummaryKPI } from '@/types';
 import { useLanguage } from '@/context/LanguageContext';
@@ -15,7 +15,7 @@ export function BudgetKPICards({ kpi }: BudgetKPICardsProps) {
   const cards = [
     {
       label: tb.revenue,
-      icon: TrendingUp,
+      icon: UpKpiIcon,
       value: formatCurrency(kpi.totalActualRevenue),
       subValue: tb.ofBudget(formatCurrency(kpi.totalBudgetedRevenue)),
       percent: kpi.revenueVariancePercent,
@@ -23,7 +23,7 @@ export function BudgetKPICards({ kpi }: BudgetKPICardsProps) {
     },
     {
       label: tb.expenseKpi,
-      icon: TrendingDown,
+      icon: DownKpiIcon,
       value: formatCurrency(kpi.totalActualExpense),
       subValue: tb.ofBudget(formatCurrency(kpi.totalBudgetedExpense)),
       percent: kpi.expenseVariancePercent,
@@ -31,7 +31,7 @@ export function BudgetKPICards({ kpi }: BudgetKPICardsProps) {
     },
     {
       label: tb.burnRate,
-      icon: Wallet,
+      icon: WalletKpiIcon,
       value: formatCurrency(kpi.burnRate),
       subValue: tb.perMonth,
       percent: null,
@@ -39,7 +39,7 @@ export function BudgetKPICards({ kpi }: BudgetKPICardsProps) {
     },
     {
       label: tb.remainingPeriod,
-      icon: Clock,
+      icon: TimeLeftKpiIcon,
       value: tb.monthsLeft(kpi.monthsRemaining),
       subValue: tb.utilization(kpi.budgetUtilization.toFixed(1)),
       percent: null,
@@ -52,10 +52,10 @@ export function BudgetKPICards({ kpi }: BudgetKPICardsProps) {
       {cards.map((card) => (
         <div
           key={card.label}
-          className="bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 p-4"
+          className="group bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 p-4"
         >
-          <div className="flex items-center gap-2 mb-2">
-            <card.icon className="w-4 h-4 text-gray-400" />
+          <div className="flex items-center gap-2 mb-2 text-gray-400 dark:text-gray-500">
+            <card.icon className="card-icon w-4 h-4" />
             <span className="text-xs font-medium text-gray-500 dark:text-gray-400">
               {card.label}
             </span>

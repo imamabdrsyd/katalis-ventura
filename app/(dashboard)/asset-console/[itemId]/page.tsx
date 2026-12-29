@@ -8,14 +8,12 @@ import { useConfirm } from '@/context/ConfirmContext';
 import {
   ArrowLeft,
   Wallet,
-  TrendingUp,
-  Coins,
-  PiggyBank,
   AlertTriangle,
   Pencil,
   Info,
   Unlink,
 } from 'lucide-react';
+import { InvestedKpiIcon, MarketValueKpiIcon, RealizedKpiIcon, UpKpiIcon, WalletKpiIcon } from '@/lib/kpiIcons';
 import { useAssetConsole } from '@/hooks/useAssetConsole';
 import { useLanguage } from '@/context/LanguageContext';
 import { formatCurrency, formatDateShort } from '@/lib/utils';
@@ -164,7 +162,7 @@ export default function AssetInstrumentPage() {
 
       {/* KPI instrumen */}
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-        <KpiCard icon={Wallet} label={isVenture ? ta.ventureOwnership : ta.colBalance}>
+        <KpiCard icon={WalletKpiIcon} label={isVenture ? ta.ventureOwnership : ta.colBalance}>
           <span className="text-gray-800 dark:text-gray-100">
             {closed ? (
               <span className="text-base font-medium text-gray-400 dark:text-gray-500">{ta.closedPosition}</span>
@@ -186,7 +184,7 @@ export default function AssetInstrumentPage() {
           </span>
         </KpiCard>
         <KpiCard
-          icon={PiggyBank}
+          icon={InvestedKpiIcon}
           label={ta.kpiInvested}
           hint={
             isVenture
@@ -203,7 +201,7 @@ export default function AssetInstrumentPage() {
         >
           <span className="text-gray-800 dark:text-gray-100">{formatCurrency(holding.totalCostBasis)}</span>
         </KpiCard>
-        <KpiCard icon={TrendingUp} label={ta.kpiUnrealized}>
+        <KpiCard icon={UpKpiIcon} label={ta.kpiUnrealized}>
           {holding.hasLivePrice && !closed ? (
             <PlValue value={holding.unrealizedPl} pct={holding.unrealizedPlPct} className="!text-2xl !font-bold" />
           ) : (
@@ -215,13 +213,13 @@ export default function AssetInstrumentPage() {
             ganda. Slot KPI-nya dipakai untuk nilai pasar posisi, yang justru
             tidak muncul di tempat lain pada halaman ini. */}
         {isVenture ? (
-          <KpiCard icon={Coins} label={ta.kpiMarketValue} hint={ta.ventureValuationHint}>
+          <KpiCard icon={MarketValueKpiIcon} label={ta.kpiMarketValue} hint={ta.ventureValuationHint}>
             <span className="text-gray-800 dark:text-gray-100">
               {holding.hasLivePrice ? formatCurrency(holding.marketValue) : '—'}
             </span>
           </KpiCard>
         ) : (
-          <KpiCard icon={Coins} label={ta.kpiRealized}>
+          <KpiCard icon={RealizedKpiIcon} label={ta.kpiRealized}>
             <span className={plColorClass(holding.realizedPl)}>
               {holding.realizedPl > 0 ? '+' : ''}
               {formatCurrency(holding.realizedPl)}

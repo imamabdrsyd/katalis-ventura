@@ -2,6 +2,7 @@
 
 import { useState, Suspense } from 'react';
 import { Calendar, TrendingUp, TrendingDown, Minus, FlaskConical, BarChart3, SlidersHorizontal, LineChart, Building2 } from 'lucide-react';
+import { ScenarioIcon } from '@/lib/navIcons';
 import { useScenarioModeling, type ScenarioResult } from '@/hooks/useScenarioModeling';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { ReportSkeleton } from '@/components/ui/PageSkeleton';
@@ -281,7 +282,7 @@ function ScenarioModelingPageInner() {
       {/* Header */}
       <div className="mb-8">
         <h1 className="text-2xl md:text-3xl font-bold text-gray-800 dark:text-gray-100 flex items-center gap-3">
-          <FlaskConical className="w-7 h-7 text-indigo-500 dark:text-indigo-400" />
+          <ScenarioIcon className="page-icon" />
           {t.scenario.title}
         </h1>
         <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">

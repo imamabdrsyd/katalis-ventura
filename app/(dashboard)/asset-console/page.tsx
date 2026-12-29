@@ -3,7 +3,8 @@
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Wallet, TrendingUp, Coins, PiggyBank, AlertTriangle, ChevronRight, Info, CandlestickChart, Link2 } from 'lucide-react';
+import { Wallet, AlertTriangle, ChevronRight, Info, Link2 } from 'lucide-react';
+import { InvestedKpiIcon, MarketValueKpiIcon, RealizedKpiIcon, UpKpiIcon } from '@/lib/kpiIcons';
 import { AssetConsoleIcon } from '@/lib/navIcons';
 import { useAssetConsole } from '@/hooks/useAssetConsole';
 import { useLanguage } from '@/context/LanguageContext';
@@ -128,7 +129,7 @@ export default function AssetConsolePage() {
 
       {/* KPI */}
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-        <KpiCard icon={PiggyBank} label={ta.kpiInvested} hint={ta.kpiInvestedHint}>
+        <KpiCard icon={InvestedKpiIcon} label={ta.kpiInvested} hint={ta.kpiInvestedHint}>
           <span className="inline-flex items-center gap-2 text-gray-800 dark:text-gray-100">
             {investedVisible ? (
               <AnimatedNumber value={summary.totalInvested} formatter={(v) => formatCurrency(v)} />
@@ -145,13 +146,13 @@ export default function AssetConsolePage() {
           {/* Screen reader tetap dapat angka aslinya walau visual disensor. */}
           {!investedVisible && <span className="sr-only">{formatCurrency(summary.totalInvested)}</span>}
         </KpiCard>
-        <KpiCard icon={CandlestickChart} label={ta.kpiMarketValue} hint={ta.kpiMarketValueHint}>
+        <KpiCard icon={MarketValueKpiIcon} label={ta.kpiMarketValue} hint={ta.kpiMarketValueHint}>
           <span className="text-gray-800 dark:text-gray-100">
             <AnimatedNumber value={summary.totalMarketValue} formatter={(v) => formatCurrency(v)} />
           </span>
         </KpiCard>
         <KpiCard
-          icon={TrendingUp}
+          icon={UpKpiIcon}
           label={ta.kpiUnrealized}
           hint={ta.kpiUnrealizedHint}
           headerAction={
@@ -172,7 +173,7 @@ export default function AssetConsolePage() {
             />
           </span>
         </KpiCard>
-        <KpiCard icon={Coins} label={ta.kpiRealized} hint={ta.kpiRealizedHint}>
+        <KpiCard icon={RealizedKpiIcon} label={ta.kpiRealized} hint={ta.kpiRealizedHint}>
           <span className={plColorClass(summary.totalRealizedPl)}>
             <AnimatedNumber
               value={summary.totalRealizedPl}
@@ -491,7 +492,7 @@ function PageHeader({
     <div className="flex flex-wrap items-start justify-between gap-4">
       <div>
         <h1 className="text-2xl font-bold text-gray-800 dark:text-gray-100 flex items-center gap-3">
-          <AssetConsoleIcon className="w-7 h-7 text-indigo-500 dark:text-indigo-400" />
+          <AssetConsoleIcon className="page-icon" />
           {title}
         </h1>
         <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">{subtitle}</p>

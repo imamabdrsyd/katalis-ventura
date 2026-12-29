@@ -433,7 +433,7 @@ export default function SettingsPage() {
 
         {/* RIGHT PANEL — Integrations */}
         <div className="w-full flex-1 min-w-0 space-y-6">
-          {/* Preferensi Tampilan — gaya ikon menu */}
+          {/* Preferensi Tampilan — gaya ikon */}
           <div className="card">
             <div className="flex items-center gap-3 mb-5">
               <div className="w-10 h-10 shrink-0 rounded-xl bg-primary-50 dark:bg-primary-900/30 flex items-center justify-center">

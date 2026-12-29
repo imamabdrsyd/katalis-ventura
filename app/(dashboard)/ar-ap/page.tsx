@@ -2,7 +2,9 @@
 
 import { Suspense, useState, useId } from 'react';
 import { motion } from 'framer-motion';
-import { Users, Calendar, AlertTriangle, TrendingUp, TrendingDown, ArrowRightLeft } from 'lucide-react';
+import { Calendar, AlertTriangle, ArrowRightLeft } from 'lucide-react';
+import { DownKpiIcon, NetPositionKpiIcon, UpKpiIcon } from '@/lib/kpiIcons';
+import { ArApIcon } from '@/lib/navIcons';
 import { Tabs } from '@/components/ui/Tabs';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { TableSkeleton } from '@/components/ui/PageSkeleton';
@@ -21,7 +23,7 @@ function AgingTable({ summary, type }: { summary: ArApSummary; type: 'ar' | 'ap'
   if (summary.rows.length === 0) {
     return (
       <EmptyState
-        icon={Users}
+        icon={ArApIcon}
         title={t.arAp.noOutstanding.replace('{label}', label.toLowerCase())}
         description={t.arAp.allSettled.replace('{label}', label.toLowerCase())}
       />
@@ -117,9 +119,9 @@ function SummaryCards({ arSummary, apSummary, netArTotal, netApTotal }: {
   return (
     <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
       {/* Receivables */}
-      <div className="bg-white dark:bg-gray-800 rounded-xl shadow-card border border-transparent dark:border-gray-700 p-4">
-        <div className="flex items-center gap-2 mb-1">
-          <TrendingUp className="w-4 h-4 text-gray-400 dark:text-gray-500" />
+      <div className="group bg-white dark:bg-gray-800 rounded-xl shadow-card border border-transparent dark:border-gray-700 p-4">
+        <div className="flex items-center gap-2 mb-1 text-gray-400 dark:text-gray-500">
+          <UpKpiIcon className="card-icon w-4 h-4" />
           <span className="text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">{t.arAp.receivables}</span>
         </div>
         <p className="text-xl font-bold text-gray-900 dark:text-gray-100">{formatCurrency(Math.max(0, netArTotal))}</p>
@@ -127,9 +129,9 @@ function SummaryCards({ arSummary, apSummary, netArTotal, netApTotal }: {
       </div>
 
       {/* Payables */}
-      <div className="bg-white dark:bg-gray-800 rounded-xl shadow-card border border-transparent dark:border-gray-700 p-4">
-        <div className="flex items-center gap-2 mb-1">
-          <TrendingDown className="w-4 h-4 text-gray-400 dark:text-gray-500" />
+      <div className="group bg-white dark:bg-gray-800 rounded-xl shadow-card border border-transparent dark:border-gray-700 p-4">
+        <div className="flex items-center gap-2 mb-1 text-gray-400 dark:text-gray-500">
+          <DownKpiIcon className="card-icon w-4 h-4" />
           <span className="text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">{t.arAp.payables}</span>
         </div>
         <p className="text-xl font-bold text-gray-900 dark:text-gray-100">{formatCurrency(Math.max(0, netApTotal))}</p>
@@ -137,9 +139,9 @@ function SummaryCards({ arSummary, apSummary, netArTotal, netApTotal }: {
       </div>
 
       {/* Net Position */}
-      <div className="bg-white dark:bg-gray-800 rounded-xl shadow-card border border-transparent dark:border-gray-700 p-4">
-        <div className="flex items-center gap-2 mb-1">
-          <Users className="w-4 h-4 text-gray-400 dark:text-gray-500" />
+      <div className="group bg-white dark:bg-gray-800 rounded-xl shadow-card border border-transparent dark:border-gray-700 p-4">
+        <div className="flex items-center gap-2 mb-1 text-gray-400 dark:text-gray-500">
+          <NetPositionKpiIcon className="card-icon w-4 h-4" />
           <span className="text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">{t.arAp.netPosition}</span>
         </div>
         <p className="text-xl font-bold text-gray-900 dark:text-gray-100">
@@ -292,7 +294,7 @@ function ArApPageInner() {
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
         <div>
           <h1 className="text-2xl md:text-3xl font-bold text-gray-800 dark:text-gray-100 flex items-center gap-3">
-            <Users className="w-7 h-7 text-indigo-500 dark:text-indigo-400" />
+            <ArApIcon className="page-icon" />
             {t.arAp.title}
           </h1>
           <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">

@@ -1,7 +1,8 @@
 'use client';
 
 import { Suspense } from 'react';
-import { Target, Plus, Trash2, Pencil } from 'lucide-react';
+import { Plus, Trash2, Pencil } from 'lucide-react';
+import { BudgetIcon } from '@/lib/navIcons';
 import { useBudget, type BudgetTab } from '@/hooks/useBudget';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { PageSkeleton } from '@/components/ui/PageSkeleton';
@@ -73,7 +74,7 @@ function BudgetForecastPageInner() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl md:text-3xl font-bold text-gray-800 dark:text-gray-100 flex items-center gap-3">
-            <Target className="w-7 h-7 text-indigo-500 dark:text-indigo-400" />
+            <BudgetIcon className="page-icon" />
             {t.budget.title}
           </h1>
           <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">{activeBusiness.business_name}</p>
@@ -109,7 +110,7 @@ function BudgetForecastPageInner() {
       {/* No budgets state */}
       {budgets.length === 0 && (
         <EmptyState
-          icon={Target}
+          icon={BudgetIcon}
           title={t.budget.noBudget}
           description={t.budget.noBudgetDesc}
           action={
@@ -274,7 +275,7 @@ function BudgetForecastPageInner() {
                 {varianceRows.length === 0 && (
                   <EmptyState
                     size="sm"
-                    icon={Target}
+                    icon={BudgetIcon}
                     title={t.budget.noBudgetData.replace('{tab}', t.budget.inputBudget)}
                     className="bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700"
                   />

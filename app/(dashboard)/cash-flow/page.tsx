@@ -2,7 +2,8 @@
 
 import { useState, Suspense } from 'react';
 import Link from 'next/link';
-import { TrendingUp, TrendingDown, Wallet, ChevronRight, ArrowUpCircle, ArrowDownCircle, ArrowLeftRight, Info, ExternalLink, Building2 } from 'lucide-react';
+import { TrendingUp, TrendingDown, Wallet, ChevronRight, ArrowUpCircle, ArrowDownCircle, Info, ExternalLink, Building2 } from 'lucide-react';
+import { CashFlowIcon } from '@/lib/navIcons';
 import { useCashFlow } from '@/hooks/useCashFlow';
 import { useLanguage } from '@/context/LanguageContext';
 import { formatCurrency, intlLocale } from '@/lib/utils';
@@ -211,7 +212,7 @@ function CashFlowPageInner() {
       {/* Header */}
       <div className="mb-8">
         <h1 className="text-3xl font-bold text-gray-800 dark:text-gray-100 flex items-center gap-3">
-          <ArrowLeftRight className="w-7 h-7 text-indigo-500 dark:text-indigo-400" />
+          <CashFlowIcon className="page-icon" />
           {t.cashFlowPage.title}
         </h1>
         <p className="text-gray-500 dark:text-gray-400 mt-1">

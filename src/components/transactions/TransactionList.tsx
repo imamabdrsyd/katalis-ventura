@@ -1416,7 +1416,6 @@ export function TransactionList({
               </td>
             </tr>
           ) : transactions.map((transaction, index) => {
-            const isNewMonth = index > 0 && getMonthKey(transaction.date) !== getMonthKey(transactions[index - 1].date);
             const isHighlighted = (highlightAfter && transaction.created_at && transaction.created_at >= highlightAfter)
               || savedHighlightIds?.has(transaction.id);
             const isIdHighlighted = highlightIds?.has(transaction.id);
@@ -1428,8 +1427,6 @@ export function TransactionList({
                 onClick={() => selectMode ? onToggleSelect?.(transaction.id) : onRowClick?.(transaction)}
                 onContextMenu={(e) => openContextMenu(e, transaction)}
                 className={`group/row border-b border-gray-200 dark:border-gray-700 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors ${
-                  isNewMonth ? 'border-t-2 border-t-gray-300 dark:border-t-gray-500' : ''
-                } ${
                   selectMode
                     ? `cursor-pointer ${selectedIds?.has(transaction.id) ? 'bg-gray-100 dark:bg-gray-700/50' : ''}`
                     : onRowClick ? 'cursor-pointer' : ''

@@ -4,7 +4,8 @@ import { useState, useMemo, useEffect, useRef, useId, useCallback } from 'react'
 import { useRouter } from 'next/navigation';
 import dynamic from 'next/dynamic';
 import { motion, useReducedMotion, type Variants } from 'framer-motion';
-import { ChevronLeft, ChevronRight, TrendingUp, BarChart3, Target, Wallet, ClipboardList, ArrowUpRight, ArrowDownLeft, ArrowRight } from 'lucide-react';
+import { ChevronLeft, ChevronRight, ClipboardList, ArrowUpRight, ArrowDownLeft, ArrowRight } from 'lucide-react';
+import { ProfitKpiIcon, RoiKpiIcon, UpKpiIcon, WalletKpiIcon } from '@/lib/kpiIcons';
 import { useDashboard } from '@/hooks/useDashboard';
 import { useLanguage } from '@/context/LanguageContext';
 import { calculateFinancialSummary, calculateCategoryCounts, calculateIncomeStatementMetrics, applyDepreciationToSummary, buildFixedAssetCostMap, calculateCashFlow } from '@/lib/calculations';
@@ -556,7 +557,7 @@ export default function DashboardPage() {
         {/* Urutan untuk pemilik usaha: untung/rugi → uang di mana → omzet → ROI (metrik investor). */}
         <motion.div variants={shouldReduceMotion ? undefined : DASHBOARD_ITEM_VARIANTS}>
           <KpiCard
-            icon={BarChart3}
+            icon={ProfitKpiIcon}
             label={t.dashboard.profitLoss}
             value={summary.netProfit}
             format={formatCurrency}
@@ -598,7 +599,7 @@ export default function DashboardPage() {
 
         <motion.div variants={shouldReduceMotion ? undefined : DASHBOARD_ITEM_VARIANTS}>
           <KpiCard
-            icon={Wallet}
+            icon={WalletKpiIcon}
             label={t.dashboard.cashBalance}
             value={balanceSheet.assets.cash}
             format={formatCurrency}
@@ -646,7 +647,7 @@ export default function DashboardPage() {
 
         <motion.div variants={shouldReduceMotion ? undefined : DASHBOARD_ITEM_VARIANTS}>
           <KpiCard
-            icon={TrendingUp}
+            icon={UpKpiIcon}
             label={t.dashboard.revenue}
             value={summary.totalEarn}
             format={formatCurrency}
@@ -694,7 +695,7 @@ export default function DashboardPage() {
 
         <motion.div variants={shouldReduceMotion ? undefined : DASHBOARD_ITEM_VARIANTS}>
           <KpiCard
-            icon={Target}
+            icon={RoiKpiIcon}
             label={t.dashboard.roi}
             value={roi}
             format={formatPercentage}

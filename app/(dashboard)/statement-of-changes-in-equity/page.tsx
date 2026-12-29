@@ -1,7 +1,8 @@
 'use client';
 
 import { Suspense } from 'react';
-import { Building2, GitBranch, CheckCircle2, AlertTriangle } from 'lucide-react';
+import { Building2, CheckCircle2, AlertTriangle } from 'lucide-react';
+import { EquityIcon } from '@/lib/navIcons';
 import { useStatementOfChangesInEquity } from '@/hooks/useStatementOfChangesInEquity';
 import { useLanguage } from '@/context/LanguageContext';
 import { ReportSkeleton } from '@/components/ui/PageSkeleton';
@@ -84,7 +85,7 @@ function SCEPageInner() {
       {/* Header */}
       <div className="mb-8">
         <h1 className="text-3xl font-bold text-gray-800 dark:text-gray-100 flex items-center gap-3">
-          <GitBranch className="w-7 h-7 text-primary-500 dark:text-primary-400" />
+          <EquityIcon className="page-icon" />
           {text.title}
         </h1>
         <p className="text-gray-500 dark:text-gray-400 mt-1">

@@ -6,11 +6,11 @@ import Image from 'next/image';
 import { useState, useEffect, Suspense } from 'react';
 import { useBusinessContext } from '@/context/BusinessContext';
 import { useLanguage } from '@/context/LanguageContext';
-import { CreditCard, PanelLeft, Plus, Calendar } from 'lucide-react';
+import { PanelLeft, Plus, Calendar } from 'lucide-react';
 import { useDialogA11y } from '@/hooks/useDialogA11y';
 import { isManagerRole } from '@/lib/roles';
 import { useNavData, getPosNavItem, isAssetConsoleEnabled, getAssetConsoleNavItem } from '@/lib/navigation';
-import { BusinessIcon, DashboardIcon, SiteContentIcon } from '@/lib/navIcons';
+import { BusinessIcon, DashboardIcon, SiteContentIcon, TransactionsIcon } from '@/lib/navIcons';
 import { SidebarHubSection } from './SidebarHubSection';
 import { SidebarQuickBoxes } from './SidebarQuickBoxes';
 
@@ -152,7 +152,7 @@ export function Sidebar({
             const isTransactionsActive = pathname === '/transactions' || pathname.startsWith('/transactions/') || pathname === '/invoices' || pathname === '/reconciliation';
             return (
               <div className="relative group">
-                <div className={`nav-item flex items-center gap-3 px-3 py-2.5 text-sm font-medium ${isTransactionsActive ? 'nav-item-active' : ''}`}>
+                <div className={`nav-item flex items-center gap-3 px-3 py-2.5 text-sm ${isTransactionsActive ? 'nav-item-active' : ''}`}>
                   <Link
                     href="/transactions/journal-entry"
                     onClick={onClose}
@@ -178,7 +178,7 @@ export function Sidebar({
                       {t.nav.journalEntry}
                     </Link>
                     <Link href="/transactions" onClick={onClose} className="flex items-center gap-2 px-3 py-2 hover:bg-gray-700 dark:hover:bg-gray-600 transition-colors">
-                      <CreditCard className="w-3.5 h-3.5" />
+                      <TransactionsIcon className="w-3.5 h-3.5" />
                       {t.nav.viewTransactions}
                     </Link>
                     <div className="absolute right-full top-1/2 -translate-y-1/2 border-4 border-transparent border-r-gray-800 dark:border-r-gray-700" />
@@ -199,7 +199,7 @@ export function Sidebar({
                 <Link
                   href={item.href}
                   onClick={onClose}
-                  className={`nav-item flex items-center gap-3 px-3 py-2.5 text-sm font-medium ${isActive ? 'nav-item-active' : ''}`}
+                  className={`nav-item flex items-center gap-3 px-3 py-2.5 text-sm ${isActive ? 'nav-item-active' : ''}`}
                 >
                   <Icon className="nav-icon" />
                   <span className={`whitespace-nowrap overflow-hidden transition-[width,opacity] duration-300 ease-in-out ${isRail ? 'w-0 opacity-0' : 'w-auto opacity-100'}`}>
@@ -242,7 +242,7 @@ export function Sidebar({
                 <Link
                   href={item.href}
                   onClick={onClose}
-                  className={`nav-item flex items-center gap-3 px-3 py-2.5 text-sm font-medium ${isActive ? 'nav-item-active' : ''}`}
+                  className={`nav-item flex items-center gap-3 px-3 py-2.5 text-sm ${isActive ? 'nav-item-active' : ''}`}
                 >
                   <Icon className="nav-icon" />
                   <span className={`whitespace-nowrap overflow-hidden transition-[width,opacity] duration-300 ease-in-out ${isRail ? 'w-0 opacity-0' : 'w-auto opacity-100'}`}>

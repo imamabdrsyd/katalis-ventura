@@ -123,10 +123,10 @@ export function KpiCard({
   children: ReactNode;
 }) {
   return (
-    <div className="card-static">
+    <div className="card-static group">
       <div className="flex items-center justify-between gap-2 mb-2">
-        <div className="flex items-center gap-2 min-w-0">
-          <Icon className="w-4 h-4 text-gray-400 dark:text-gray-500 flex-shrink-0" aria-hidden />
+        <div className="flex items-center gap-2 min-w-0 text-gray-400 dark:text-gray-500">
+          <Icon className="card-icon w-4 h-4" aria-hidden />
           <p className="text-sm font-medium text-gray-600 dark:text-gray-300 truncate">{label}</p>
         </div>
         {headerAction}

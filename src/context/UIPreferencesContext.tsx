@@ -24,7 +24,7 @@ interface UIPreferencesContextType {
   /** Tampilkan FAB AI Chat (tombol robot mengambang). */
   showAIFab: boolean;
   setShowAIFab: (value: boolean) => void;
-  /** Gaya ikon menu; yang mengubah tampilannya atribut di <html>, ini untuk pilihan di /settings. */
+  /** Gaya ikon; yang mengubah tampilannya atribut di <html>, ini untuk pilihan di /settings. */
   navIconStyle: NavIconStyle;
   setNavIconStyle: (style: NavIconStyle) => void;
   /** false sampai preferensi selesai dibaca dari localStorage (hindari flicker). */

@@ -12,8 +12,8 @@ import {
   Upload,
   Scale,
   Link as LinkIcon,
-  Landmark,
 } from 'lucide-react';
+import { BankIcon } from '@/lib/navIcons';
 import { useReconciliation } from '@/hooks/useReconciliation';
 import { formatCurrency, intlLocale } from '@/lib/utils';
 import { useLanguage } from '@/context/LanguageContext';
@@ -87,7 +87,7 @@ function ReconciliationPageInner() {
           {/* Title + subtitle */}
           <div>
             <h1 className="text-2xl md:text-3xl font-bold text-gray-800 dark:text-gray-100 flex items-center gap-3">
-              <Landmark className="w-7 h-7 text-primary-500 dark:text-primary-400" />
+              <BankIcon className="page-icon" />
               {t.reconciliation.title}
             </h1>
             <p className="text-sm text-gray-500 dark:text-gray-400 mt-1.5">
@@ -183,7 +183,7 @@ function ReconciliationPageInner() {
               'text-amber-500 dark:text-amber-400'
             }>
               {!bankBalance ? (
-                <Landmark className="w-4 h-4" />
+                <BankIcon className="w-4 h-4" />
               ) : isBalanced ? (
                 <CheckCircle2 className="w-4 h-4" />
               ) : (
@@ -328,7 +328,7 @@ function ReconciliationPageInner() {
         <div className="divide-y divide-gray-100 dark:divide-gray-700/60">
           {displayedTransactions.length === 0 ? (
             <EmptyState
-              icon={showReconciled ? Landmark : CheckCircle2}
+              icon={showReconciled ? BankIcon : CheckCircle2}
               title={showReconciled ? t.reconciliation.noReconciled : t.reconciliation.allReconciled}
             />
           ) : (

@@ -1,5 +1,6 @@
 /**
- * Gaya ikon menu pilihan user, tersimpan per perangkat seperti tema dan bahasa.
+ * Gaya ikon pilihan user untuk menu, judul halaman, dan kartu. Tersimpan per
+ * perangkat seperti tema dan bahasa.
  *
  * Pilihannya dipasang sebagai atribut `data-nav-icons` di <html> dan dibaca CSS,
  * bukan lewat state React. Skrip di app/layout.tsx memasangnya sebelum halaman

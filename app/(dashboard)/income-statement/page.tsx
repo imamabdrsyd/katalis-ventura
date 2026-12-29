@@ -2,7 +2,8 @@
 
 import { useEffect, useState, useRef, Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
-import { TrendingUp, TrendingDown, Info, DollarSign, ChevronRight, Building2, SlidersHorizontal } from 'lucide-react';
+import { TrendingUp, TrendingDown, Info, ChevronRight, Building2, SlidersHorizontal } from 'lucide-react';
+import { ProfitLossIcon } from '@/lib/navIcons';
 import { motion, useInView, useReducedMotion } from 'framer-motion';
 import { useIncomeStatement } from '@/hooks/useIncomeStatement';
 import { useLanguage } from '@/context/LanguageContext';
@@ -583,7 +584,7 @@ function IncomeStatementPageInner() {
       {/* Header */}
       <div className="mb-8">
         <h1 className="text-3xl font-bold text-gray-800 dark:text-gray-100 flex items-center gap-3">
-          <DollarSign className="w-7 h-7 text-indigo-500 dark:text-indigo-400" />
+          <ProfitLossIcon className="page-icon" />
           {t.incomeStatement.pageTitle}
         </h1>
         <p className="text-gray-500 dark:text-gray-400 mt-1">

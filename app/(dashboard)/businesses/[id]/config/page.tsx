@@ -11,8 +11,8 @@ import { InviteCodeManager } from '@/components/business/InviteCodeManager';
 import { JoinRequestList } from '@/components/business/JoinRequestList';
 import { getBusinessMembers, type BusinessMember } from '@/lib/api/members';
 import Image from 'next/image';
-import { ArrowLeft, UserPlus, Globe, MapPin, Building2, Palette, Heart, Wheat, UtensilsCrossed, Coins, Home, Banknote, LogOut, Blocks, CalendarDays, Rocket, Pencil, Check, X, Info, FileText, Landmark, MapPinned, MoreVertical, Loader2, Plus, DatabaseBackup } from 'lucide-react';
-import { ContactsIcon, MembersIcon } from '@/lib/navIcons';
+import { ArrowLeft, UserPlus, MapPin, Building2, Palette, Heart, Wheat, UtensilsCrossed, Coins, Home, Banknote, LogOut, CalendarDays, Rocket, Pencil, Check, X, Info, FileText, Landmark, MapPinned, MoreVertical, Loader2, Plus } from 'lucide-react';
+import { ContactsIcon, DataIcon, IntegrationsIcon, MembersIcon, OmniChannelIcon } from '@/lib/navIcons';
 import { formatCurrency, formatDate, getErrorMessage } from '@/lib/utils';
 import { Modal } from '@/components/ui/Modal';
 import { Tabs } from '@/components/ui/Tabs';
@@ -652,19 +652,19 @@ export default function BusinessMembersPage() {
             {
               value: 'omni-channel',
               label: t.businessConfig.tabOmnichannel,
-              icon: <Globe className="w-4 h-4" />,
+              icon: <OmniChannelIcon className="w-4 h-4" />,
               hidden: isInvestor,
             },
             {
               value: 'integrations',
               label: t.businessConfig.tabIntegrations,
-              icon: <Blocks className="w-4 h-4" />,
+              icon: <IntegrationsIcon className="w-4 h-4" />,
               hidden: isInvestor,
             },
             {
               value: 'data',
               label: t.businessConfig.tabData,
-              icon: <DatabaseBackup className="w-4 h-4" />,
+              icon: <DataIcon className="w-4 h-4" />,
               hidden: isInvestor,
             },
           ]}

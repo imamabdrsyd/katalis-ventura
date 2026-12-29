@@ -85,7 +85,7 @@ export function SidebarQuickBoxes({
             <Link
               href={href}
               onClick={onClose}
-              className={`nav-item flex items-center text-sm font-medium ${isActive ? 'nav-item-active' : ''} ${
+              className={`nav-item flex items-center text-sm ${isActive ? 'nav-item-active' : ''} ${
                 isCollapsed
                   ? 'gap-3 px-3 py-2.5'
                   : `flex-col gap-1.5 px-2 py-3 text-center border ${isActive ? 'border-primary-200 dark:border-primary-800' : 'border-gray-200 dark:border-gray-700'}`

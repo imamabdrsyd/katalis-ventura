@@ -46,7 +46,7 @@ function SectionFlyout({
           onClick={onNavigate}
           className={`flex items-center gap-2 px-3 py-2.5 text-sm hover:bg-gray-700 dark:hover:bg-gray-600 transition-colors ${
             pathname === item.href || pathname.startsWith(item.href + '/')
-              ? 'text-indigo-400 font-semibold'
+              ? 'text-white font-bold'
               : 'text-gray-100'
           }`}
         >
@@ -105,11 +105,13 @@ export function SidebarHubSection({
         {/* Chevron-right menandai section ini masuk ke halaman hub dulu
             (beda dari menu biasa yang langsung ke tujuannya). */}
         <span className={`items-center justify-between flex-1 overflow-hidden transition-[width,opacity] duration-300 ease-in-out ${isCollapsed ? 'hidden w-0 opacity-0' : 'flex w-auto opacity-100'}`}>
-          <span className="text-xs font-semibold uppercase tracking-wider whitespace-nowrap">
+          {/* Huruf tebal lebih lebar: jarak hurufnya dirapatkan supaya "Laporan
+              Keuangan" tetap muat di samping chevron. */}
+          <span className={`text-xs uppercase whitespace-nowrap ${isActive ? 'font-bold tracking-wide' : 'font-semibold tracking-wider'}`}>
             {section.label}
           </span>
           <ChevronRight className={`w-4 h-4 flex-shrink-0 transition-colors duration-200 ${
-            isActive ? 'text-primary-400' : anchorRect ? 'text-gray-500 dark:text-gray-300' : 'text-gray-300 dark:text-gray-600'
+            isActive || anchorRect ? 'text-gray-500 dark:text-gray-300' : 'text-gray-300 dark:text-gray-600'
           }`} />
         </span>
       </Link>

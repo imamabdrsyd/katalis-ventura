@@ -314,7 +314,7 @@ function LeadsPageInner() {
       <div className="mb-6 flex items-start justify-between gap-3">
         <div className="min-w-0">
           <h1 className="text-2xl md:text-3xl font-bold text-gray-900 dark:text-gray-100 flex items-center gap-3">
-            <LeadsIcon className="w-7 h-7 text-indigo-500 dark:text-indigo-400" />
+            <LeadsIcon className="page-icon" />
             Leads
           </h1>
           <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">

@@ -18,8 +18,8 @@ import type { TransactionCategory, Transaction } from '@/types';
 import { RecurringList } from '@/components/transactions/RecurringList';
 import { useRecurringTransactions } from '@/hooks/useRecurringTransactions';
 import { OPEN_QUICK_ADD_EVENT } from '@/components/transactions/FloatingQuickAdd';
-import { Plus, X, Trash2, BookOpen, CreditCard, CheckCircle2, Calculator, Printer, Loader2, Receipt, ArrowDownUp, Paperclip, List, GitCommitVertical } from 'lucide-react';
-import { ContactsIcon } from '@/lib/navIcons';
+import { Plus, X, Trash2, CheckCircle2, Calculator, Printer, Loader2, Receipt, ArrowDownUp, List, GitCommitVertical } from 'lucide-react';
+import { AttachmentsIcon, ContactsIcon, JournalIcon, TransactionsIcon } from '@/lib/navIcons';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useState, useEffect, useCallback, Suspense, useMemo, useId } from 'react';
 import { motion } from 'framer-motion';
@@ -675,7 +675,7 @@ function TransactionsPageInner() {
       <div className={`mb-6 flex flex-col gap-3 md:mb-8 lg:flex-row lg:flex-wrap lg:items-center lg:justify-between ${compactTransition} ${compactHeader ? 'lg:mb-2.5' : ''}`}>
         <div className="min-w-0">
           <h1 className={`flex items-center gap-2 text-2xl font-bold text-gray-800 dark:text-gray-100 md:gap-3 md:text-3xl ${compactTransition} ${compactHeader ? 'lg:gap-2 lg:text-lg' : ''}`}>
-              <CreditCard className={`h-6 w-6 flex-shrink-0 text-indigo-500 dark:text-indigo-400 md:h-7 md:w-7 ${compactTransition} ${compactHeader ? 'lg:h-5 lg:w-5' : ''}`} />
+              <TransactionsIcon className={`page-icon h-6 w-6 md:h-7 md:w-7 ${compactTransition} ${compactHeader ? 'lg:h-5 lg:w-5' : ''}`} />
               {t.transactions.manageTransactions}
             </h1>
         </div>
@@ -692,7 +692,7 @@ function TransactionsPageInner() {
             title={t.attachmentGallery.navLabel}
             aria-label={t.attachmentGallery.navLabel}
           >
-            <Paperclip className={headerActionIconClass} />
+            <AttachmentsIcon className={headerActionIconClass} />
             <span className="hidden sm:inline md:hidden min-[1400px]:inline">{t.attachmentGallery.navLabel}</span>
           </button>
 
@@ -718,7 +718,7 @@ function TransactionsPageInner() {
                 title={t.transactions.journalEntry}
                 aria-label={t.transactions.journalEntry}
               >
-                <BookOpen className={headerActionIconClass} aria-hidden="true" />
+                <JournalIcon className={headerActionIconClass} aria-hidden="true" />
                 <span className="md:hidden min-[1400px]:inline">{t.transactions.journalEntry}</span>
               </button>
 
