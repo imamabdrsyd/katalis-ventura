@@ -986,6 +986,18 @@ Struktur standar:
   `app/(dashboard)/layout.tsx`: tombol header seperti itu `hidden md:flex`.
 - Ukur, jangan menebak: cek 320–1440px di kedua bahasa (label Inggris lebih panjang).
 
+**Form dengan panel pilihan di samping** (contoh: Journal Entry). Panel 288px + sidebar hanya
+menyisakan ±160px untuk form di tablet, dan nol di HP. Aturannya:
+- Dua panel berdampingan **baru mulai `lg`**. Di bawah itu pilihannya jadi deretan chip setinggi 44px
+  di atas form: satu baris yang digeser di HP (`overflow-x-auto scrollbar-hide`), turun baris di `md`.
+  Chip yang terpilih digeser ke tengah supaya tidak terpotong tepi layar.
+- Isian berpasangan satu kolom di HP, dua kolom mulai `sm`.
+- **Tabel isian** (baris jurnal) jadi kartu bertumpuk di bawah `lg`, dan nama kolomnya pindah ke atas
+  tiap isian. Kalau digeser, akun dan nominalnya tidak pernah terlihat bersamaan.
+- **Tabel baca** yang tidak muat menurunkan rinciannya ke baris kedua. Angka yang dicari user (sisa
+  hak, sisa tagihan) harus terlihat tanpa menggeser.
+- Keterangan di bawah judul kartu memakai lebar penuh di HP, tidak berbagi baris dengan tombol.
+
 **Bar atas aplikasi** ([`Header.tsx`](../src/components/layout/Header.tsx)). Semua isinya anak langsung
 satu baris flex. Kalau ruangnya kurang, yang mengalah selalu dengan urutan ini:
 1. **Pencarian** menyusut dulu, dari 360px sampai 160px. Di `md` tinggal ikonnya.

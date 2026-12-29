@@ -54,18 +54,19 @@ export function CatalogQuickPicker({ items, onSelect, onManualEntry }: CatalogQu
   };
 
   return (
-    <div className="card-static space-y-4">
-      <div className="flex items-start justify-between gap-3">
-        <div>
+    <div className="card-static space-y-4 !p-4 md:!p-6">
+      {/* Di HP keterangannya turun selebar kartu; di samping tombol ia terjepit. */}
+      <div className="grid grid-cols-[1fr_auto] items-start gap-x-3 sm:flex sm:justify-between">
+        <div className="contents sm:block">
           <h3 className="text-base font-semibold text-gray-800 dark:text-gray-100">
             {tp.catalogTitle}
           </h3>
-          <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">{tp.catalogSubtitle}</p>
+          <p className="col-span-2 row-start-2 text-xs text-gray-500 dark:text-gray-400 mt-0.5">{tp.catalogSubtitle}</p>
         </div>
         <button
           type="button"
           onClick={onManualEntry}
-          className="shrink-0 flex items-center gap-1.5 px-3 py-2 text-sm font-medium text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-xl transition-colors"
+          className="col-start-2 row-start-1 shrink-0 flex items-center gap-1.5 px-3 py-2 max-sm:-mr-3 max-sm:-mt-1.5 text-sm font-medium text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-xl transition-colors"
         >
           <PenLine className="w-4 h-4" />
           {tp.manualEntry}
@@ -90,7 +91,8 @@ export function CatalogQuickPicker({ items, onSelect, onManualEntry }: CatalogQu
           {tp.catalogNoResults.replace('{keyword}', search)}
         </p>
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        // Dua kolom baru di xl: di bawah itu kartunya ±200px dan tombol pilihnya keluar kotak.
+        <div className="grid grid-cols-1 xl:grid-cols-2 gap-3">
           {filtered.map((item) => {
             const qty = qtyOf(item.id);
             const total = item.default_price * qty;
@@ -121,7 +123,7 @@ export function CatalogQuickPicker({ items, onSelect, onManualEntry }: CatalogQu
                   </div>
                 </div>
 
-                <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center justify-between gap-2 max-[359px]:flex-wrap">
                   <div className="flex items-center gap-1">
                     <button
                       type="button"
@@ -148,7 +150,7 @@ export function CatalogQuickPicker({ items, onSelect, onManualEntry }: CatalogQu
                   <button
                     type="button"
                     onClick={() => onSelect(item, qty, total)}
-                    className="btn-primary text-xs px-3 py-1.5"
+                    className="btn-primary text-xs px-3 py-1.5 whitespace-nowrap max-[359px]:w-full"
                   >
                     {tp.catalogSelect} · {formatCurrency(total)}
                   </button>

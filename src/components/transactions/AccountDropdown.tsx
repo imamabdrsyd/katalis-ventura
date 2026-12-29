@@ -41,6 +41,10 @@ const FILTER_MODE_TYPE: Record<NonNullable<FilterMode>, AccountType> = {
   'out-destination': 'EXPENSE',
 };
 
+/** Tinggi menu saat ruangnya cukup, dan paling pendek saat tidak. */
+const MENU_MAX_HEIGHT = 384;
+const MENU_MIN_HEIGHT = 200;
+
 export function AccountDropdown({
   label,
   accounts,
@@ -68,7 +72,7 @@ export function AccountDropdown({
   // sehingga dropdown bisa "keluar" dari overflow modal/tabel.
   const portalRef = useRef<HTMLDivElement | null>(null);
   const [portalReady, setPortalReady] = useState(false);
-  const [menuPosition, setMenuPosition] = useState({ top: 0, left: 0, width: 0 });
+  const [menuPosition, setMenuPosition] = useState({ top: 0, left: 0, width: 0, maxHeight: MENU_MAX_HEIGHT });
 
   useEffect(() => {
     const el = document.createElement('div');
@@ -82,7 +86,16 @@ export function AccountDropdown({
   const updatePosition = useCallback(() => {
     if (!triggerRef.current) return;
     const rect = triggerRef.current.getBoundingClientRect();
-    setMenuPosition({ top: rect.bottom + 4, left: rect.left, width: rect.width });
+    const top = rect.bottom + 4;
+    // visualViewport = bagian layar yang tidak tertutup papan ketik di HP.
+    const view = window.visualViewport;
+    const room = (view ? view.offsetTop + view.height : window.innerHeight) - top - 8;
+    setMenuPosition({
+      top,
+      left: rect.left,
+      width: rect.width,
+      maxHeight: Math.min(MENU_MAX_HEIGHT, Math.max(MENU_MIN_HEIGHT, room)),
+    });
   }, []);
 
   // Reposisi saat scroll/resize selama dropdown terbuka (fixed positioning tidak ikut scroll).
@@ -92,9 +105,11 @@ export function AccountDropdown({
     const onScroll = () => updatePosition();
     window.addEventListener('scroll', onScroll, true);
     window.addEventListener('resize', onScroll);
+    window.visualViewport?.addEventListener('resize', onScroll);
     return () => {
       window.removeEventListener('scroll', onScroll, true);
       window.removeEventListener('resize', onScroll);
+      window.visualViewport?.removeEventListener('resize', onScroll);
     };
   }, [isOpen, updatePosition]);
 
@@ -125,6 +140,11 @@ export function AccountDropdown({
   }, [isOpen, instanceId]);
 
   const openDropdown = () => {
+    // Menu selalu terbuka ke bawah, dan di layar sentuh papan ketik menutup separuh
+    // layar. Isiannya digulir ke atas dulu, supaya menunya tidak terbuka di luar layar.
+    if (window.matchMedia('(pointer: coarse)').matches) {
+      triggerRef.current?.scrollIntoView({ block: 'start', behavior: 'instant' });
+    }
     updatePosition();
     setIsOpen(true);
     setSearchTerm('');
@@ -243,7 +263,7 @@ export function AccountDropdown({
   return (
     <div className="relative">
       {/* Selected value or placeholder */}
-      <div ref={triggerRef} className="relative">
+      <div ref={triggerRef} className="relative scroll-mt-[calc(4.5rem+var(--safe-area-top))]">
         {isCompact ? (
           <button
             type="button"
@@ -328,16 +348,17 @@ export function AccountDropdown({
         <div
           ref={menuRef}
           id={menuId}
-          className="fixed bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-lg shadow-xl max-h-96 overflow-hidden"
+          className="fixed bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-lg shadow-xl flex flex-col overflow-hidden"
           style={{
             zIndex: 100000,
             top: menuPosition.top,
             left: menuPosition.left,
             width: menuPosition.width,
+            maxHeight: menuPosition.maxHeight,
           }}
         >
           {/* Search input */}
-          <div className="p-2 border-b border-gray-200 dark:border-gray-700">
+          <div className="flex-shrink-0 p-2 border-b border-gray-200 dark:border-gray-700">
             <input
               type="text"
               placeholder={t.quickForm.searchAccountPlaceholder}
@@ -350,7 +371,7 @@ export function AccountDropdown({
           </div>
 
           {/* Accounts list - hierarchical */}
-          <div className="overflow-y-auto max-h-80">
+          <div className="min-h-0 overflow-y-auto max-h-80">
             {/* Promoted parents (parent accounts with no sub-accounts that match subFilter) */}
             {filteredTree.promoted.map(parent => {
               const isSelected = parent.id === value;
@@ -447,7 +468,7 @@ export function AccountDropdown({
             <button
               type="button"
               onClick={startCreate}
-              className="w-full flex items-center gap-2 px-3 py-3 min-h-[44px] text-left text-sm font-medium text-primary-600 dark:text-primary-400 border-t border-gray-200 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-700/60"
+              className="w-full flex flex-shrink-0 items-center gap-2 px-3 py-3 min-h-[44px] text-left text-sm font-medium text-primary-600 dark:text-primary-400 border-t border-gray-200 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-700/60"
             >
               <Plus className="w-4 h-4 flex-shrink-0" aria-hidden="true" />
               <span className="truncate">

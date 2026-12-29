@@ -304,6 +304,7 @@ function EntryTypeCard({
   return (
     <button
       type="button"
+      aria-pressed={isSelected}
       onClick={() => onSelect(entryType)}
       className={`card !py-4 !px-3.5 w-full flex items-center gap-3 text-left ${
         // Kartu terpilih ditandai outline + ikon + judul indigo saja — latar
@@ -323,6 +324,50 @@ function EntryTypeCard({
     </button>
   );
 }
+
+/**
+ * Bentuk ringkas kartu di atas, untuk layar yang tidak muat dua panel: ikon dan
+ * nama saja, berjajar mendatar di atas form.
+ */
+function EntryTypeChip({
+  entryType,
+  isSelected,
+  onSelect,
+}: {
+  entryType: EntryType;
+  isSelected: boolean;
+  onSelect: (entryType: EntryType) => void;
+}) {
+  const ref = useRef<HTMLButtonElement>(null);
+
+  // Di HP deretannya digeser, jadi yang terpilih bisa separuh keluar layar.
+  useEffect(() => {
+    if (isSelected) ref.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
+  }, [isSelected]);
+
+  return (
+    <button
+      ref={ref}
+      type="button"
+      aria-pressed={isSelected}
+      onClick={() => onSelect(entryType)}
+      className={`flex min-h-[44px] flex-shrink-0 items-center gap-2 whitespace-nowrap rounded-xl border bg-white px-3.5 text-sm font-semibold transition-colors dark:bg-gray-800 ${
+        isSelected
+          ? 'border-primary-500 text-primary-600 dark:border-primary-400 dark:text-primary-400'
+          : 'border-gray-200 text-gray-700 dark:border-gray-700 dark:text-gray-300'
+      }`}
+    >
+      <span className={isSelected ? 'text-primary-500 dark:text-primary-400' : 'text-gray-400 dark:text-gray-500'}>
+        {entryType.icon}
+      </span>
+      {entryType.label}
+    </button>
+  );
+}
+
+/** Tombol bergaris putus-putus: "Buat Invoice" dan "+ Jenis Transaksi". */
+const DASHED_BUTTON =
+  'flex items-center justify-center gap-2 border border-dashed border-primary-300 dark:border-primary-600 bg-primary-50/50 dark:bg-primary-900/10 text-primary-600 dark:text-primary-400 hover:bg-primary-50 dark:hover:bg-primary-900/20 transition-all text-sm font-semibold';
 
 const ALL_CATEGORIES: TransactionCategory[] = ['EARN', 'OPEX', 'VAR', 'CAPEX', 'TAX', 'FIN'];
 
@@ -370,6 +415,9 @@ interface MultiLineLine {
 function emptyLine(sort_order: number): MultiLineLine {
   return { account_id: '', debit_amount: 0, credit_amount: 0, description: '', sort_order };
 }
+
+/** Nama kolom di atas isian; dipakai saat kepala tabelnya disembunyikan (di bawah lg). */
+const ML_CELL_LABEL = 'mb-1 block text-xs text-gray-500 dark:text-gray-400 lg:hidden';
 
 function mlFormatNumber(n: number): string {
   if (n === 0) return '';
@@ -1208,17 +1256,18 @@ export default function JournalEntryPage() {
   return (
     <div className="flex flex-col bg-gray-50 dark:bg-gray-900">
       {/* Header */}
-      <div className="flex items-center gap-3 px-8 pt-6 pb-3">
-        {/* Back button */}
+      <div className="flex items-center gap-2 px-4 pt-4 pb-3 sm:gap-3 md:px-8 md:pt-6">
+        {/* Back button. Di HP 44px dengan panah tetap sejajar tepi isi halaman (-ml-3). */}
         <button
           onClick={handleLeave}
-          className="p-2 text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-lg transition-colors flex-shrink-0"
+          className="flex items-center justify-center max-md:-ml-3 max-md:min-h-[44px] max-md:min-w-[44px] p-2 text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-lg transition-colors flex-shrink-0"
           title={t.journalEntry.form.backToTransactions}
+          aria-label={t.journalEntry.form.backToTransactions}
         >
           <ArrowLeft className="w-5 h-5" />
         </button>
-        <JournalIcon className="page-icon w-8 h-8" />
-        <div className="flex items-center gap-3">
+        <JournalIcon className="page-icon w-8 h-8 flex-shrink-0" />
+        <div className="flex min-w-0 flex-1 items-center gap-3">
           <div>
             <h1 className="text-2xl font-bold text-gray-800 dark:text-gray-100">{t.nav.journalEntry}</h1>
             {activeBusiness && (
@@ -1231,20 +1280,42 @@ export default function JournalEntryPage() {
               (hub → Journal Entry) kini disediakan tombol di header hub. */}
         </div>
 
-        <div className="flex-1" />
-
-        {/* Buat Invoice — buka modal langsung */}
+        {/* Buat Invoice — buka modal langsung. Di HP tinggal ikonnya: labelnya
+            tidak muat di samping judul. */}
         <button
           type="button"
           onClick={() => setShowInvoiceModal(true)}
-          className="flex items-center gap-2 px-4 py-2 rounded-lg border border-dashed border-indigo-300 dark:border-indigo-600 bg-indigo-50/50 dark:bg-indigo-900/10 text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-900/20 transition-all text-sm font-semibold"
+          className={`${DASHED_BUTTON} flex-shrink-0 whitespace-nowrap rounded-lg py-2 max-sm:min-h-[44px] max-sm:min-w-[44px] sm:px-4`}
+          title={t.journalEntry.form.createInvoice}
+          aria-label={t.journalEntry.form.createInvoice}
         >
-          <FileText className="w-4 h-4" />
-          {t.journalEntry.form.createInvoice}
+          <FileText className="w-5 h-5 sm:w-4 sm:h-4" />
+          <span className="hidden sm:inline">{t.journalEntry.form.createInvoice}</span>
         </button>
       </div>
 
-      {/* Main Content: 2-Panel Layout.
+      {/* Di bawah lg panel kiri tidak muat di samping form, jadi jenis transaksinya
+          pindah ke atas form: sebaris yang digeser di HP, turun baris di tablet. */}
+      <div className="flex gap-2 overflow-x-auto scrollbar-hide px-4 pt-1 pb-4 md:flex-wrap md:px-8 lg:hidden">
+        {visibleEntryTypes.map((et) => (
+          <EntryTypeChip
+            key={et.id}
+            entryType={et}
+            isSelected={selectedEntryType?.id === et.id}
+            onSelect={handleSelectEntryType}
+          />
+        ))}
+        <button
+          type="button"
+          onClick={() => setShowEntryTypePicker(true)}
+          className={`${DASHED_BUTTON} min-h-[44px] flex-shrink-0 whitespace-nowrap rounded-xl px-3.5`}
+        >
+          <Plus className="w-4 h-4" />
+          {t.journalEntry.addEntryType}
+        </button>
+      </div>
+
+      {/* Main Content: 2-Panel Layout (lg ke atas).
           Label "TRANSACTION TYPE" di atas panel kiri sudah dihapus — sudah
           terwakili oleh tombol "+ Jenis Transaksi" di bawah daftar kartu.
           Kedua panel ikut scroll halaman (tidak ada viewport scroll terpisah);
@@ -1253,7 +1324,7 @@ export default function JournalEntryPage() {
           meregang setinggi form di kanan. */}
       <div className="flex items-start">
         {/* Left Panel: Transaction Types */}
-        <div className="w-72 flex-shrink-0">
+        <div className="hidden w-72 flex-shrink-0 lg:block">
           <div className="pl-8 pr-3 pb-6 space-y-4">
             {/* Jenis default + jenis tambahan pilihan user (satu daftar) */}
             <div className="space-y-3">
@@ -1271,7 +1342,7 @@ export default function JournalEntryPage() {
             <button
               type="button"
               onClick={() => setShowEntryTypePicker(true)}
-              className="w-full flex items-center justify-center gap-2 px-4 py-3 rounded-2xl border border-dashed border-indigo-300 dark:border-indigo-600 bg-indigo-50/50 dark:bg-indigo-900/10 text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-900/20 transition-all text-sm font-semibold"
+              className={`${DASHED_BUTTON} w-full rounded-2xl px-4 py-3`}
             >
               <Plus className="w-4 h-4" />
               {t.journalEntry.addEntryType}
@@ -1281,7 +1352,7 @@ export default function JournalEntryPage() {
 
         {/* Right Panel: Form */}
         <div className="flex-1 min-w-0">
-          <div className="pl-3 pr-8 pb-8">
+          <div className="px-4 pb-8 md:px-8 lg:pl-3">
             {/* Hak bagi hasil per pemilik — ditampilkan sebelum penarikan dicatat
                 supaya user tidak perlu bolak-balik ke halaman SCE untuk tahu
                 berapa yang boleh ditarik. Angkanya dari fungsi SCE yang sama. */}
@@ -1323,7 +1394,7 @@ export default function JournalEntryPage() {
               />
             )}
 
-            <div className={`bg-white dark:bg-gray-800 rounded-2xl border border-gray-200 dark:border-gray-700 p-6 ${showEntryForm ? '' : 'hidden'}`}>
+            <div className={`bg-white dark:bg-gray-800 rounded-2xl border border-gray-200 dark:border-gray-700 p-4 md:p-6 ${showEntryForm ? '' : 'hidden'}`}>
           <form onSubmit={handleSubmit} className="space-y-6">
 
             {/* Item katalog terpilih — konteks untuk form penjualan */}
@@ -1398,8 +1469,9 @@ export default function JournalEntryPage() {
                         <button
                           type="button"
                           onClick={(e) => handleDeleteTemplate(tmpl.id, e)}
-                          className="min-w-[24px] min-h-[24px] inline-flex items-center justify-center ml-2 p-1 rounded text-gray-300 dark:text-gray-600 hover:text-red-500 dark:hover:text-red-400 opacity-0 group-hover:opacity-100 transition-opacity"
+                          className="min-w-[24px] min-h-[24px] inline-flex items-center justify-center ml-2 p-1 rounded text-gray-300 dark:text-gray-600 hover:text-red-500 dark:hover:text-red-400 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:text-gray-400 [@media(hover:none)]:opacity-100 transition-opacity"
                           title={t.journalEntry.form.deleteTemplate}
+                          aria-label={t.journalEntry.form.deleteTemplate}
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>
@@ -1418,7 +1490,7 @@ export default function JournalEntryPage() {
                     pt-5/pb-1.5) supaya garis bawah kedua field persis di garis yang
                     sama, dan nominal pakai ukuran teks normal (bukan text-2xl).
                     Khusus di form ini — komponen CurrencyInput tidak diubah. */}
-                <div className="grid grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 gap-x-4 gap-y-6 sm:grid-cols-2">
                   <div className="relative">
                     <label className="pointer-events-none absolute left-0 top-5 z-10 origin-[0] -translate-y-5 scale-75 text-gray-500 dark:text-gray-400">
                       {t.journalEntry.form.amountRp}
@@ -1463,7 +1535,7 @@ export default function JournalEntryPage() {
                 />
 
                 {/* Row 2: Debit + Credit (Free Input - All Accounts) */}
-                <div className="grid grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 gap-x-4 gap-y-6 sm:grid-cols-2">
                   <div>
                     <AccountDropdown
                       label={t.journalEntry.form.debitAccount}
@@ -1500,15 +1572,15 @@ export default function JournalEntryPage() {
 
                 {/* Debit/Credit visual preview */}
                 {debitAccount && creditAccount && (
-                  <div className="flex items-center gap-3 p-3 bg-gray-50 dark:bg-gray-700/50 rounded-lg text-sm">
-                    <span className="px-2 py-1 rounded bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 text-xs font-semibold">
+                  <div className="grid grid-cols-[auto_1fr] items-center gap-x-3 gap-y-2 p-3 bg-gray-50 dark:bg-gray-700/50 rounded-lg text-sm sm:flex">
+                    <span className="px-2 py-1 rounded bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 text-xs font-semibold text-center">
                       {t.journalEntry.form.debit}
                     </span>
                     <span className="font-medium text-gray-700 dark:text-gray-300">
                       {debitAccount.account_code} {debitAccount.account_name}
                     </span>
-                    <span className="text-gray-400 dark:text-gray-500 mx-1">→</span>
-                    <span className="px-2 py-1 rounded bg-red-50 dark:bg-red-900/30 text-red-500 dark:text-red-300 text-xs font-semibold">
+                    <span className="hidden text-gray-400 dark:text-gray-500 mx-1 sm:inline">→</span>
+                    <span className="px-2 py-1 rounded bg-red-50 dark:bg-red-900/30 text-red-500 dark:text-red-300 text-xs font-semibold text-center">
                       {t.journalEntry.form.credit}
                     </span>
                     <span className="font-medium text-gray-700 dark:text-gray-300">
@@ -1559,7 +1631,7 @@ export default function JournalEntryPage() {
 
                 {/* Multi-line journal table */}
                 <div>
-                  <div className="flex items-center justify-between mb-2">
+                  <div className="flex flex-wrap items-center justify-between gap-x-3 mb-2">
                     <label className="text-sm font-medium text-gray-700 dark:text-gray-300">
                       {t.journalEntry.form.journalLines}
                     </label>
@@ -1570,10 +1642,13 @@ export default function JournalEntryPage() {
 
                   {/* overflow-x-auto, bukan overflow-visible: menu AccountDropdown
                       sudah di-portal keluar (lihat AccountDropdown), jadi tak ada
-                      lagi alasan membiarkan tabel meluber ke seluruh halaman. */}
+                      lagi alasan membiarkan tabel meluber ke seluruh halaman.
+                      Di bawah lg tiap baris jurnal jadi kartu bertumpuk (akun, lalu
+                      debit | kredit, lalu keterangan): tabel 720px harus digeser, dan
+                      akun & nominalnya tidak pernah terlihat bersamaan. */}
                   <div className="rounded-lg border border-gray-200 dark:border-gray-700 overflow-x-auto">
-                    <table className="w-full min-w-[720px] text-sm">
-                      <thead className="bg-gray-50 dark:bg-gray-800">
+                    <table className="w-full text-sm max-lg:block lg:min-w-[720px]">
+                      <thead className="bg-gray-50 dark:bg-gray-800 max-lg:hidden">
                         <tr>
                           <th className="text-left px-3 py-2 text-xs font-medium text-gray-500 dark:text-gray-400 w-8">#</th>
                           <th className="text-left px-3 py-2 text-xs font-medium text-gray-500 dark:text-gray-400">{t.journalEntry.form.colAccount}</th>
@@ -1583,12 +1658,15 @@ export default function JournalEntryPage() {
                           <th className="w-8"></th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-gray-100 dark:divide-gray-700">
+                      <tbody className="divide-y divide-gray-100 dark:divide-gray-700 max-lg:block">
                         {mlLines.map((line, idx) => {
                           return (
-                            <tr key={idx} className="bg-white dark:bg-gray-900">
-                              <td className="px-3 py-2 text-gray-400 dark:text-gray-500">{idx + 1}</td>
-                              <td className="px-2 py-1.5 min-w-48">
+                            <tr
+                              key={idx}
+                              className="bg-white dark:bg-gray-900 max-lg:relative max-lg:grid max-lg:grid-cols-2 max-lg:gap-x-3 max-lg:gap-y-2.5 max-lg:p-3"
+                            >
+                              <td className="px-3 py-2 text-gray-400 dark:text-gray-500 max-lg:hidden">{idx + 1}</td>
+                              <td className="px-2 py-1.5 min-w-48 max-lg:col-span-2 max-lg:min-w-0 max-lg:p-0 max-lg:pr-10">
                                 <AccountDropdown
                                   label=""
                                   accounts={accounts}
@@ -1600,45 +1678,52 @@ export default function JournalEntryPage() {
                                   error={errors[`ml_${idx}_account`]}
                                 />
                               </td>
-                              <td className="px-2 py-1.5">
+                              <td className="px-2 py-1.5 max-lg:p-0">
+                                <span className={ML_CELL_LABEL}>{t.journalEntry.form.colDebitRp}</span>
                                 <input
                                   type="text"
                                   inputMode="numeric"
                                   value={mlDisplayDebit[idx] ?? ''}
                                   onChange={(e) => mlUpdateDebit(idx, e.target.value.replace(/[^0-9.,]/g, ''))}
-                                  className="input text-right text-sm py-1"
+                                  className="input text-right text-sm py-1 max-lg:py-2"
                                   placeholder="0"
+                                  aria-label={t.journalEntry.form.colDebitRp}
                                 />
                                 {errors[`ml_${idx}_amount`] && (
                                   <p className="text-xs text-red-500 mt-0.5">{errors[`ml_${idx}_amount`]}</p>
                                 )}
                               </td>
-                              <td className="px-2 py-1.5">
+                              <td className="px-2 py-1.5 max-lg:p-0">
+                                <span className={ML_CELL_LABEL}>{t.journalEntry.form.colCreditRp}</span>
                                 <input
                                   type="text"
                                   inputMode="numeric"
                                   value={mlDisplayCredit[idx] ?? ''}
                                   onChange={(e) => mlUpdateCredit(idx, e.target.value.replace(/[^0-9.,]/g, ''))}
-                                  className="input text-right text-sm py-1"
+                                  className="input text-right text-sm py-1 max-lg:py-2"
                                   placeholder="0"
+                                  aria-label={t.journalEntry.form.colCreditRp}
                                 />
                               </td>
-                              <td className="px-2 py-1.5">
+                              <td className="px-2 py-1.5 max-lg:col-span-2 max-lg:p-0">
+                                <span className={ML_CELL_LABEL}>{t.common.description}</span>
                                 <input
                                   type="text"
                                   value={line.description ?? ''}
                                   onChange={(e) => mlUpdateDescription(idx, e.target.value)}
-                                  className="input text-sm py-1"
+                                  className="input text-sm py-1 max-lg:py-2"
                                   placeholder={t.journalEntry.form.optionalPlaceholder}
+                                  aria-label={t.common.description}
                                 />
                               </td>
-                              <td className="px-1 py-1.5 text-center">
+                              <td className="px-1 py-1.5 text-center max-lg:absolute max-lg:right-1.5 max-lg:top-3 max-lg:p-0">
                                 <button
                                   type="button"
                                   onClick={() => mlRemoveLine(idx)}
                                   disabled={mlLines.length <= 2}
-                                  className="p-1 text-gray-400 hover:text-red-500 dark:hover:text-red-400 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+                                  className="inline-flex items-center justify-center p-1 max-lg:h-12 max-lg:w-9 text-gray-400 hover:text-red-500 dark:hover:text-red-400 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
                                   title={t.journalEntry.form.deleteLine}
+                                  aria-label={t.journalEntry.form.deleteLine}
                                 >
                                   <Trash2 className="w-4 h-4" />
                                 </button>
@@ -1647,18 +1732,19 @@ export default function JournalEntryPage() {
                           );
                         })}
                       </tbody>
-                      <tfoot className="bg-gray-50 dark:bg-gray-800 border-t-2 border-gray-300 dark:border-gray-600">
-                        <tr>
-                          <td colSpan={2} className="px-3 py-2 text-xs font-semibold text-gray-600 dark:text-gray-400">
+                      <tfoot className="bg-gray-50 dark:bg-gray-800 border-t-2 border-gray-300 dark:border-gray-600 max-lg:block">
+                        {/* pr-4 = padding isian di atasnya, supaya angka totalnya satu garis */}
+                        <tr className="max-lg:grid max-lg:grid-cols-2 max-lg:gap-x-3 max-lg:gap-y-1 max-lg:p-3">
+                          <td colSpan={2} className="px-3 py-2 text-xs font-semibold text-gray-600 dark:text-gray-400 max-lg:col-span-2 max-lg:p-0">
                             TOTAL
                           </td>
-                          <td className="px-3 py-2 text-right text-sm font-semibold text-gray-800 dark:text-gray-100">
+                          <td className="px-3 py-2 text-right text-sm font-semibold text-gray-800 dark:text-gray-100 max-lg:p-0 max-lg:pr-4">
                             {mlTotalDebit.toLocaleString('id-ID')}
                           </td>
-                          <td className="px-3 py-2 text-right text-sm font-semibold text-gray-800 dark:text-gray-100">
+                          <td className="px-3 py-2 text-right text-sm font-semibold text-gray-800 dark:text-gray-100 max-lg:p-0 max-lg:pr-4">
                             {mlTotalCredit.toLocaleString('id-ID')}
                           </td>
-                          <td colSpan={2} className="px-3 py-2">
+                          <td colSpan={2} className="px-3 py-2 max-lg:col-span-2 max-lg:p-0">
                             {mlIsBalanced && mlTotalDebit > 0 ? (
                               <span className="inline-flex items-center gap-1 text-xs font-medium text-green-600 dark:text-green-400">
                                 <CheckCircle className="w-3.5 h-3.5" />
@@ -1685,7 +1771,7 @@ export default function JournalEntryPage() {
                   )}
 
                   {/* + Tambah Baris & Batalkan Multi-Baris */}
-                  <div className="mt-2 flex items-center gap-4">
+                  <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2">
                     <button
                       type="button"
                       onClick={mlAddLine}
@@ -1699,7 +1785,7 @@ export default function JournalEntryPage() {
                       <button
                         type="button"
                         onClick={() => setShowCancelConfirm(true)}
-                        className="flex items-center gap-1 text-sm text-gray-500 dark:text-gray-400 hover:text-red-500 dark:hover:text-red-400 transition-colors"
+                        className="flex items-center gap-1 py-1.5 text-sm text-gray-500 dark:text-gray-400 hover:text-red-500 dark:hover:text-red-400 transition-colors"
                       >
                         <X className="w-3.5 h-3.5" />
                         {t.journalEntry.form.cancelMultiLine}
@@ -1710,14 +1796,14 @@ export default function JournalEntryPage() {
                         <button
                           type="button"
                           onClick={handleExitMultiLine}
-                          className="text-red-600 dark:text-red-400 font-medium hover:underline"
+                          className="px-1.5 py-1.5 text-red-600 dark:text-red-400 font-medium hover:underline"
                         >
                           {t.common.yes}
                         </button>
                         <button
                           type="button"
                           onClick={() => setShowCancelConfirm(false)}
-                          className="text-gray-500 dark:text-gray-400 hover:underline"
+                          className="px-1.5 py-1.5 text-gray-500 dark:text-gray-400 hover:underline"
                         >
                           {t.common.no}
                         </button>
@@ -1729,7 +1815,7 @@ export default function JournalEntryPage() {
             )}
 
             {/* Row 3: Name + Category */}
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 gap-x-4 gap-y-6 sm:grid-cols-2">
               <div>
                 <ContactAutocomplete
                   businessId={businessId ?? ''}
@@ -1829,7 +1915,7 @@ export default function JournalEntryPage() {
                 <button
                   type="button"
                   onClick={() => setSaveTemplateMode(true)}
-                  className="flex items-center gap-1.5 text-xs text-indigo-500 dark:text-indigo-400 hover:underline"
+                  className="-my-2 flex items-center gap-1.5 py-2 text-xs text-indigo-500 dark:text-indigo-400 hover:underline"
                 >
                   <BookTemplate className="w-3.5 h-3.5" />
                   {t.journalEntry.form.saveAsTemplate}
@@ -1842,7 +1928,7 @@ export default function JournalEntryPage() {
                       value={templateName}
                       onChange={(e) => setTemplateName(e.target.value)}
                       placeholder={t.journalEntry.form.templateNamePlaceholder}
-                      className="flex-1 text-sm bg-transparent outline-none text-gray-800 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-500"
+                      className="min-w-0 flex-1 text-sm bg-transparent outline-none text-gray-800 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-500"
                       autoFocus
                       onKeyDown={(e) => {
                         if (e.key === 'Enter') {
@@ -1950,14 +2036,14 @@ export default function JournalEntryPage() {
               <button
                 type="button"
                 onClick={handleLeave}
-                className="btn-secondary flex-1"
+                className="btn-secondary max-md:min-h-[44px] max-sm:px-3 sm:flex-1"
                 disabled={saving}
               >
                 {t.common.cancel}
               </button>
               <button
                 type="submit"
-                className="btn-primary-glow flex-1 flex items-center justify-center gap-2"
+                className="btn-primary-glow flex-1 flex items-center justify-center gap-2 whitespace-nowrap max-md:min-h-[44px] max-sm:px-3"
                 disabled={saving || loadingAccounts || (isMultiLineMode && (!mlIsBalanced || mlTotalDebit === 0))}
               >
                 {saving ? (

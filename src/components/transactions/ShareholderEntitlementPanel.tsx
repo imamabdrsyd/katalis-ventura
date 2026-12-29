@@ -42,6 +42,9 @@ interface ShareholderEntitlementPanelProps {
   }) => void;
 }
 
+/** Baris tabel di layar sempit: nama di kiri, sisa hak di kanan. */
+const NARROW_ROW = 'max-xl:grid max-xl:grid-cols-[minmax(0,1fr)_auto]';
+
 export function ShareholderEntitlementPanel({
   transactions,
   accounts,
@@ -91,7 +94,7 @@ export function ShareholderEntitlementPanel({
   if (rows.length === 0) return null;
 
   return (
-    <div className="card-static space-y-3">
+    <div className="card-static space-y-3 !p-4 md:!p-6">
       <div className="flex items-start gap-2">
         <Scale className="w-4 h-4 mt-0.5 text-gray-400 dark:text-gray-500 shrink-0" />
         <div>
@@ -107,17 +110,19 @@ export function ShareholderEntitlementPanel({
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
           <thead>
-            <tr className="text-left border-b border-gray-200 dark:border-gray-700">
+            {/* Di bawah xl lima kolom tidak muat: tinggal pemilik dan sisa haknya,
+                rinciannya turun ke baris kedua (sel terakhir tiap baris). */}
+            <tr className={`text-left border-b border-gray-200 dark:border-gray-700 ${NARROW_ROW}`}>
               <th className="py-2 pr-3 font-semibold text-xs uppercase tracking-wide text-gray-500 dark:text-gray-400">
                 {te.owner}
               </th>
-              <th className="py-2 px-3 font-semibold text-xs uppercase tracking-wide text-gray-500 dark:text-gray-400 text-right">
+              <th className="hidden py-2 px-3 font-semibold text-xs uppercase tracking-wide text-gray-500 dark:text-gray-400 text-right xl:table-cell">
                 {te.share}
               </th>
-              <th className="py-2 px-3 font-semibold text-xs uppercase tracking-wide text-gray-500 dark:text-gray-400 text-right">
+              <th className="hidden py-2 px-3 font-semibold text-xs uppercase tracking-wide text-gray-500 dark:text-gray-400 text-right xl:table-cell">
                 {te.entitled}
               </th>
-              <th className="py-2 px-3 font-semibold text-xs uppercase tracking-wide text-gray-500 dark:text-gray-400 text-right">
+              <th className="hidden py-2 px-3 font-semibold text-xs uppercase tracking-wide text-gray-500 dark:text-gray-400 text-right xl:table-cell">
                 {te.taken}
               </th>
               <th className="py-2 pl-3 font-semibold text-xs uppercase tracking-wide text-gray-500 dark:text-gray-400 text-right">
@@ -130,6 +135,11 @@ export function ShareholderEntitlementPanel({
               const overdrawn = r.variance < 0;
               const remaining = Math.max(0, r.variance);
               const clickable = !!onPickOwner && remaining > 0;
+              const sharePct = `${r.profitSharePct.toFixed(r.profitSharePct % 1 === 0 ? 0 : 2)}%`;
+              const stillPayable =
+                r.declaredOutstanding > 0
+                  ? te.stillPayable.replace('{amount}', formatCurrency(r.declaredOutstanding))
+                  : null;
 
               return (
                 <tr
@@ -145,11 +155,11 @@ export function ShareholderEntitlementPanel({
                           })
                       : undefined
                   }
-                  className={`border-b border-gray-100 dark:border-gray-800 last:border-0 ${
+                  className={`border-b border-gray-100 dark:border-gray-800 last:border-0 ${NARROW_ROW} ${
                     clickable ? 'cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-700/50' : ''
                   }`}
                 >
-                  <td className="py-2.5 pr-3">
+                  <td className="py-2.5 pr-3 max-xl:pb-1.5 max-xl:pr-0">
                     <p className="font-medium text-gray-800 dark:text-gray-100">{r.displayName}</p>
                     {!r.profitShareIsExplicit && (
                       <p className="text-[11px] text-gray-400 dark:text-gray-500">
@@ -157,20 +167,17 @@ export function ShareholderEntitlementPanel({
                       </p>
                     )}
                   </td>
-                  <td className="py-2.5 px-3 text-right tabular-nums text-gray-700 dark:text-gray-200">
-                    {r.profitSharePct.toFixed(r.profitSharePct % 1 === 0 ? 0 : 2)}%
+                  <td className="hidden py-2.5 px-3 text-right tabular-nums text-gray-700 dark:text-gray-200 xl:table-cell">
+                    {sharePct}
                   </td>
-                  <td className="py-2.5 px-3 text-right tabular-nums text-gray-700 dark:text-gray-200">
+                  <td className="hidden py-2.5 px-3 text-right tabular-nums text-gray-700 dark:text-gray-200 xl:table-cell">
                     {formatCurrency(r.entitled)}
                   </td>
-                  <td className="py-2.5 px-3 text-right tabular-nums text-gray-700 dark:text-gray-200">
+                  <td className="hidden py-2.5 px-3 text-right tabular-nums text-gray-700 dark:text-gray-200 xl:table-cell">
                     {formatCurrency(r.actual)}
-                    {r.declaredOutstanding > 0 && (
+                    {stillPayable && (
                       <span className="block text-[11px] text-gray-400 dark:text-gray-500">
-                        {te.stillPayable.replace(
-                          '{amount}',
-                          formatCurrency(r.declaredOutstanding)
-                        )}
+                        {stillPayable}
                       </span>
                     )}
                   </td>
@@ -184,6 +191,25 @@ export function ShareholderEntitlementPanel({
                         {formatCurrency(remaining)}
                       </span>
                     )}
+                  </td>
+                  <td className="col-span-2 pb-2.5 xl:hidden">
+                    <dl className="flex flex-wrap gap-x-5 gap-y-1 text-xs tabular-nums text-gray-700 dark:text-gray-200 [&_dt]:text-gray-500 dark:[&_dt]:text-gray-400">
+                      <div>
+                        <dt>{te.share}</dt>
+                        <dd>{sharePct}</dd>
+                      </div>
+                      <div>
+                        <dt>{te.entitled}</dt>
+                        <dd>{formatCurrency(r.entitled)}</dd>
+                      </div>
+                      <div>
+                        <dt>{te.taken}</dt>
+                        <dd>{formatCurrency(r.actual)}</dd>
+                      </div>
+                      {stillPayable && (
+                        <div className="w-full text-[11px] text-gray-500 dark:text-gray-400">{stillPayable}</div>
+                      )}
+                    </dl>
                   </td>
                 </tr>
               );

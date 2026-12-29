@@ -57,10 +57,11 @@ export function UnitBreakdownSection({
 
   if (!showBreakdown) {
     return (
+      // after:-inset-2 = area ketuk 32px tanpa menambah jarak (teksnya cuma 16px)
       <button
         type="button"
         onClick={onToggle}
-        className="flex items-center gap-1.5 text-xs text-indigo-500 dark:text-indigo-400 hover:text-indigo-500 dark:hover:text-indigo-300 transition-colors"
+        className="relative after:absolute after:-inset-2 flex items-center gap-1.5 text-xs text-indigo-500 dark:text-indigo-400 hover:text-indigo-500 dark:hover:text-indigo-300 transition-colors"
       >
         <span>Unit Breakdown</span>
         <ChevronDown className="w-3 h-3" />
@@ -119,7 +120,7 @@ export function UnitBreakdownSection({
         <button
           type="button"
           onClick={onRemove}
-          className="flex items-center gap-1.5 text-xs font-semibold text-indigo-500 dark:text-indigo-400"
+          className="relative after:absolute after:-inset-2 flex items-center gap-1.5 text-xs font-semibold text-indigo-500 dark:text-indigo-400"
           title="Close breakdown"
         >
           <span>Unit Breakdown</span>
@@ -127,10 +128,11 @@ export function UnitBreakdownSection({
         </button>
       </div>
 
-      {/* Input fields */}
-      <div className="grid grid-cols-3 gap-2">
+      {/* Input fields. Di HP harga selebar baris: bertiga sebaris, angka jumlahnya
+          habis tertutup tombol +/−. */}
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
         {/* Price per unit */}
-        <div>
+        <div className="max-sm:col-span-2">
           <label className="text-[10px] font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wide">
             Price/Unit
           </label>
