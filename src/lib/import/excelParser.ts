@@ -1,6 +1,7 @@
 import * as XLSX from 'xlsx';
 import { parseImportAmount } from './importAmount';
 import { serialToIsoDate } from './importDate';
+import { decodeImportText } from './importText';
 import { ParsedRow, ImportMode } from './types';
 
 /** Format sel yang menampilkan hari atau tahun. Format jam saja dan mata uang tidak termasuk. */
@@ -31,13 +32,17 @@ function unambiguousNumberText(text: string | undefined, value: number): string 
  * sendiri dengan urutan Amerika. Jadi tanggal Excel diambil dari nilai selnya, dan
  * untuk CSV/HTML file dibaca sekali lagi apa adanya (`raw`) untuk teks aslinya.
  * Angka di CSV/HTML juga memakai teks aslinya, karena library membaca "1.500"
- * sebagai satu setengah.
+ * sebagai satu setengah. Hurufnya dibaca `decodeImportText()`, karena tanpa itu "Café"
+ * di CSV jadi "CafÃ©".
  */
 export function readFirstSheet(data: string | ArrayBuffer | Uint8Array): XLSX.WorkSheet {
-  const workbook = XLSX.read(data, { type: 'array', cellNF: true });
+  const text = typeof data === 'string' ? data : decodeImportText(new Uint8Array(data));
+  const source = text ?? data;
+  const type = text === null ? 'array' : 'string';
+  const workbook = XLSX.read(source, { type, cellNF: true });
   const firstSheetName = workbook.SheetNames[0];
   const worksheet = workbook.Sheets[firstSheetName];
-  const written = XLSX.read(data, { type: 'array', raw: true }).Sheets[firstSheetName];
+  const written = XLSX.read(source, { type, raw: true }).Sheets[firstSheetName];
   const date1904 = Boolean(workbook.Workbook?.WBProps?.date1904);
 
   for (const [address, cell] of Object.entries(worksheet)) {

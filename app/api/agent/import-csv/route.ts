@@ -20,6 +20,7 @@ import { parseAirbnbCSV } from '@/lib/agent/airbnbParser';
 import { parseTikTokTokopediaCSV, type TikTokOrder } from '@/lib/agent/tiktokTokopediaParser';
 import { resolveAirbnbAccounts, resolveMarketplaceAccounts, resolveReceivableAccount, describeResolvedAccounts } from '@/lib/agent/accountResolver';
 import { interpretImportInstruction, DEFAULT_IMPORT_CONFIG } from '@/lib/agent/instructionInterpreter';
+import { decodeImportText } from '@/lib/import/importText';
 import type { Account } from '@/types';
 
 interface SSEEvent {
@@ -77,7 +78,7 @@ export async function POST(req: NextRequest) {
   if (file.size > 5 * 1024 * 1024) {
     return badRequest('File terlalu besar (maks 5MB)');
   }
-  const csvText = await file.text();
+  const csvText = decodeImportText(new Uint8Array(await file.arrayBuffer())) ?? '';
 
   // Parse account overrides jika ada
   let accountOverrides: Record<string, string> | null = null;

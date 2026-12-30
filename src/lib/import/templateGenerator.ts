@@ -383,7 +383,8 @@ export function generateErrorReport(errors: Array<{ row: number; column: string;
 
   const csvContent = csvRows.join('\n');
 
-  const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+  // BOM supaya Excel di Windows membaca huruf seperti "é" dengan benar
+  const blob = new Blob([`\uFEFF${csvContent}`], { type: 'text/csv;charset=utf-8;' });
 
   return blob;
 }

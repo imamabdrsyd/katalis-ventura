@@ -47,7 +47,7 @@ const CSV = {
   ].join('\n'),
 };
 
-async function runImport(channel: string, csv: string): Promise<AgentEvent[]> {
+async function runImport(channel: string, csv: string | Uint8Array<ArrayBuffer>): Promise<AgentEvent[]> {
   const body = new FormData();
   body.append('file', new File([csv], 'impor.csv', { type: 'text/csv' }));
   body.append('businessId', BUSINESS_ID);
@@ -95,6 +95,16 @@ it.each([
   ]);
   expect(events.some((event) => event.type === 'error')).toBe(false);
   expect(state.rpc.mock.calls.map(([, args]) => args.p_header.date)).toEqual(dates);
+});
+
+it('nama produk dan pembeli dari file yang disimpan ulang di Excel terbaca benar (Issue #67)', async () => {
+  const csv = [
+    'Order ID,Order Status,SKU Subtotal After Discount,Purchase Channel,Paid Time,Product Name,Recipient',
+    '1001,Selesai,85000,TikTok,05/01/2026 08:30:00,Crème 30ml,José',
+  ].join('\n');
+  await runImport('tiktok_tokopedia', new Uint8Array(Buffer.from(csv, 'latin1')));
+
+  expect(state.rpc.mock.calls[0][1].p_header).toMatchObject({ description: 'Crème 30ml', name: 'José' });
 });
 
 describe('yang gagal berakhir dengan pesan error, bukan "selesai"', () => {
