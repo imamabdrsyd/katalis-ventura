@@ -81,7 +81,7 @@ function parseAirbnbDate(val: string | undefined): string {
 }
 
 export function parseAirbnbCSV(csvText: string): AirbnbParseResult {
-  const lines = csvText.split(/\r?\n/).filter(l => l.trim());
+  const lines = csvText.split(/\r\n?|\n/).filter(l => l.trim());
   if (lines.length < 2) {
     return { bookings: [], skipped: 0, errors: ['File CSV kosong atau tidak valid'] };
   }

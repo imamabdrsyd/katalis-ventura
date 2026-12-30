@@ -20,13 +20,19 @@ beforeAll(() => {
 afterAll(() => vi.unstubAllGlobals());
 
 const TEXT = 'Café Señor – “Kopi” ’25, €5…';
-/** Letak huruf di TEXT yang tidak ada di Latin-1. */
-const WINDOWS_1252: Record<string, number> = { '€': 0x80, '…': 0x85, '’': 0x92, '“': 0x93, '”': 0x94, '–': 0x96 };
+/** Letak huruf yang tidak sama dengan Latin-1. */
+const WINDOWS_1252: Record<string, number> = { '€': 0x80, '…': 0x85, 'Š': 0x8a, '’': 0x92, '“': 0x93, '”': 0x94, '•': 0x95, '–': 0x96, '—': 0x97, '™': 0x99 };
+const MAC_ROMAN: Record<string, number> = {
+  'É': 0x83, 'á': 0x87, 'à': 0x88, 'ã': 0x8b, 'é': 0x8e, 'è': 0x8f, 'ñ': 0x96, 'ü': 0x9f, '°': 0xa1, '…': 0xc9, '\u00a0': 0xca,
+  'Ã': 0xcc, '–': 0xd0, '“': 0xd2, '”': 0xd3, '’': 0xd5, '€': 0xdb,
+};
+const encodeWith = (table: Record<string, number>) => (text: string) => Buffer.from([...text].map((char) => table[char] ?? char.charCodeAt(0)));
 
 const ENCODINGS: [string, (text: string) => Buffer][] = [
   ['UTF-8 (Google Sheets, Numbers)', (text) => Buffer.from(text)],
   ['UTF-8 dengan BOM (Excel "CSV UTF-8")', (text) => Buffer.from(`\uFEFF${text}`)],
-  ['Windows-1252 (Excel "CSV (Comma delimited)")', (text) => Buffer.from([...text].map((char) => WINDOWS_1252[char] ?? char.charCodeAt(0)))],
+  ['Windows-1252 (Excel di Windows)', encodeWith(WINDOWS_1252)],
+  ['Mac Roman (Excel di Mac)', encodeWith(MAC_ROMAN)],
   ['UTF-16 (Excel "Unicode Text")', (text) => Buffer.from(`\uFEFF${text}`, 'utf16le')],
 ];
 const HEADERS = ['Tanggal', 'Keterangan', 'Debit', 'Jumlah'];
@@ -47,6 +53,24 @@ describe.each(ENCODINGS)('%s', (_label, encode) => {
     const file = new File([new Uint8Array(encode(`<html><body><table>${table}</table></body></html>`))], 'impor.xls');
     expect(await parseExcelFile(file)).toMatchObject([{ description: TEXT, amount: '1.500' }]);
   });
+});
+
+/** Satu huruf khusus per file: petunjuknya paling sedikit. */
+const oneCell = (text: string) => `Tanggal;Keterangan;Jumlah\r\n05/01/2026;${text};1.500\r\n`;
+
+it.each(['Kopi – Teh', 'Jum’at', '“KOPI”', 'dst…', 'CAFÉ', 'Élite', 'CRÈME BRÛLÉE', 'à la carte', 'eBay’s', 'Škoda', 'Merek™', '• Ø 12 × 5 cm', 'sabtu–minggu', 'kopi—susu'])(
+  'dari Windows, tidak dikira dari Mac: %s',
+  (text) => expect(decodeImportText(encodeWith(WINDOWS_1252)(oneCell(text)))).toBe(oneCell(text))
+);
+
+it.each(['Kopi – Teh', 'Jum’at', '“Kopi”', 'dst…', 'CAFÉ', 'Élite', 'Crème', 'São Paulo', 'Müller', 'Bogotá', 'voilà', '€5', 'Suhu 30°C', 'Rp\u00a01.500.000'])(
+  'dari Mac: %s',
+  (text) => expect(decodeImportText(encodeWith(MAC_ROMAN)(oneCell(text)))).toBe(oneCell(text))
+);
+
+it('baris yang dipisah CR saja hanya dari Mac', () => {
+  const lines = 'Keterangan\rEl Niño\r';
+  expect(decodeImportText(encodeWith(MAC_ROMAN)(lines))).toBe(lines);
 });
 
 it.each(['xlsx', 'biff8'] as const)('buku kerja Excel (%s) tidak dibaca sebagai teks', async (bookType) => {

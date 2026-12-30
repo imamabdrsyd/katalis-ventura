@@ -107,6 +107,14 @@ it('nama produk dan pembeli dari file yang disimpan ulang di Excel terbaca benar
   expect(state.rpc.mock.calls[0][1].p_header).toMatchObject({ description: 'Crème 30ml', name: 'José' });
 });
 
+it('file Airbnb yang disimpan ulang di Excel di Mac: baris dan nama tamunya terbaca (Issue #67)', async () => {
+  // Mac Roman: "é" = 0x8E, dan barisnya dipisah CR saja
+  const csv = CSV.airbnb.replace('Tamu Uji', 'Jos\x8e').replaceAll('\n', '\r');
+  await runImport('airbnb', new Uint8Array(Buffer.from(csv, 'latin1')));
+
+  expect(state.rpc.mock.calls.map(([, args]) => args.p_header.name)).toEqual(['José']);
+});
+
 describe('yang gagal berakhir dengan pesan error, bukan "selesai"', () => {
   it.each([
     ['tiktok_tokopedia', 'akun Pendapatan Penjualan (Revenue) dan akun Kas/Bank (Asset)'],
