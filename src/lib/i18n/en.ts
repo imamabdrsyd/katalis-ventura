@@ -2533,6 +2533,7 @@ export const en: Translations = {
     partialPaymentGeneric: 'Partial payment',
     paymentFallbackName: 'Payment',
     manageContacts: 'Manage contacts',
+    backTo: 'Back to {number}',
     prevTransaction: 'Previous transaction (←)',
     nextTransaction: 'Next transaction (→)',
     printLoanReceipt: 'Print loan disbursement receipt (PDF)',

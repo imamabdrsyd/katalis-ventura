@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { ArrowLeft } from 'lucide-react';
 import { useLanguage } from '@/context/LanguageContext';
 import { useDialogA11y } from '@/hooks/useDialogA11y';
 
@@ -15,6 +16,11 @@ interface ModalProps {
   footer?: React.ReactNode;
   /** Lebar maksimum modal. Default 'md' (448px). */
   size?: ModalSize;
+  /**
+   * Tombol kembali di kiri judul, untuk isi modal yang bertingkat. `label`
+   * menyebut tujuannya, mis. "Kembali ke TXN-2026-0238".
+   */
+  back?: { onClick: () => void; label: string };
   sideNavPrev?: { onClick: () => void; disabled: boolean; title?: string };
   sideNavNext?: { onClick: () => void; disabled: boolean; title?: string };
   /**
@@ -72,7 +78,7 @@ const SIZE_CLASSES: Record<ModalSize, string> = {
   '3xl': 'sm:max-w-3xl',
 };
 
-export function Modal({ isOpen, onClose, title, children, footer, size = 'md', sideNavPrev, sideNavNext, sidePanel, headerAction, closeButtonClassName = '', zIndexClassName = 'z-50', confirmOnClose = false, backdropClassName = 'bg-black/50', hideScrollbar = false }: ModalProps) {
+export function Modal({ isOpen, onClose, title, children, footer, size = 'md', back, sideNavPrev, sideNavNext, sidePanel, headerAction, closeButtonClassName = '', zIndexClassName = 'z-50', confirmOnClose = false, backdropClassName = 'bg-black/50', hideScrollbar = false }: ModalProps) {
   const { t } = useLanguage();
   const titleId = useId();
   const [mounted, setMounted] = useState(false);
@@ -185,8 +191,20 @@ export function Modal({ isOpen, onClose, title, children, footer, size = 'md', s
           tabIndex={-1}
           className={`relative bg-white dark:bg-gray-800 rounded-2xl shadow-2xl w-[calc(100vw-2rem)] ${SIZE_CLASSES[size]} max-h-modal overflow-hidden flex flex-col focus:outline-none`}
         >
-          <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100 dark:border-gray-700 shrink-0">
-            <h2 id={titleId} className="text-lg font-bold text-gray-800 dark:text-gray-100">
+          <div className="flex items-center px-5 py-4 border-b border-gray-100 dark:border-gray-700 shrink-0">
+            {back && (
+              // -ml-3: area ketuknya 44px, panahnya tetap sejajar tepi isi modal
+              <button
+                type="button"
+                onClick={back.onClick}
+                title={back.label}
+                aria-label={back.label}
+                className="-ml-3 min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg text-gray-500 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-100 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"
+              >
+                <ArrowLeft className="w-5 h-5" />
+              </button>
+            )}
+            <h2 id={titleId} className="mr-auto text-lg font-bold text-gray-800 dark:text-gray-100">
               {title}
             </h2>
             <div className="flex items-center gap-1">

@@ -63,6 +63,9 @@ interface TransactionDetailModalProps {
 const HEADER_ICON_BUTTON =
   'p-2 min-h-[44px] min-w-[44px] items-center justify-center rounded-lg text-gray-500 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-100 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors';
 
+/** Nomor transaksi, atau potongan id untuk yang belum bernomor. */
+const numberOf = (tx: Transaction) => tx.transaction_number ?? tx.id.slice(0, 8);
+
 /**
  * Modal detail transaksi. Tiap section punya komponen sendiri di `./detail/`;
  * di sini hanya data turunan yang dibagi antar-section, navigasi, dan aksi.
@@ -98,6 +101,12 @@ export function TransactionDetailModal({
   const [warningExpanded, setWarningExpanded] = useState(false);
   const [previewIndex, setPreviewIndex] = useState<number | null>(null);
   const [printingPdf, setPrintingPdf] = useState(false);
+  // Transaksi yang ditinggalkan lewat tautan di dalam modal, untuk tombol kembali
+  const [trail, setTrail] = useState<Transaction[]>([]);
+
+  useEffect(() => {
+    if (!isOpen) setTrail([]);
+  }, [isOpen]);
 
   // Lightbox & panel peringatan tidak terbawa saat pindah transaksi
   useEffect(() => {
@@ -181,6 +190,16 @@ export function TransactionDetailModal({
 
   if (!transaction) return null;
 
+  // Panah kiri/kanan bisa mendarat lagi di transaksi asalnya; langkah itu dilewati
+  const steps = trail.at(-1)?.id === transaction.id ? trail.slice(0, -1) : trail;
+  const previous = steps.at(-1);
+  const openRelated = onShowRelatedTransaction
+    ? (target: Transaction) => {
+        setTrail([...steps, transaction]);
+        onShowRelatedTransaction(target);
+      }
+    : undefined;
+
   // Invoice hanya dari piutang usaha (bukan talangan) — tombolnya ikut di panel pelunasan.
   const settlementKind = getSettlementKind(transaction);
   const canInvoiceFromHere =
@@ -221,7 +240,7 @@ export function TransactionDetailModal({
       const { exportLoanReceivablePDF } = await import('@/lib/export');
       await exportLoanReceivablePDF({
         businessName: activeBusiness?.business_name ?? '',
-        transactionNumber: transaction.transaction_number ?? transaction.id.slice(0, 8),
+        transactionNumber: numberOf(transaction),
         date: transaction.date,
         description: transaction.description || transaction.name || '-',
         counterpartyName: transaction.name || null,
@@ -289,7 +308,7 @@ export function TransactionDetailModal({
       title={
         <div className="flex flex-col gap-0.5">
           <div className="text-xs font-mono font-normal text-gray-400 dark:text-gray-500">
-            #{transaction.transaction_number ?? transaction.id.slice(0, 8)}
+            #{numberOf(transaction)}
           </div>
           <div className="text-base font-semibold text-gray-800 dark:text-gray-100">
             {formatDateWithDay(transaction.date, locale)}
@@ -308,6 +327,13 @@ export function TransactionDetailModal({
       ) : undefined}
       headerAction={headerActions}
       closeButtonClassName={onDuplicate ? 'sm:hidden' : ''}
+      back={previous && onShowRelatedTransaction ? {
+        label: t.transactionDetail.backTo.replace('{number}', numberOf(previous)),
+        onClick: () => {
+          setTrail(steps.slice(0, -1));
+          onShowRelatedTransaction(previous);
+        },
+      } : undefined}
       sideNavPrev={onNavigatePrev ? { onClick: onNavigatePrev, disabled: !hasPrev, title: t.transactionDetail.prevTransaction } : undefined}
       sideNavNext={onNavigateNext ? { onClick: onNavigateNext, disabled: !hasNext, title: t.transactionDetail.nextTransaction } : undefined}
     >
@@ -345,7 +371,7 @@ export function TransactionDetailModal({
               <TransactionRefText
                 text={transaction.description}
                 businessId={transaction.business_id}
-                onOpen={onShowRelatedTransaction}
+                onOpen={openRelated}
               />
             </p>
             <p className="mt-1 text-xs text-gray-500 dark:text-gray-400 flex items-center gap-1.5">
@@ -377,12 +403,12 @@ export function TransactionDetailModal({
             />
           </div>
 
-          <TransactionJournalView transaction={transaction} onShowRelatedTransaction={onShowRelatedTransaction} />
+          <TransactionJournalView transaction={transaction} onShowRelatedTransaction={openRelated} />
         </div>
 
         <TransactionAttachments attachments={attachments} onOpenPreview={setPreviewIndex} />
 
-        <SoldStockList stocks={soldStockTransactions} onShowRelatedTransaction={onShowRelatedTransaction} />
+        <SoldStockList stocks={soldStockTransactions} onShowRelatedTransaction={openRelated} />
 
         {/* Pelunasan piutang / hutang / dividen */}
         {settlementKind && onSettle && (
@@ -395,7 +421,7 @@ export function TransactionDetailModal({
             onSettle={onSettle}
             onPartialSettle={onPartialSettle}
             settleLoading={settleLoading}
-            onShowRelatedTransaction={onShowRelatedTransaction}
+            onShowRelatedTransaction={openRelated}
             extraActions={
               canInvoiceFromHere && !alreadyInvoiced ? (
                 <button
@@ -427,7 +453,7 @@ export function TransactionDetailModal({
           transaction={transaction}
           allTransactions={allTransactions}
           showSettledBy={settlementKind === null}
-          onShowRelatedTransaction={onShowRelatedTransaction}
+          onShowRelatedTransaction={openRelated}
         />
 
         <TransactionMetadata transaction={transaction} />

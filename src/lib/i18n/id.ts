@@ -2543,6 +2543,7 @@ export const id = {
     partialPaymentGeneric: 'Pembayaran sebagian',
     paymentFallbackName: 'Pembayaran',
     manageContacts: 'Kelola kontak',
+    backTo: 'Kembali ke {number}',
     prevTransaction: 'Transaksi sebelumnya (←)',
     nextTransaction: 'Transaksi berikutnya (→)',
     printLoanReceipt: 'Cetak bukti pemberian pinjaman (PDF)',
