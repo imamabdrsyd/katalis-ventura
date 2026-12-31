@@ -28,6 +28,7 @@ import { TransactionAmountCard } from './detail/TransactionAmountCard';
 import { MatchingWarningPanel } from './detail/MatchingWarningPanel';
 import { TransactionTags } from './detail/TransactionTags';
 import { TransactionJournalView } from './detail/TransactionJournalView';
+import { TransactionRefText } from './detail/TransactionRefText';
 import { TransactionAttachments } from './detail/TransactionAttachments';
 import { SoldStockList } from './detail/SoldStockList';
 import { RelatedTransactions } from './detail/RelatedTransactions';
@@ -341,7 +342,11 @@ export function TransactionDetailModal({
               </span>
             )}
             <p className="text-base font-semibold text-gray-900 dark:text-gray-100 leading-snug">
-              {transaction.description}
+              <TransactionRefText
+                text={transaction.description}
+                businessId={transaction.business_id}
+                onOpen={onShowRelatedTransaction}
+              />
             </p>
             <p className="mt-1 text-xs text-gray-500 dark:text-gray-400 flex items-center gap-1.5">
               {matchedContact && (
@@ -372,7 +377,7 @@ export function TransactionDetailModal({
             />
           </div>
 
-          <TransactionJournalView transaction={transaction} />
+          <TransactionJournalView transaction={transaction} onShowRelatedTransaction={onShowRelatedTransaction} />
         </div>
 
         <TransactionAttachments attachments={attachments} onOpenPreview={setPreviewIndex} />

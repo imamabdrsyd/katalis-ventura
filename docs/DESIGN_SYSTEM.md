@@ -3,7 +3,7 @@
 > **Live document** — setiap perubahan pada token, komponen kanonik, atau pattern UI wajib update dokumen ini di sesi yang sama.
 > Source of truth untuk semua keputusan visual di Katalis Ventura (branding: **AXION**).
 >
-> Terakhir diupdate: 29 Desember 2026 (§1.13 ikon dua gaya kini juga di judul halaman, kartu KPI, dan kartu hub, menyala saat disorot atau terpilih; menu aktif bernama hitam tebal, bukan indigo; §3.9 batas bulan tanpa garis tebal; §4.1 ikon di judul halaman; §1.13 Pustaka Ikon di Pengaturan; §4.1 form dengan panel pilihan di samping: panelnya jadi deretan chip di bawah `lg`); sebelumnya 24 Desember 2026 (§4.1 bar atas aplikasi: urutan bagian yang menyusut di layar sempit; §1.13 ikon menu dua gaya, dipilih di Pengaturan, aksen indigo hanya saat disorot atau aktif; §4.1 teks aksi sekunder lebih halus; §1.11 menu sidebar terangkat saat disorot, `.nav-item`; §1.2 warna nominal: hanya pendapatan yang berwarna; §3.9 sel dipangkas `ClampedText`, arah kas, menu Tag; §4.1 aksi sekunder tanpa kotak di md+); sebelumnya 22 Desember 2026 (§3.13 garis pemisah antar hari di Timeline HP; §4.1 header dengan beberapa aksi; §3.13: panah detail & "pilih semua" hanya menyentuh baris yang tampil); sebelumnya 21 Desember 2026 (§3.13 Timeline transaksi, tampilan kedua di `/transactions`; hari yang sama: §3.12 `FlipCard` — kartu KPI dashboard berputar jadi popup asal angka, sekaligus pengecualian ketiga di §1.11; sebelumnya 5 Desember 2026: §1.11 pengecualian kedua: kartu lipat `SectionCard` beranimasi tinggi 0↔auto; §8.6 pola landing Portofolio — motion sinematik + serif display, pengecualian terdokumentasi dari §8.5.6; sebelumnya 4 Desember 2026: §1.4a palet tipe akun kini satu modul `accountTypeColors.ts`, §3.1 warna track toggle, §4.3 reduced-motion global, §7.1 anti-slop +5 pola; sebelumnya §5 famili neutral tunggal, §6 ambang tap target, §1.12 avatar, §4.6 kartu KPI hero, §8.5.5 varian panel gelap)
+> Terakhir diupdate: 31 Desember 2026 (§3.14 nomor transaksi di dalam teks jadi tautan); sebelumnya 29 Desember 2026 (§1.13 ikon dua gaya kini juga di judul halaman, kartu KPI, dan kartu hub, menyala saat disorot atau terpilih; menu aktif bernama hitam tebal, bukan indigo; §3.9 batas bulan tanpa garis tebal; §4.1 ikon di judul halaman; §1.13 Pustaka Ikon di Pengaturan; §4.1 form dengan panel pilihan di samping: panelnya jadi deretan chip di bawah `lg`); sebelumnya 24 Desember 2026 (§4.1 bar atas aplikasi: urutan bagian yang menyusut di layar sempit; §1.13 ikon menu dua gaya, dipilih di Pengaturan, aksen indigo hanya saat disorot atau aktif; §4.1 teks aksi sekunder lebih halus; §1.11 menu sidebar terangkat saat disorot, `.nav-item`; §1.2 warna nominal: hanya pendapatan yang berwarna; §3.9 sel dipangkas `ClampedText`, arah kas, menu Tag; §4.1 aksi sekunder tanpa kotak di md+); sebelumnya 22 Desember 2026 (§3.13 garis pemisah antar hari di Timeline HP; §4.1 header dengan beberapa aksi; §3.13: panah detail & "pilih semua" hanya menyentuh baris yang tampil); sebelumnya 21 Desember 2026 (§3.13 Timeline transaksi, tampilan kedua di `/transactions`; hari yang sama: §3.12 `FlipCard` — kartu KPI dashboard berputar jadi popup asal angka, sekaligus pengecualian ketiga di §1.11; sebelumnya 5 Desember 2026: §1.11 pengecualian kedua: kartu lipat `SectionCard` beranimasi tinggi 0↔auto; §8.6 pola landing Portofolio — motion sinematik + serif display, pengecualian terdokumentasi dari §8.5.6; sebelumnya 4 Desember 2026: §1.4a palet tipe akun kini satu modul `accountTypeColors.ts`, §3.1 warna track toggle, §4.3 reduced-motion global, §7.1 anti-slop +5 pola; sebelumnya §5 famili neutral tunggal, §6 ambang tap target, §1.12 avatar, §4.6 kartu KPI hero, §8.5.5 varian panel gelap)
 
 ---
 
@@ -938,6 +938,18 @@ bukan kolom. Untuk riwayat perubahan satu data pakai §4.5.
 **Tombol ganti tampilan** memakai `<SegmentedToggle>`: di baris tab untuk md+, di sebelah
 tombol Filter untuk HP. Ikon saja di bawah 1400px (`ariaLabel` wajib). Pilihan disimpan per
 perangkat (`katalis_tx_view`), bawaannya daftar.
+
+### 3.14 Nomor Transaksi di Dalam Teks
+
+Nomor transaksi lain yang disebut di keterangan ("Penyesuaian TXN-2026-0236: …") adalah tautan ke
+transaksi itu. Di modal detail, tampilkan teksnya lewat
+[`<TransactionRefText>`](../src/components/transactions/detail/TransactionRefText.tsx).
+
+- **Klik membuka sumbernya di modal yang sama** (`onOpen`). Cmd/Ctrl+klik membukanya di tab baru.
+- **Garis bawahnya selalu tampil**, tidak menunggu disorot. `primary-600` di tengah teks `gray-900`
+  hanya berbeda 2,8:1, dan di HP tidak ada hover.
+- **Nomor yang tidak ketemu tetap teks biasa**, mis. karena transaksinya sudah dihapus.
+- **Di baris daftar dan Timeline nomornya tetap teks**, karena seluruh barisnya sudah bisa diklik.
 
 ---
 

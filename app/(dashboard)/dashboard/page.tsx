@@ -1060,6 +1060,7 @@ export default function DashboardPage() {
         onClose={() => setDetailTransaction(null)}
         allTransactions={transactions}
         onTransactionUpdated={setDetailTransaction}
+        onShowRelatedTransaction={setDetailTransaction}
       />
     </div>
   );

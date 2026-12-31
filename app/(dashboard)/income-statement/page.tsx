@@ -830,6 +830,7 @@ function IncomeStatementPageInner() {
         transaction={selectedTransaction}
         isOpen={!!selectedTransaction}
         onClose={() => setSelectedTransaction(null)}
+        onShowRelatedTransaction={setSelectedTransaction}
       />
 
       <IncomeStatementConfigModal

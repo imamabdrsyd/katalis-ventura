@@ -21,7 +21,7 @@ import { OPEN_QUICK_ADD_EVENT } from '@/components/transactions/FloatingQuickAdd
 import { Plus, X, Trash2, CheckCircle2, Calculator, Printer, Loader2, Receipt, ArrowDownUp, List, GitCommitVertical } from 'lucide-react';
 import { AttachmentsIcon, ContactsIcon, JournalIcon, TransactionsIcon } from '@/lib/navIcons';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { useState, useEffect, useCallback, Suspense, useMemo, useId } from 'react';
+import { useState, useEffect, useCallback, Suspense, useMemo, useId, useRef } from 'react';
 import { motion } from 'framer-motion';
 import { getSettlementKind } from '@/lib/accounting/guidance/settlement';
 import { isSettled, isSettlementEntry } from '@/lib/accounting/guidance/settlementCore';
@@ -550,14 +550,23 @@ function TransactionsPageInner() {
     }
   }, [searchParams, setCategoryFilter, setDateRange, setContactFilter]);
 
+  // Tiap nilai ?detail= membuka modal satu kali. Setelah itu, data yang dimuat ulang hanya
+  // menyegarkan modal selama transaksinya masih tampil, tidak menarik user kembali dari
+  // transaksi lain yang sudah dibukanya.
+  const openedDetailRef = useRef<string | null>(null);
   useEffect(() => {
-    if (!detailParam) return;
+    if (!detailParam) {
+      openedDetailRef.current = null;
+      return;
+    }
     const transaction =
       allTransactions.find((item) => item.id === detailParam) ??
       transactions.find((item) => item.id === detailParam);
 
     if (transaction) {
-      setDetailTransaction(transaction);
+      const alreadyOpened = openedDetailRef.current === detailParam;
+      openedDetailRef.current = detailParam;
+      setDetailTransaction((shown) => (alreadyOpened && shown?.id !== detailParam ? shown : transaction));
     }
   }, [allTransactions, detailParam, setDetailTransaction, transactions]);
 

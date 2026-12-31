@@ -867,6 +867,7 @@ export const ContactList = forwardRef<ContactListHandle, ContactListProps>(funct
         transaction={detailTransaction}
         isOpen={!!detailTransaction}
         onClose={() => setDetailTransaction(null)}
+        onShowRelatedTransaction={setDetailTransaction}
       />
     </div>
   );

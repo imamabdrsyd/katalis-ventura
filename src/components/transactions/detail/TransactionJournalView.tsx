@@ -4,6 +4,7 @@ import type { JournalLine, Transaction } from '@/types';
 import { ACCOUNT_TYPE_BADGE_CLASSES } from '@/lib/accountTypeColors';
 import { formatCurrency } from '@/lib/utils';
 import { useLanguage } from '@/context/LanguageContext';
+import { TransactionRefText } from './TransactionRefText';
 
 type JoinedAccount = Transaction['debit_account'];
 
@@ -41,7 +42,13 @@ function JournalAccountRow({ side, account }: { side: string; account: JoinedAcc
  * Isi jurnal transaksi: tabel baris untuk multi-line, pasangan Debit/Kredit
  * untuk double-entry, atau teks arah kas untuk draft yang belum berakun.
  */
-export function TransactionJournalView({ transaction }: { transaction: Transaction }) {
+export function TransactionJournalView({
+  transaction,
+  onShowRelatedTransaction,
+}: {
+  transaction: Transaction;
+  onShowRelatedTransaction?: (transaction: Transaction) => void;
+}) {
   const { t } = useLanguage();
   const lines = transaction.journal_lines;
 
@@ -72,7 +79,13 @@ export function TransactionJournalView({ transaction }: { transaction: Transacti
                       {line.account?.account_name || 'Unknown'}
                     </p>
                     {line.description && (
-                      <p className="text-xs text-gray-400 dark:text-gray-500 mt-0.5">{line.description}</p>
+                      <p className="text-xs text-gray-400 dark:text-gray-500 mt-0.5">
+                        <TransactionRefText
+                          text={line.description}
+                          businessId={transaction.business_id}
+                          onOpen={onShowRelatedTransaction}
+                        />
+                      </p>
                     )}
                   </td>
                   <td className="px-3 py-2 text-right font-medium text-gray-900 dark:text-gray-100">
