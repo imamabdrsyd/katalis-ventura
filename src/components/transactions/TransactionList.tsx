@@ -2,7 +2,7 @@
 
 import { Fragment, useState, useRef, useEffect, useCallback, type CSSProperties, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { ClipboardList, Pencil, Trash2, ListChecks, ArrowDownLeft, ArrowUpRight, ArrowLeftRight, Lock, TextSearch, Search, X, CalendarSearch, Eye, FileText, SlidersHorizontal } from 'lucide-react';
+import { ClipboardList, Pencil, Trash2, ListChecks, ArrowDownLeft, ArrowUpRight, ArrowLeftRight, Lock, TextSearch, Search, X, CalendarSearch, Eye, FileText } from 'lucide-react';
 import { ClampedText } from '@/components/ui/ClampedText';
 import { ContactTypeIcon, CONTACT_TYPE_LABELS } from '@/components/ui/ContactTypeIcon';
 import { useLanguage } from '@/context/LanguageContext';
@@ -12,6 +12,7 @@ import type { Translations } from '@/lib/i18n';
 import type { Transaction, TransactionCategory, Contact } from '@/types';
 import type { TransactionView } from '@/hooks/useTransactionView';
 import { RowBadges, amountToneClass } from './RowBadges';
+import { FILTER_PANEL_ID, FilterButton, SelectManyButton } from './TransactionListTools';
 import { TIMELINE_WIDTH, TransactionTimeline } from './TransactionTimeline';
 import { isCashAccount, isInflowRow } from '@/lib/accounting/classification';
 import { CATEGORY_DOT_CLASSES } from '@/lib/categoryColors';
@@ -49,6 +50,12 @@ interface TransactionListProps {
   contacts?: Contact[];
   hasActiveFilters?: boolean;
   onResetFilters?: () => void;
+  /** Panel filter untuk HP & timeline, yang tidak punya header kolom tabel.
+      Statusnya milik pemanggil karena tombolnya bisa ada di luar komponen ini. */
+  filtersOpen?: boolean;
+  onToggleFilters?: () => void;
+  /** Angka di tombol Filter. */
+  filterCount?: number;
   /** Kelas wadah scroll tabel (md+), mis. batas tinggi. Wadah scroll vertikal
       harus elemen ini — bukan pembungkus di pemanggil — supaya header kolom
       yang sticky benar-benar menempel. */
@@ -57,7 +64,8 @@ interface TransactionListProps {
   onScrolledChange?: (scrolled: boolean) => void;
   /** 'timeline' = baris yang sama disusun per hari di garis waktu. Filter, mode
       pilih, menu klik kanan, dan highlight dipakai bersama kedua tampilan.
-      Kirim SEMUA transaksi yang cocok filter, bukan satu halaman. */
+      Kirim SEMUA transaksi yang cocok filter, bukan satu halaman. Mulai xl
+      pemanggil yang menaruh tombol Filter & Pilih Banyak, di baris tabnya. */
   view?: TransactionView;
   /** Tombol ganti tampilan untuk HP. Di md+ pemanggil menaruhnya di baris tab. */
   viewToggle?: ReactNode;
@@ -305,6 +313,9 @@ export function TransactionList({
   contacts = [],
   hasActiveFilters = false,
   onResetFilters,
+  filtersOpen = false,
+  onToggleFilters,
+  filterCount = 0,
   scrollClassName = '',
   onScrolledChange,
   view = 'list',
@@ -502,10 +513,6 @@ export function TransactionList({
   // Date filter dropdown state
   const [showDateDropdown, setShowDateDropdown] = useState(false);
   const dateDropdownRef = useRef<HTMLDivElement>(null);
-
-  // Panel filter versi HP & timeline — dropdown header tabel tidak ikut terpakai di
-  // sini (header-nya tidak dirender), jadi filter punya panelnya sendiri.
-  const [showMobileFilters, setShowMobileFilters] = useState(false);
 
   // Context menu (klik kanan pada baris) state
   const [contextMenu, setContextMenu] = useState<{ x: number; y: number; transaction: Transaction } | null>(null);
@@ -806,13 +813,6 @@ export function TransactionList({
     );
   }
 
-  // Jumlah filter aktif — dipakai badge tombol Filter di HP.
-  const mobileFilterCount =
-    (categoryFilter ? 1 : 0) +
-    (contactFilter ? 1 : 0) +
-    (activeDescriptionSearch ? 1 : 0) +
-    (dateRange?.start || dateRange?.end ? 1 : 0);
-
   const monthLabel = (date: string) => {
     const d = new Date(date);
     return `${t.common.monthsShort[d.getMonth()] ?? ''} ${d.getFullYear()}`;
@@ -830,38 +830,25 @@ export function TransactionList({
           menempel di header tabel pindah ke panel sendiri. Timeline tidak punya
           header kolom di layar mana pun, jadi memakai panel yang sama. */}
       <div ref={isTimeline ? undefined : mobileListRef} className={isTimeline ? undefined : 'md:hidden'}>
-        <div className={`mb-3 flex items-center gap-2 ${isTimeline ? `md:mb-1 ${TIMELINE_WIDTH}` : ''}`}>
-          <button
-            type="button"
-            onClick={() => setShowMobileFilters((open) => !open)}
-            aria-expanded={showMobileFilters}
+        <div className={`mb-3 flex items-center gap-2 ${isTimeline ? 'md:mb-1 xl:hidden' : ''}`}>
+          <FilterButton
+            open={filtersOpen}
+            count={filterCount}
+            onToggle={onToggleFilters}
             className="btn-ghost flex min-h-[44px] flex-1 items-center justify-center gap-2 px-3 md:-ml-3 md:min-h-0 md:flex-none md:border-transparent md:dark:border-transparent"
-          >
-            <SlidersHorizontal className="h-4 w-4" />
-            {t.common.filter}
-            {mobileFilterCount > 0 && (
-              <span className="inline-flex h-5 min-w-[20px] items-center justify-center rounded-full bg-primary-100 px-1.5 text-xs font-semibold text-primary-600 dark:bg-primary-900/40 dark:text-primary-300">
-                {mobileFilterCount}
-              </span>
-            )}
-          </button>
+          />
           {viewToggle && <div className="md:hidden">{viewToggle}</div>}
           {onEnterSelectMode && !selectMode && (
-            <button
-              type="button"
+            <SelectManyButton
               onClick={() => onEnterSelectMode()}
-              title={t.transactions.selectMany}
-              aria-label={t.transactions.selectMany}
               className="btn-ghost flex min-h-[44px] min-w-[44px] items-center justify-center gap-2 px-3 md:min-h-0 md:border-transparent md:dark:border-transparent"
-            >
-              <ListChecks className="h-4 w-4" />
-              <span className="hidden md:inline">{t.transactions.selectMany}</span>
-            </button>
+              labelClassName="hidden md:inline"
+            />
           )}
         </div>
 
-        {showMobileFilters && (
-          <div className={`mb-3 space-y-3 rounded-xl border border-gray-200 bg-gray-50 p-3 dark:border-gray-700 dark:bg-gray-800/60 md:grid md:grid-cols-2 md:gap-3 md:space-y-0 lg:grid-cols-[1fr_1fr_1fr_1.6fr] ${isTimeline ? TIMELINE_WIDTH : ''}`}>
+        {filtersOpen && (
+          <div id={FILTER_PANEL_ID} className={`mb-3 space-y-3 rounded-xl border border-gray-200 bg-gray-50 p-3 dark:border-gray-700 dark:bg-gray-800/60 md:grid md:grid-cols-2 md:gap-3 md:space-y-0 lg:grid-cols-[1fr_1fr_1fr_1.6fr] ${isTimeline ? TIMELINE_WIDTH : ''}`}>
             {onCategoryFilterChange && (
               <div>
                 <label className={mobileLabelClass} htmlFor="tx-mobile-category">{t.transactions.tableCategory}</label>

@@ -8,6 +8,7 @@ import type { MultiLineFormData } from '@/components/transactions/MultiLineJourn
 import { OcrResultPreviewModal } from '@/components/transactions/OcrResultPreviewModal';
 import type { OcrResult } from '@/lib/ocr/types';
 import { TransactionList } from '@/components/transactions/TransactionList';
+import { FilterButton, SelectManyButton, tabToolClass } from '@/components/transactions/TransactionListTools';
 import { TagFilterMenu } from '@/components/transactions/TagFilterMenu';
 import { TransactionDetailModal } from '@/components/transactions/TransactionDetailModal';
 import { DeleteConfirmModal } from '@/components/transactions/DeleteConfirmModal';
@@ -142,6 +143,10 @@ function TransactionsPageInner() {
   // Main view tab: 'transactions' or 'recurring'
   const [activeView, setActiveView] = useState<'transactions' | 'unsettled' | 'recurring'>('transactions');
   const [listScrolled, setListScrolled] = useState(false);
+  // Panel filter HP & timeline. Statusnya di sini karena tombolnya ada di dua tempat:
+  // baris tab (timeline mulai xl) atau baris milik TransactionList.
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const toggleFilters = useCallback(() => setFiltersOpen((open) => !open), []);
   const tabLayoutId = useId();
 
   // Multi-line prefill dari OCR scan — kalau ada, modal add render MultiLineJournalForm
@@ -431,6 +436,13 @@ function TransactionsPageInner() {
     || Boolean(dateRange.start)
     || Boolean(dateRange.end)
     || activeTagFilters.length > 0;
+
+  // Angka di tombol Filter: hanya isian yang ada di panelnya. Tag dan status punya
+  // penandanya sendiri di baris tab.
+  const filterCount = (activeView === 'unsettled'
+    ? [unsettledCategoryFilter, unsettledContactFilter, unsettledDescriptionSearch.trim(), unsettledDateRange.start || unsettledDateRange.end]
+    : [categoryFilter, contactFilter, descriptionSearch.trim(), dateRange.start || dateRange.end]
+  ).filter(Boolean).length;
 
   const resetTransactionFilters = useCallback(() => {
     setActiveView('transactions');
@@ -763,11 +775,12 @@ function TransactionsPageInner() {
       {/* Transaction List */}
       <div className="bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm rounded-2xl border border-gray-200/60 dark:border-gray-700/60 shadow-[0_1px_3px_rgba(0,0,0,0.04),0_6px_24px_rgba(0,0,0,0.04)] p-3 md:p-5">
 
-        {/* Status Filter Tabs + Tag Filter */}
-        <div className="flex flex-wrap items-center mb-4 border-b border-gray-200 dark:border-gray-700">
+        {/* Tab status + alat daftar (Filter, Tag, ganti tampilan) */}
+        <div className="flex flex-wrap items-center mb-4 border-b border-gray-200 dark:border-gray-700 lg:flex-nowrap">
           {/* Tab menggeser di dalam wadahnya sendiri (scrollbar-hide), bukan
-              melebarkan halaman. */}
-          <div className="flex items-center gap-1 flex-1 min-w-0 overflow-x-auto scrollbar-hide">
+              melebarkan halaman. Di lg+ lebarnya mengikuti isi (basis-auto), supaya
+              saat baris ini sesak nama tag yang menyusut duluan, bukan tabnya. */}
+          <div className="flex items-center gap-1 flex-1 min-w-0 overflow-x-auto scrollbar-hide lg:basis-auto">
             {(() => {
               const isAll = activeView === 'transactions' && statusFilter === 'all';
               const isDraft = activeView === 'transactions' && statusFilter === 'draft';
@@ -843,12 +856,35 @@ function TransactionsPageInner() {
             })()}
           </div>
 
+          {/* Timeline tidak punya header kolom untuk menaruh filter. Mulai xl tombolnya
+              di sini supaya isinya langsung di bawah tab; di bawah xl tidak muat, jadi
+              TransactionList yang menaruhnya di baris sendiri. Pilih Banyak paling kiri:
+              ia hilang selama mode pilih, dan dari situ hilangnya tidak menggeser yang
+              lain. Bila ada menu Tag, tulisannya baru muat mulai 2xl. */}
+          {view === 'timeline' && activeView !== 'recurring' && (
+            <div className="-mt-0.5 mb-1 ml-2 hidden flex-shrink-0 items-center gap-1 xl:flex">
+              {activeView === 'transactions' && canManageTransactions && !selectMode && (
+                <SelectManyButton
+                  onClick={() => handleEnterSelectMode()}
+                  className={tabToolClass()}
+                  labelClassName={allTags.length > 0 ? 'hidden 2xl:inline' : undefined}
+                />
+              )}
+              <FilterButton
+                open={filtersOpen}
+                count={filterCount}
+                onToggle={toggleFilters}
+                className={tabToolClass(filterCount > 0)}
+              />
+            </div>
+          )}
+
           {/* Filter tag: di lg+ satu tombol menu, karena chip berjajar menutupi
               hitungan tab dan sisanya terpotong tanpa tanda. Di bawah lg tetap chip
               di barisnya sendiri, yang digeser dengan jari. */}
           {allTags.length > 0 && activeView !== 'recurring' && (
             <>
-              <div className="-mt-0.5 mb-1 ml-2 hidden flex-shrink-0 lg:block">
+              <div className="-mt-0.5 mb-1 ml-2 hidden min-w-[5.5rem] shrink-[9999] lg:block">
                 <TagFilterMenu
                   tags={allTags}
                   selected={activeTagFilters}
@@ -932,6 +968,9 @@ function TransactionsPageInner() {
             onDateRangeChange={setUnsettledDateRange}
             hasActiveFilters={hasActiveUnsettledFilters}
             onResetFilters={resetUnsettledFilters}
+            filtersOpen={filtersOpen}
+            onToggleFilters={toggleFilters}
+            filterCount={filterCount}
             view={view}
             viewToggle={viewToggle}
             allTransactions={allTransactions}
@@ -1055,6 +1094,9 @@ function TransactionsPageInner() {
           contacts={contacts}
           hasActiveFilters={hasActiveTransactionFilters}
           onResetFilters={resetTransactionFilters}
+          filtersOpen={filtersOpen}
+          onToggleFilters={toggleFilters}
+          filterCount={filterCount}
           view={view}
           viewToggle={viewToggle}
           allTransactions={allTransactions}

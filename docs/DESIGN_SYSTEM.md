@@ -3,7 +3,7 @@
 > **Live document** — setiap perubahan pada token, komponen kanonik, atau pattern UI wajib update dokumen ini di sesi yang sama.
 > Source of truth untuk semua keputusan visual di Katalis Ventura (branding: **AXION**).
 >
-> Terakhir diupdate: 31 Desember 2026 (§3.14 nomor transaksi di dalam teks jadi tautan; §3.6 tombol kembali di header modal); sebelumnya 29 Desember 2026 (§1.13 ikon dua gaya kini juga di judul halaman, kartu KPI, dan kartu hub, menyala saat disorot atau terpilih; menu aktif bernama hitam tebal, bukan indigo; §3.9 batas bulan tanpa garis tebal; §4.1 ikon di judul halaman; §1.13 Pustaka Ikon di Pengaturan; §4.1 form dengan panel pilihan di samping: panelnya jadi deretan chip di bawah `lg`); sebelumnya 24 Desember 2026 (§4.1 bar atas aplikasi: urutan bagian yang menyusut di layar sempit; §1.13 ikon menu dua gaya, dipilih di Pengaturan, aksen indigo hanya saat disorot atau aktif; §4.1 teks aksi sekunder lebih halus; §1.11 menu sidebar terangkat saat disorot, `.nav-item`; §1.2 warna nominal: hanya pendapatan yang berwarna; §3.9 sel dipangkas `ClampedText`, arah kas, menu Tag; §4.1 aksi sekunder tanpa kotak di md+); sebelumnya 22 Desember 2026 (§3.13 garis pemisah antar hari di Timeline HP; §4.1 header dengan beberapa aksi; §3.13: panah detail & "pilih semua" hanya menyentuh baris yang tampil); sebelumnya 21 Desember 2026 (§3.13 Timeline transaksi, tampilan kedua di `/transactions`; hari yang sama: §3.12 `FlipCard` — kartu KPI dashboard berputar jadi popup asal angka, sekaligus pengecualian ketiga di §1.11; sebelumnya 5 Desember 2026: §1.11 pengecualian kedua: kartu lipat `SectionCard` beranimasi tinggi 0↔auto; §8.6 pola landing Portofolio — motion sinematik + serif display, pengecualian terdokumentasi dari §8.5.6; sebelumnya 4 Desember 2026: §1.4a palet tipe akun kini satu modul `accountTypeColors.ts`, §3.1 warna track toggle, §4.3 reduced-motion global, §7.1 anti-slop +5 pola; sebelumnya §5 famili neutral tunggal, §6 ambang tap target, §1.12 avatar, §4.6 kartu KPI hero, §8.5.5 varian panel gelap)
+> Terakhir diupdate: 1 Januari 2027 (§3.13 Filter & Pilih Banyak di Timeline pindah ke baris tab mulai `xl`; §3.9 nama tag menyusut lebih dulu daripada tab); sebelumnya 31 Desember 2026 (§3.14 nomor transaksi di dalam teks jadi tautan; §3.6 tombol kembali di header modal); sebelumnya 29 Desember 2026 (§1.13 ikon dua gaya kini juga di judul halaman, kartu KPI, dan kartu hub, menyala saat disorot atau terpilih; menu aktif bernama hitam tebal, bukan indigo; §3.9 batas bulan tanpa garis tebal; §4.1 ikon di judul halaman; §1.13 Pustaka Ikon di Pengaturan; §4.1 form dengan panel pilihan di samping: panelnya jadi deretan chip di bawah `lg`); sebelumnya 24 Desember 2026 (§4.1 bar atas aplikasi: urutan bagian yang menyusut di layar sempit; §1.13 ikon menu dua gaya, dipilih di Pengaturan, aksen indigo hanya saat disorot atau aktif; §4.1 teks aksi sekunder lebih halus; §1.11 menu sidebar terangkat saat disorot, `.nav-item`; §1.2 warna nominal: hanya pendapatan yang berwarna; §3.9 sel dipangkas `ClampedText`, arah kas, menu Tag; §4.1 aksi sekunder tanpa kotak di md+); sebelumnya 22 Desember 2026 (§3.13 garis pemisah antar hari di Timeline HP; §4.1 header dengan beberapa aksi; §3.13: panah detail & "pilih semua" hanya menyentuh baris yang tampil); sebelumnya 21 Desember 2026 (§3.13 Timeline transaksi, tampilan kedua di `/transactions`; hari yang sama: §3.12 `FlipCard` — kartu KPI dashboard berputar jadi popup asal angka, sekaligus pengecualian ketiga di §1.11; sebelumnya 5 Desember 2026: §1.11 pengecualian kedua: kartu lipat `SectionCard` beranimasi tinggi 0↔auto; §8.6 pola landing Portofolio — motion sinematik + serif display, pengecualian terdokumentasi dari §8.5.6; sebelumnya 4 Desember 2026: §1.4a palet tipe akun kini satu modul `accountTypeColors.ts`, §3.1 warna track toggle, §4.3 reduced-motion global, §7.1 anti-slop +5 pola; sebelumnya §5 famili neutral tunggal, §6 ambang tap target, §1.12 avatar, §4.6 kartu KPI hero, §8.5.5 varian panel gelap)
 
 ---
 
@@ -734,7 +734,7 @@ Warna sama dengan garis horizontal antar baris (`gray-200`/`gray-700`) agar grid
 
 **Warna di baris:** badge kategori, nominal pendapatan (§1.2), dan panah uang masuk. Selain itu netral, termasuk panah uang keluar: arahnya sudah dibaca dari bentuk panah. Arahnya ikut kas yang berpindah, bukan kategori (`ACCOUNTING_LOGIC.md` §8.2). Chip dan lingkaran kontak jadi putih saat baris disorot (`group-hover/row:`), supaya tidak menyatu dengan latar abu baris.
 
-**Filter tag** — [`TagFilterMenu`](../src/components/transactions/TagFilterMenu.tsx): satu tombol di baris tab (`lg`+), isinya daftar centang. Tag yang aktif tertulis di tombolnya, jadi daftar tidak pernah tersaring tanpa kelihatan sebabnya. Di bawah `lg` tetap chip di baris sendiri yang digeser. Jangan taruh chip berjajar di baris tab: chip menutupi hitungan tab, dan sisanya terpotong tanpa tanda.
+**Filter tag** — [`TagFilterMenu`](../src/components/transactions/TagFilterMenu.tsx): satu tombol di baris tab (`lg`+), isinya daftar centang. Tag yang aktif tertulis di tombolnya, jadi daftar tidak pernah tersaring tanpa kelihatan sebabnya. Di bawah `lg` tetap chip di baris sendiri yang digeser. Jangan taruh chip berjajar di baris tab: chip menutupi hitungan tab, dan sisanya terpotong tanpa tanda. Kalau baris tab sesak, nama tag yang menyusut duluan (`shrink-[9999]`), bukan tabnya.
 
 **Batas bulan** tidak diberi garis khusus: garis antar baris sama semua, tanggalnya sudah ada di tiap baris. Bulannya disebut penanda di bawah ini.
 
@@ -943,6 +943,20 @@ bukan kolom. Untuk riwayat perubahan satu data pakai §4.5.
 **Tombol ganti tampilan** memakai `<SegmentedToggle>`: di baris tab untuk md+, di sebelah
 tombol Filter untuk HP. Ikon saja di bawah 1400px (`ariaLabel` wajib). Pilihan disimpan per
 perangkat (`katalis_tx_view`), bawaannya daftar.
+
+**Filter & Pilih Banyak** ([`TransactionListTools.tsx`](../src/components/transactions/TransactionListTools.tsx)).
+Timeline tidak punya header kolom, jadi keduanya butuh tempat sendiri:
+
+- **Mulai `xl` di baris tab**, di kiri menu Tag, supaya isinya langsung di bawah tab (naik 42px).
+  Di bawah `xl` tab saja sudah hampir memenuhi baris itu, jadi keduanya tetap di baris sendiri.
+- **Gayanya `tabToolClass()`, sama dengan menu Tag:** seredup tab yang tidak dipilih, dan jadi pil
+  indigo selama sedang menyaring. Selama panelnya terbuka latarnya abu, karena panel itu muncul di
+  bawah baris tab, tidak menempel ke tombolnya.
+- **Pilih Banyak paling kiri.** Ia hilang di mode pilih dan di tab Belum Lunas; dari posisi itu
+  hilangnya tidak menggeser tombol lain. Kalau bisnisnya punya tag, tulisannya baru tampil mulai
+  `2xl`; di bawah itu ikon saja.
+- Menambah alat di baris ini: ukur dulu di 1280, 1400, dan 1536px, dalam dua bahasa, dengan hitungan
+  tab tiga digit serta filter dan tag yang sedang aktif.
 
 ### 3.14 Nomor Transaksi di Dalam Teks
 

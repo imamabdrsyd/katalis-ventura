@@ -3,10 +3,12 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { ChevronDown, Tag } from 'lucide-react';
 import { useLanguage } from '@/context/LanguageContext';
+import { tabToolClass } from './TransactionListTools';
 
 /**
  * Filter tag di baris tab /transactions (lg+). Tag yang aktif tertulis di
  * tombolnya, jadi daftar tidak pernah tersaring tanpa kelihatan sebabnya.
+ * Namanya ikut menyusut bila pembungkusnya dipersempit.
  */
 export function TagFilterMenu({
   tags,
@@ -54,11 +56,7 @@ export function TagFilterMenu({
         aria-controls={panelId}
         aria-label={active ? `${t.transactions.tagFilter}: ${selected.join(', ')}` : undefined}
         title={active ? selected.join(', ') : undefined}
-        className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 ${
-          active
-            ? 'bg-primary-50 text-primary-600 dark:bg-primary-900/30 dark:text-primary-300'
-            : 'text-gray-500 hover:bg-gray-100 hover:text-gray-700 dark:text-gray-400 dark:hover:bg-gray-700 dark:hover:text-gray-200'
-        }`}
+        className={`max-w-full ${tabToolClass(active)}`}
       >
         <Tag className="h-4 w-4 flex-shrink-0" aria-hidden="true" />
         <span className="max-w-[8rem] truncate">{active ? selected[0] : t.transactions.tagFilter}</span>
