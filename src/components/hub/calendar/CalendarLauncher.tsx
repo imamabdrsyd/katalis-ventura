@@ -314,12 +314,13 @@ export function CalendarLauncher({ headerSlot }: CalendarLauncherProps) {
   );
 
   const unitToolbar = (
-    <div className="flex flex-wrap items-center gap-2">
+    <div className="flex min-w-0 flex-wrap items-center gap-2">
       {activeUnits.length > 1 && (
         <Tabs
           value={selectedUnit.id}
           onChange={handleUnitChange}
           scrollable
+          className="mr-0 pr-0"
           tabs={activeUnits.map((u) => ({ value: u.id, label: u.name }))}
         />
       )}

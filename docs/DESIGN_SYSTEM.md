@@ -440,7 +440,7 @@ import { Tabs } from '@/components/ui/Tabs';
 />
 ```
 
-Props: `tabs` (dengan `icon?`, `badge?`, `hidden?`), `value`, `onChange`, `scrollable?`, `className?`.
+Props: `tabs` (dengan `icon?`, `badge?`, `hidden?`), `value`, `onChange`, `scrollable?`, `iconOnlyMobile?`, `className?`.
 
 **Spec (variant `pill` — satu-satunya canonical variant):**
 - Container: `bg-[#EEF0F2] dark:bg-gray-800` + `rounded-xl` + `p-1`
@@ -449,6 +449,7 @@ Props: `tabs` (dengan `icon?`, `badge?`, `hidden?`), `value`, `onChange`, `scrol
 - Active text: `text-gray-800 dark:text-gray-100`
 - Inactive text: `text-gray-500 dark:text-gray-400` + hover `text-gray-700 dark:text-gray-300`
 - Overflow mobile: tambahkan `scrollable` prop → wraps dengan `overflow-x-auto scrollbar-hide`
+- Ruang sempit di mobile: `iconOnlyMobile` → di bawah `sm` hanya ikon yang tampil (label jadi `aria-label`), tinggi tetap sama. Pakai hanya kalau tab harus sebaris dengan kontrol lain dan judul halaman sudah menyebut tab aktif (contoh: Kalender/Layanan di `HubPage`)
 
 **Kapan pilih Tab vs SegmentedToggle?**
 - **2 opsi binary, switch sangat cepat** → `<SegmentedToggle>` (pill full-rounded)

@@ -17,6 +17,8 @@ interface TabsProps<T extends string = string> {
   onChange: (value: T) => void;
   variant?: 'pill' | 'underline';
   scrollable?: boolean;
+  /** Di bawah `sm` hanya tampilkan ikon (label tetap jadi aria-label). Tab tanpa ikon tetap berlabel. */
+  iconOnlyMobile?: boolean;
   className?: string;
 }
 
@@ -26,6 +28,7 @@ export function Tabs<T extends string = string>({
   onChange,
   variant = 'pill',
   scrollable = false,
+  iconOnlyMobile = false,
   className,
 }: TabsProps<T>) {
   const visibleTabs = tabs.filter((t) => !t.hidden);
@@ -69,28 +72,36 @@ export function Tabs<T extends string = string>({
   return (
     <div className={`${wrapperCls} ${className ?? ''}`}>
       <div className="flex gap-1 bg-[#EEF0F2] dark:bg-gray-800 rounded-xl p-1 w-fit">
-        {visibleTabs.map((tab) => (
-          <button
-            key={tab.value}
-            onClick={() => onChange(tab.value)}
-            className={`relative flex items-center gap-2 px-4 py-1.5 rounded-lg text-sm font-medium whitespace-nowrap transition-colors ${
-              value === tab.value
-                ? 'text-gray-800 dark:text-gray-100'
-                : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300'
-            }`}
-          >
-            {value === tab.value && (
-              <motion.span
-                layoutId={layoutId}
-                className="absolute inset-0 bg-white dark:bg-gray-700 rounded-lg shadow-sm"
-                transition={{ type: 'spring', stiffness: 400, damping: 35 }}
-              />
-            )}
-            {tab.icon && <span className="relative flex-shrink-0 w-4 h-4 flex items-center">{tab.icon}</span>}
-            <span className="relative">{tab.label}</span>
-            {tab.badge && <span className="relative">{tab.badge}</span>}
-          </button>
-        ))}
+        {visibleTabs.map((tab) => {
+          const hideLabel = iconOnlyMobile && !!tab.icon;
+          const labelText = hideLabel && typeof tab.label === 'string' ? tab.label : undefined;
+          return (
+            <button
+              key={tab.value}
+              onClick={() => onChange(tab.value)}
+              aria-label={labelText}
+              title={labelText}
+              className={`relative flex items-center gap-2 px-4 py-1.5 rounded-lg text-sm font-medium whitespace-nowrap transition-colors ${
+                hideLabel ? 'h-8 sm:h-auto' : ''
+              } ${
+                value === tab.value
+                  ? 'text-gray-800 dark:text-gray-100'
+                  : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300'
+              }`}
+            >
+              {value === tab.value && (
+                <motion.span
+                  layoutId={layoutId}
+                  className="absolute inset-0 bg-white dark:bg-gray-700 rounded-lg shadow-sm"
+                  transition={{ type: 'spring', stiffness: 400, damping: 35 }}
+                />
+              )}
+              {tab.icon && <span className="relative flex-shrink-0 w-4 h-4 flex items-center">{tab.icon}</span>}
+              <span className={`relative ${hideLabel ? 'hidden sm:inline' : ''}`}>{tab.label}</span>
+              {tab.badge && <span className="relative">{tab.badge}</span>}
+            </button>
+          );
+        })}
       </div>
     </div>
   );
