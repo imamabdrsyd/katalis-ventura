@@ -99,13 +99,18 @@ function HubPageInner({ variant }: { variant: HubVariant }): ReactNode {
         </div>
 
         {!isFinance && (
-          <div className="flex flex-wrap items-center gap-3">
+          // Mobile hub kalender: tab jadi ikon di ujung kanan, sebaris dgn tombol unit.
+          <div className="flex items-start sm:flex-wrap sm:items-center gap-4 sm:gap-3">
             {/* Tab Layanan: tombol Kelola unit tetap tampil (unit ↔ rate plan dikelola dari sini) */}
             {variant === 'calendar' && tab === 'catalog' && <UnitManagerButton />}
-            {showCalendarHeaderSlot && <div ref={setCalendarHeaderEl} className="flex flex-wrap items-center gap-2" />}
+            {showCalendarHeaderSlot && (
+              <div ref={setCalendarHeaderEl} className="flex flex-1 min-w-0 sm:flex-initial flex-wrap items-center gap-2" />
+            )}
             <Tabs<HubTab>
               value={tab}
               onChange={setTab}
+              iconOnlyMobile={variant === 'calendar'}
+              className={variant === 'calendar' ? 'ml-auto flex-shrink-0 sm:ml-0' : undefined}
               tabs={(() => {
                 const catalogTab = { value: 'catalog' as HubTab, label: catalogLabel, icon: <CatalogIcon className="w-4 h-4" /> };
                 const operationalTab = {

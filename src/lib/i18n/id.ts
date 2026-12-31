@@ -1014,9 +1014,9 @@ export const id = {
 
   hub: {
     posTitle: 'Point of Sales',
-    posSubtitle: 'Kelola katalog dan info yang dipakai AI untuk membalas calon pelanggan',
+    posSubtitle: 'Kelola katalog dan info yang dipakai Agent untuk membalas calon pelanggan',
     calendarTitle: 'Kalender',
-    calendarSubtitle: 'Kelola layanan dan info yang dipakai AI untuk membalas calon pelanggan',
+    calendarSubtitle: 'Kelola layanan dan info yang dipakai Agent untuk membalas calon pelanggan',
     tabCatalog: 'Katalog',
     tabAiInfo: 'Info AI',
     tabKasir: 'Kasir',
@@ -1059,7 +1059,7 @@ export const id = {
     errorImageTitleRequired: 'Judul gambar harus diisi',
     errorMaxImages: 'Maksimal 3 gambar pendukung',
     tabServices: 'Layanan',
-    servicesSubtitle: 'Kelola layanan dan info yang dipakai AI untuk membalas calon pelanggan',
+    servicesSubtitle: 'Kelola layanan dan info yang dipakai Agent untuk membalas calon pelanggan',
   },
 
   calendar: {

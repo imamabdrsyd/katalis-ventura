@@ -1001,9 +1001,9 @@ export const en: Translations = {
 
   hub: {
     posTitle: 'Point of Sales',
-    posSubtitle: 'Manage your catalog and the info your AI uses to reply to leads',
+    posSubtitle: 'Manage your catalog and the info your Agent uses to reply to leads',
     calendarTitle: 'Calendar',
-    calendarSubtitle: 'Manage your services and the info your AI uses to reply to leads',
+    calendarSubtitle: 'Manage your services and the info your Agent uses to reply to leads',
     tabCatalog: 'Catalog',
     tabAiInfo: 'AI Info',
     tabKasir: 'Cashier',
@@ -1046,7 +1046,7 @@ export const en: Translations = {
     errorImageTitleRequired: 'Image title is required',
     errorMaxImages: 'Maximum 3 supporting images',
     tabServices: 'Services',
-    servicesSubtitle: 'Manage your services and the info your AI uses to reply to leads',
+    servicesSubtitle: 'Manage your services and the info your Agent uses to reply to leads',
   },
 
   calendar: {
