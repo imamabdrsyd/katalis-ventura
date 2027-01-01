@@ -7,32 +7,49 @@ import {
   AnalyticsIcon,
   ArApIcon,
   AssetConsoleIcon,
+  AttachmentsIcon,
   BankIcon,
   BudgetIcon,
+  BusinessIcon,
   CalendarIcon,
   CashFlowIcon,
   CatalogIcon,
+  ContactsIcon,
+  DashboardIcon,
+  DataIcon,
   EquityIcon,
   EventsIcon,
+  IntegrationsIcon,
   InvoiceIcon,
+  JournalIcon,
+  LeadsIcon,
   LedgerIcon,
   MarketIcon,
+  MembersIcon,
+  OmniChannelIcon,
   ProfitLossIcon,
   ReportsIcon,
   ScenarioIcon,
+  SiteContentIcon,
   StoreIcon,
+  TransactionsIcon,
   TrialBalanceIcon,
+  type NavIcon,
 } from '@/lib/navIcons';
 import { isAssetConsoleSector, supportsEventRegistration } from '@/lib/businessSectors';
 import type { Translations } from '@/lib/i18n/types';
+import type { Business } from '@/types';
 
-export type NavItem = {
+export type NavLink = {
   href: string;
   label: string;
   icon: LucideIcon;
   /** Deskripsi singkat untuk kartu di halaman hub (opsional). */
   description?: string;
 };
+
+/** Halaman di menu: ikonnya selalu dua gaya (navIcons.ts). */
+export type NavItem = NavLink & { icon: NavIcon };
 
 export type NavSectionKey = 'accounting' | 'financialReports' | 'analytics';
 
@@ -47,7 +64,7 @@ export type NavSection = {
   subtitle: string;
   /** Route halaman hub dedicated. */
   href: string;
-  icon: LucideIcon;
+  icon: NavIcon;
   items: NavItem[];
   /**
    * Aksi utama section, dirender sebagai tombol di header hub (bukan kartu).
@@ -55,7 +72,7 @@ export type NavSection = {
    * — makanya hanya tampil untuk role manager. Dipakai Akuntansi → Journal Entry
    * setelah shortcut balik-arah di header Journal Entry dihapus.
    */
-  cta?: NavItem;
+  cta?: NavLink;
 };
 
 /**
@@ -163,6 +180,51 @@ export function buildNavSections(t: Translations): NavSection[] {
       ],
     },
   ];
+}
+
+/**
+ * Nama dan ikon halaman dashboard menurut menunya, untuk alamat apa pun; null bila
+ * tidak terdaftar. Awalan terpanjang yang menang, supaya /transactions/attachments
+ * tidak terbaca "Transaksi".
+ */
+export function getPage(
+  url: string,
+  t: Translations,
+  business?: Pick<Business, 'business_type' | 'business_sector'> | null
+): { label: string; icon?: NavIcon } | null {
+  const [pathname, search = ''] = url.split('?');
+  // Tab-nya punya pintasan sendiri di sidebar (Anggota, Kontak), jadi ikut tab yang dibuka.
+  if (/^\/businesses\/[^/]+\/config$/.test(pathname)) {
+    const tabs: Record<string, { label: string; icon: NavIcon }> = {
+      members: { label: t.businessConfig.tabMembers, icon: MembersIcon },
+      contacts: { label: t.businessConfig.tabContacts, icon: ContactsIcon },
+      'omni-channel': { label: t.businessConfig.tabOmnichannel, icon: OmniChannelIcon },
+      integrations: { label: t.businessConfig.tabIntegrations, icon: IntegrationsIcon },
+      data: { label: t.businessConfig.tabData, icon: DataIcon },
+    };
+    return (
+      tabs[new URLSearchParams(search).get('tab') ?? 'members'] ?? { label: t.nav.manageBusiness, icon: BusinessIcon }
+    );
+  }
+  const pages: { href: string; label: string; icon?: NavIcon }[] = [
+    { href: '/dashboard', label: t.nav.dashboard, icon: DashboardIcon },
+    { href: '/transactions', label: t.nav.transactions, icon: TransactionsIcon },
+    { href: '/transactions/journal-entry', label: t.nav.journalEntry, icon: JournalIcon },
+    { href: '/transactions/attachments', label: t.attachmentGallery.navLabel, icon: AttachmentsIcon },
+    { href: '/leads', label: t.nav.leads, icon: LeadsIcon },
+    { href: '/businesses', label: t.nav.manageBusiness, icon: BusinessIcon },
+    { href: '/admin', label: t.nav.siteContent, icon: SiteContentIcon },
+    { href: '/agent', label: t.nav.agenticWorkspace },
+    { href: '/settings', label: t.nav.settings },
+    getAssetConsoleNavItem(t.nav),
+    getPosNavItem(business?.business_type, { ...t.nav, events: t.events.hubTitle }, business?.business_sector),
+    ...buildNavSections(t).flatMap(({ href, title, icon, items }) => [{ href, label: title, icon }, ...items]),
+  ];
+  return (
+    pages
+      .filter(({ href }) => pathname === href || pathname.startsWith(`${href}/`))
+      .sort((a, b) => b.href.length - a.href.length)[0] ?? null
+  );
 }
 
 /**

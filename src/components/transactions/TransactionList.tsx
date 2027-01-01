@@ -809,7 +809,7 @@ export function TransactionList({
 
   if (loading) {
     return (
-      <ListSkeleton rows={8} className="p-4" />
+      <ListSkeleton page rows={8} className="p-4" />
     );
   }
 

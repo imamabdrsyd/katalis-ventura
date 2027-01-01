@@ -404,7 +404,7 @@ function LeadsPageInner() {
         >
           <div className="flex-1 min-h-0 overflow-y-auto py-2 divide-y divide-gray-100 dark:divide-gray-700/60">
             {loadingLeads ? (
-              <ListSkeleton rows={6} className="p-4" />
+              <ListSkeleton page rows={6} className="p-4" />
             ) : leads.length === 0 ? (
               <div className="flex items-center justify-center h-full">
                 {loadingChannels ? (

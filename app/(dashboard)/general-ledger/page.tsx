@@ -254,7 +254,7 @@ function GeneralLedgerPageInner() {
             {/* Account List */}
             <div className="overflow-y-auto flex-1 min-h-0">
               {loading || accountsLoading ? (
-                <ListSkeleton rows={8} className="p-3" />
+                <ListSkeleton page rows={8} className="p-3" />
               ) : allLedgers.length === 0 ? (
                 <div className="p-6 text-center text-sm text-gray-500 dark:text-gray-400">
                   {t.generalLedger.noAccountsFound}

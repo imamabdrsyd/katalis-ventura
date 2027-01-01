@@ -3,6 +3,7 @@ import type { Translations } from './types';
 export const en: Translations = {
   common: {
     loading: 'Loading...',
+    loadingPage: 'Loading {page}…',
     save: 'Save',
     saving: 'Saving...',
     cancel: 'Cancel',

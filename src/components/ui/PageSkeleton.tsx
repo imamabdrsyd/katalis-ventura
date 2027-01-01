@@ -2,14 +2,19 @@
 
 import type { ReactNode } from 'react';
 import { useLanguage } from '@/context/LanguageContext';
+import { usePageLoadingSignal } from '@/lib/pageLoading';
 
 /**
  * Pembungkus bersama semua skeleton.
  * Mengumumkan status memuat ke screen reader — menggantikan teks "Memuat…"
  * yang dulu menyertai spinner terpusat.
+ *
+ * `page` = ini isi utama halaman, bukan panel kecil: bila memuatnya lama, layout
+ * menampilkan `SlowLoading` di atasnya.
  */
-function SkeletonRoot({ className, children }: { className?: string; children: ReactNode }) {
+export function SkeletonRoot({ page, className, children }: { page?: boolean; className?: string; children: ReactNode }) {
   const { t } = useLanguage();
+  usePageLoadingSignal(page ?? false);
   return (
     <div role="status" aria-busy="true" className={className}>
       <span className="sr-only">{t.common.loading}</span>
@@ -22,7 +27,7 @@ const PULSE = 'animate-pulse motion-reduce:animate-none';
 
 export function PageSkeleton() {
   return (
-    <SkeletonRoot className={`p-6 space-y-6 ${PULSE}`}>
+    <SkeletonRoot page className={`p-6 space-y-6 ${PULSE}`}>
       <div className="space-y-2">
         <div className="h-7 w-48 bg-gray-200 dark:bg-gray-700 rounded-lg" />
         <div className="h-4 w-72 bg-gray-100 dark:bg-gray-800 rounded" />
@@ -44,7 +49,7 @@ export function PageSkeleton() {
 
 export function TableSkeleton() {
   return (
-    <SkeletonRoot className={`p-6 space-y-4 ${PULSE}`}>
+    <SkeletonRoot page className={`p-6 space-y-4 ${PULSE}`}>
       <div className="space-y-2">
         <div className="h-7 w-48 bg-gray-200 dark:bg-gray-700 rounded-lg" />
         <div className="h-4 w-64 bg-gray-100 dark:bg-gray-800 rounded" />
@@ -61,7 +66,7 @@ export function TableSkeleton() {
 
 export function ReportSkeleton() {
   return (
-    <SkeletonRoot className={`p-6 space-y-6 ${PULSE}`}>
+    <SkeletonRoot page className={`p-6 space-y-6 ${PULSE}`}>
       <div className="flex items-center justify-between">
         <div className="space-y-2">
           <div className="h-7 w-48 bg-gray-200 dark:bg-gray-700 rounded-lg" />
@@ -84,7 +89,7 @@ export function ReportSkeleton() {
 /** Halaman form/pengaturan — header + panel kiri (profil) & tumpukan kartu isian kanan. */
 export function FormSkeleton() {
   return (
-    <SkeletonRoot className={`p-8 max-w-7xl mx-auto space-y-8 ${PULSE}`}>
+    <SkeletonRoot page className={`p-8 max-w-7xl mx-auto space-y-8 ${PULSE}`}>
       <div className="space-y-2">
         <div className="h-8 w-44 bg-gray-200 dark:bg-gray-700 rounded-lg" />
         <div className="h-4 w-64 bg-gray-100 dark:bg-gray-800 rounded" />
@@ -96,6 +101,23 @@ export function FormSkeleton() {
             <div key={i} className="h-24 bg-gray-100 dark:bg-gray-800 rounded-2xl" />
           ))}
         </div>
+      </div>
+    </SkeletonRoot>
+  );
+}
+
+/** Konten Situs (/admin): header + grid kartu menu. Dipasang dari layout dashboard. */
+export function HubSkeleton() {
+  return (
+    <SkeletonRoot page className={`p-4 md:p-8 max-w-5xl mx-auto ${PULSE}`}>
+      <div className="mb-8 space-y-2">
+        <div className="h-7 w-48 bg-gray-200 dark:bg-gray-700 rounded-lg" />
+        <div className="h-4 w-full max-w-md bg-gray-100 dark:bg-gray-800 rounded" />
+      </div>
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        {Array.from({ length: 5 }).map((_, i) => (
+          <div key={i} className="h-44 bg-gray-100 dark:bg-gray-800 rounded-2xl" />
+        ))}
       </div>
     </SkeletonRoot>
   );
@@ -131,7 +153,7 @@ export function CardFormSkeleton() {
  */
 export function CardGridSkeleton({ count = 6 }: { count?: number }) {
   return (
-    <SkeletonRoot className={`grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 ${PULSE}`}>
+    <SkeletonRoot page className={`grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 ${PULSE}`}>
       {Array.from({ length: count }).map((_, i) => (
         <div key={i} className="h-44 bg-gray-100 dark:bg-gray-800 rounded-2xl" />
       ))}
@@ -143,9 +165,9 @@ export function CardGridSkeleton({ count = 6 }: { count?: number }) {
  * Baris list vertikal **tanpa header** — untuk panel/daftar sempit di dalam
  * halaman (mis. daftar akun di sidebar buku besar).
  */
-export function ListSkeleton({ rows = 6, className = '' }: { rows?: number; className?: string }) {
+export function ListSkeleton({ rows = 6, className = '', page }: { rows?: number; className?: string; page?: boolean }) {
   return (
-    <SkeletonRoot className={`space-y-2 ${PULSE} ${className}`}>
+    <SkeletonRoot page={page} className={`space-y-2 ${PULSE} ${className}`}>
       {Array.from({ length: rows }).map((_, i) => (
         <div key={i} className="h-14 bg-gray-100 dark:bg-gray-800 rounded-lg" />
       ))}

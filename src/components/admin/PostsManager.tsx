@@ -16,6 +16,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { ArrowLeft, ExternalLink, FileText, Plus, Trash2 } from 'lucide-react';
 import { useConfirm } from '@/context/ConfirmContext';
+import { SkeletonRoot } from '@/components/ui/PageSkeleton';
 import { BlockEditor, MarkupHint } from './BlockEditor';
 import { ImageField, SectionCard, TextField } from './SiteEditorFields';
 import type { ContentBlock, Locale, PostCollection, SitePost } from '@/lib/site/types';
@@ -352,10 +353,10 @@ export function PostsManager({ collection }: { collection: PostCollection }) {
       </header>
 
       {loading ? (
-        <div className="space-y-3">
+        <SkeletonRoot page className="space-y-3">
           <div className="h-20 animate-pulse rounded-2xl bg-gray-200 dark:bg-gray-700" />
           <div className="h-20 animate-pulse rounded-2xl bg-gray-200 dark:bg-gray-700" />
-        </div>
+        </SkeletonRoot>
       ) : posts.length === 0 ? (
         <div className="card-static text-center">
           <FileText className="mx-auto mb-3 h-8 w-8 text-gray-300 dark:text-gray-600" />

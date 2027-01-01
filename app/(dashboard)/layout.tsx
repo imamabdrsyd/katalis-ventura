@@ -1,7 +1,7 @@
 'use client';
 
 import { usePathname } from 'next/navigation';
-import { useState, useEffect } from 'react';
+import { Suspense, useState, useEffect } from 'react';
 import { BusinessProvider, useBusinessContext } from '@/context/BusinessContext';
 import { useLanguage } from '@/context/LanguageContext';
 import { Plus } from 'lucide-react';
@@ -12,6 +12,8 @@ import { useUIPreferences } from '@/context/UIPreferencesContext';
 import { isManagerRole } from '@/lib/roles';
 import { Sidebar } from '@/components/layout/Sidebar';
 import { Header } from '@/components/layout/Header';
+import { SlowLoading } from '@/components/layout/SlowLoading';
+import { HubSkeleton } from '@/components/ui/PageSkeleton';
 import { useSidebarSwipe } from '@/hooks/useSidebarSwipe';
 
 /** Route yang sudah punya form/input sendiri di bawah layar — tanpa FAB "+" mobile. */
@@ -26,6 +28,15 @@ function DashboardLayoutInner({ children }: { children: React.ReactNode }) {
   const { showAIFab } = useUIPreferences();
   const pathname = usePathname();
   const canManageInner = isManagerRole(userRole);
+
+  // /admin memeriksa hak akses di server sebelum apa pun tampil, jadi tanpa batas Suspense ini
+  // klik "Konten Situs" tidak terlihat berefek sampai server menjawab. Dipasang hanya setelah
+  // pindah menu, dan bukan lewat (dashboard)/loading.tsx: kalau ikut berlaku saat /admin dibuka
+  // langsung, orang luar menerima status 200 sebelum pemeriksaannya selesai, padahal harus 404.
+  const [firstPathname] = useState(pathname);
+  const [hasNavigated, setHasNavigated] = useState(false);
+  if (!hasNavigated && pathname !== firstPathname) setHasNavigated(true);
+  const showSkeletonWhileGated = hasNavigated && pathname.startsWith('/admin');
 
   // Halaman (mis. CTA "Tambah Transaksi" di /transactions) membuka Entri Cepat
   // global lewat event — state modalnya hanya ada di layout ini.
@@ -77,9 +88,11 @@ function DashboardLayoutInner({ children }: { children: React.ReactNode }) {
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
         >
-          {children}
+          {showSkeletonWhileGated ? <Suspense fallback={<HubSkeleton />}>{children}</Suspense> : children}
         </motion.div>
       </main>
+
+      <SlowLoading sidebarCollapsed={sidebarCollapsed} />
 
       {/* Global Floating Quick Add Button with shared state */}
       <FloatingQuickAdd isOpen={quickAddOpen} onOpenChange={setQuickAddOpen} />

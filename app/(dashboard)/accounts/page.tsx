@@ -13,6 +13,7 @@ import { createAccountFromForm } from '@/components/accounts/createAccountFromFo
 import { AccountDeleteModal } from '@/components/accounts/AccountDeleteModal';
 import { AnimatedDialog } from '@/components/ui/AnimatedDialog';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { SkeletonRoot } from '@/components/ui/PageSkeleton';
 import { Plus, Search, ChevronDown, ChevronRight, Lock, CheckCircle2, MoreVertical, Building2, BadgeDollarSign } from 'lucide-react';
 import { AccountsIcon } from '@/lib/navIcons';
 import { ACCOUNT_TYPE_DOT_CLASSES } from '@/lib/accountTypeColors';
@@ -289,13 +290,13 @@ export default function AccountsPage() {
 
       {/* Loading State */}
       {loading && (
-        <div className="space-y-4">
+        <SkeletonRoot page className="space-y-4">
           {[1, 2, 3, 4, 5].map(i => (
             <div key={i} className="bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 p-4">
               <div className="h-6 w-40 bg-gray-200 dark:bg-gray-700 rounded animate-pulse" />
             </div>
           ))}
-        </div>
+        </SkeletonRoot>
       )}
 
       {/* Account Tree — dual panel */}

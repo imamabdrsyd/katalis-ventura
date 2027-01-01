@@ -1,4 +1,4 @@
-import { createLucideIcon, type IconNode } from 'lucide-react';
+import { createLucideIcon, type IconNode, type LucideIcon } from 'lucide-react';
 
 /**
  * Ikon menu dan halaman, masing-masing dalam dua gaya yang dipilih user di Pengaturan
@@ -22,11 +22,23 @@ import { createLucideIcon, type IconNode } from 'lucide-react';
 /** Isi `d` sebuah path, atau elemen lucide yang bukan path. */
 type Stroke = string | [tag: 'rect' | 'circle' | 'ellipse', attrs: Record<string, string>];
 
+/**
+ * Gerakan ikon saat halamannya lama dimuat (`SlowLoading`, DESIGN_SYSTEM.md §4.3),
+ * dalam unit kanvas 24. Cincinnya melompat `up` lalu mendarat `down` di bawah tempat
+ * asalnya. Kalau cincinnya poros, ia diam dan goresan `body` nomor ini yang berayun.
+ */
+export type IconMotion = { up: number; down: number } | { swing: number[]; deg: number };
+
 export interface AxionShape {
   body: string[];
   ring: [cx: number, cy: number, r: number];
   baseline: string;
+  /** Wajib untuk ikon halaman; ikon kartu KPI tidak pernah bergerak. */
+  motion?: IconMotion;
 }
+
+/** Ikon dua gaya. Bentuk AXION-nya ikut dibawa supaya `SlowLoading` tahu gerakannya. */
+export type NavIcon = LucideIcon & { axion: AxionShape };
 
 interface ClassicShape {
   body: Stroke[];
@@ -40,17 +52,22 @@ function toNodes(strokes: Stroke[], key: string, className: string): IconNode {
   });
 }
 
-export function navIcon(name: string, axion: AxionShape, classic: ClassicShape) {
+export function navIcon(name: string, axion: AxionShape, classic: ClassicShape): NavIcon {
   const [cx, cy, r] = axion.ring;
   const ring: Stroke = ['circle', { cx: `${cx}`, cy: `${cy}`, r: `${r}` }];
+  const swings = (i: number) => !!axion.motion && 'swing' in axion.motion && axion.motion.swing.includes(i);
 
-  return createLucideIcon(`axion-${name}`, [
-    ...toNodes(axion.body, 'axion-body', 'nav-icon-axion'),
-    ...toNodes([ring, axion.baseline], 'axion-accent', 'nav-icon-axion nav-icon-accent'),
+  const icon = createLucideIcon(`axion-${name}`, [
+    ...axion.body.flatMap((d, i) =>
+      toNodes([d], `axion-body-${i}`, `nav-icon-axion ${swings(i) ? 'nav-icon-swing' : 'nav-icon-body'}`)
+    ),
+    ...toNodes([ring], 'axion-ring', 'nav-icon-axion nav-icon-accent nav-icon-ring'),
+    ...toNodes([axion.baseline], 'axion-line', 'nav-icon-axion nav-icon-accent nav-icon-line'),
     // Aksen lebih dulu, supaya badannya menutup sambungan garis yang bersentuhan.
     ...toNodes(classic.accent, 'classic-accent', 'nav-icon-classic nav-icon-accent'),
     ...toNodes(classic.body, 'classic-body', 'nav-icon-classic'),
   ]);
+  return Object.assign(icon, { axion });
 }
 
 // Bentuk AXION yang dipakai lebih dari satu ikon, termasuk kartu KPI.
@@ -60,6 +77,7 @@ export const METER: AxionShape = {
   body: ['M4.6 17.2a9.2 9.2 0 1 1 14.8 0', 'm14 9.9 2.6-2.7'],
   ring: [12, 12, 2.6],
   baseline: 'M8.5 21h7',
+  motion: { swing: [1], deg: 65 },
 };
 
 /** Timbangan, cincin jadi poros lengannya. */
@@ -71,6 +89,7 @@ export const SCALES: AxionShape = {
   ],
   ring: [12, 4.6, 2.4],
   baseline: 'M7.5 21h9',
+  motion: { swing: [1, 2], deg: 10 },
 };
 
 /** Kalender dengan satu tanggal terpilih. */
@@ -78,6 +97,7 @@ export const CALENDAR: AxionShape = {
   body: ['M20.5 17V7A2.5 2.5 0 0 0 18 4.5H6A2.5 2.5 0 0 0 3.5 7v10', 'M8 2.3v4', 'M16 2.3v4', 'M3.5 9.6h17'],
   ring: [12, 14.8, 2],
   baseline: 'M4 21h16',
+  motion: { up: 1.2, down: 2.2 },
 };
 
 /** Batang yang makin tinggi, cincin di puncak yang tertinggi. */
@@ -85,6 +105,7 @@ export const BARS: AxionShape = {
   body: ['M5 13v4', 'M12 9.5V17', 'M19 8.2V17'],
   ring: [19, 5.6, 2.6],
   baseline: 'M4 21h16',
+  motion: { up: 2.8, down: 0 },
 };
 
 /** Dua lilin harga, badan lilin kedua jadi cincin. */
@@ -98,6 +119,7 @@ export const CANDLES: AxionShape = {
   ],
   ring: [16.8, 9.9, 2.9],
   baseline: 'M4 21h16',
+  motion: { up: 3, down: 3 },
 };
 
 const CARD = 'M7 2.5h10a3 3 0 0 1 3 3v13a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3v-13a3 3 0 0 1 3-3z';
@@ -117,6 +139,7 @@ export const BusinessIcon = navIcon(
     body: ['M7 17V5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v12', 'M7 10.5H5a2 2 0 0 0-2 2V17', 'M17 8h2a2 2 0 0 1 2 2v7'],
     ring: [12, 9.2, 2.2],
     baseline: 'M4 21h16',
+    motion: { up: 1.8, down: 7.6 },
   },
   {
     body: [
@@ -134,6 +157,7 @@ export const AccountingIcon = navIcon(
     body: [CARD, 'M8 6.6h8', 'M8.2 12h.01', 'M8.2 17.4h.01'],
     ring: [14.3, 12, 2],
     baseline: 'M12.3 17.4h4',
+    motion: { up: 1.5, down: 1.4 },
   },
   {
     body: [['rect', { width: '16', height: '20', x: '4', y: '2', rx: '2' }]],
@@ -164,6 +188,7 @@ export const AnalyticsIcon = navIcon(
     body: ['m3 15.5 4.6-4.8a.8.8 0 0 1 1.1 0l3 2.8a.8.8 0 0 0 1.1 0l3.6-4.2'],
     ring: [18.4, 6, 2.8],
     baseline: 'M4 21h16',
+    motion: { up: 3, down: 0 },
   },
   {
     body: ['M12 16v5', 'M16 14v7', 'M20 10v11', 'M4 18v3', 'M8 14v7'],
@@ -178,6 +203,7 @@ export const LeadsIcon = navIcon(
     body: ['M18.5 2.5h-13a3 3 0 0 0-3 3v14.9a.8.8 0 0 0 1.3.6L7.4 18h11.1a3 3 0 0 0 3-3V5.5a3 3 0 0 0-3-3z'],
     ring: [12, 8, 2.2],
     baseline: 'M8.5 13.6h7',
+    motion: { up: 1.4, down: 1.4 },
   },
   {
     body: [
@@ -210,6 +236,7 @@ export const MembersIcon = navIcon(
     body: ['M3.2 17.3a5.6 4.3 0 0 1 11.2 0', 'M15.5 4.1a2.9 2.9 0 0 1 0 5.4', 'M17.7 13.3a5.6 4.3 0 0 1 3.1 4'],
     ring: [8.8, 6.8, 2.9],
     baseline: 'M4 21h16',
+    motion: { up: 3, down: 1.3 },
   },
   {
     body: ['M16 3.128a4 4 0 0 1 0 7.744', 'M22 21v-2a4 4 0 0 0-3-3.87'],
@@ -220,7 +247,7 @@ export const MembersIcon = navIcon(
 /** AXION: kartu kontak. Klasik: Contact. */
 export const ContactsIcon = navIcon(
   'contacts',
-  { body: [CARD], ring: [12, 9.3, 2.9], baseline: 'M8.3 16.6h7.4' },
+  { body: [CARD], ring: [12, 9.3, 2.9], baseline: 'M8.3 16.6h7.4', motion: { up: 2, down: 2.4 } },
   {
     body: ['M16 2v2', 'M8 2v2', ['rect', { x: '3', y: '4', width: '18', height: '18', rx: '2' }]],
     accent: ['M7 22v-2a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v2', ['circle', { cx: '12', cy: '11', r: '3' }]],
@@ -238,6 +265,7 @@ export const StoreIcon = navIcon(
     ],
     ring: [12, 15, 2.1],
     baseline: 'M4 21h16',
+    motion: { up: 1.1, down: 1.9 },
   },
   {
     body: ['M4 10.95V19a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8.05', 'M15 21v-5a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v5'],
@@ -259,6 +287,7 @@ export const CatalogIcon = navIcon(
     ],
     ring: [12, 10.4, 2.2],
     baseline: 'M8 21.5h8',
+    motion: { up: 3, down: 0 },
   },
   {
     body: [
@@ -275,6 +304,7 @@ export const EventsIcon = navIcon(
     body: ['M3.7 17.3 8.3 6.7l7 7z', 'M12.3 6.6c.5-1.4.2-2.7-.9-3.9', 'M16.2 11.6c1.6-.7 3.1-.6 4.6.3'],
     ring: [17.6, 5.6, 2.2],
     baseline: 'M4 21h16',
+    motion: { up: 3.2, down: 1.5 },
   },
   {
     body: [
@@ -304,6 +334,7 @@ export const AssetConsoleIcon = navIcon(
     ],
     ring: [15.8, 8.5, 1.9],
     baseline: 'M8 21h8',
+    motion: { up: 1.5, down: 1.6 },
   },
   {
     body: [
@@ -316,7 +347,7 @@ export const AssetConsoleIcon = navIcon(
 /** AXION: globe meja, bolanya cincin dan garisnya kaki. Klasik: Globe. */
 export const SiteContentIcon = navIcon(
   'site-content',
-  { body: ['M17.3 2.9a8.5 8.5 0 0 1-12 12'], ring: [11.2, 8.9, 4.2], baseline: 'M7.5 21.2h8' },
+  { body: ['M17.3 2.9a8.5 8.5 0 0 1-12 12'], ring: [11.2, 8.9, 4.2], baseline: 'M7.5 21.2h8', motion: { up: 4, down: 2 } },
   {
     body: [['circle', { cx: '12', cy: '12', r: '10' }]],
     accent: ['M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20', 'M2 12h20'],
@@ -330,6 +361,7 @@ export const TransactionsIcon = navIcon(
     body: ['M5.5 3h13a3 3 0 0 1 3 3v8.5a3 3 0 0 1-3 3h-13a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3z', 'M2.5 7.4h19'],
     ring: [16.4, 12.4, 1.9],
     baseline: 'M4 21h16',
+    motion: { up: 1.2, down: 1.3 },
   },
   {
     body: [['rect', { width: '20', height: '14', x: '2', y: '5', rx: '2' }]],
@@ -347,6 +379,7 @@ export const AttachmentsIcon = navIcon(
     ],
     ring: [10, 12.3, 2],
     baseline: 'M6.8 17.6h6.4',
+    motion: { up: 1.4, down: 1.3 },
   },
   {
     body: ['M18.829 8.829a4 4 0 1 0-5.657-5.657l-8.379 8.551a6 6 0 1 0 8.485 8.485l8.379-8.551'],
@@ -371,6 +404,7 @@ export const JournalIcon = navIcon(
     ],
     ring: [12, 8.7, 1.9],
     baseline: 'M4 21h16',
+    motion: { up: 2.6, down: 0 },
   },
   OPEN_BOOK
 );
@@ -382,6 +416,7 @@ export const AccountsIcon = navIcon(
     body: ['M5.7 8.2V14a2.5 2.5 0 0 0 2.5 2.5h1.3', 'M5.7 10.8h3.8', 'M12.2 5.2H21', 'M13.6 10.8H21', 'M13.6 16.5H21'],
     ring: [5.7, 5.2, 2.6],
     baseline: 'M4 21h16',
+    motion: { up: 3, down: 0 },
   },
   OPEN_BOOK
 );
@@ -396,6 +431,7 @@ export const LedgerIcon = navIcon(
     ],
     ring: [12, 5.9, 2.5],
     baseline: 'M4 21h16',
+    motion: { up: 3, down: 1.7 },
   },
   {
     body: [
@@ -413,6 +449,7 @@ export const TrialBalanceIcon = navIcon(
     body: ['M3 5.6h6.6', 'M14.4 5.6H21', 'M12 8V17', 'M4 10.9h4', 'M16 10.9h4', 'M4 16h4', 'M16 16h4'],
     ring: [12, 5.6, 2.4],
     baseline: 'M4 21h16',
+    motion: { up: 3.2, down: 0 },
   },
   {
     body: [
@@ -434,6 +471,7 @@ export const ArApIcon = navIcon(
     ],
     ring: [14, 6.8, 2.9],
     baseline: 'M4 21h16',
+    motion: { up: 2.4, down: 2.9 },
   },
   {
     body: [
@@ -452,6 +490,7 @@ export const InvoiceIcon = navIcon(
     body: ['M5 21V5a2.5 2.5 0 0 1 2.5-2.5h9A2.5 2.5 0 0 1 19 5v16l-2.33-1.7L14.33 21 12 19.3 9.67 21l-2.34-1.7z'],
     ring: [12, 8.2, 2.2],
     baseline: 'M9 14.4h6',
+    motion: { up: 1.6, down: 2 },
   },
   {
     body: [
@@ -469,6 +508,7 @@ export const BankIcon = navIcon(
     body: ['M11 2.9a2.2 2.2 0 0 1 2 0l7.3 3.7c1 .5.6 2-.5 2H4.2c-1.1 0-1.5-1.5-.5-2z', 'M5.5 12.2V17', 'M18.5 12.2V17'],
     ring: [12, 14, 2.3],
     baseline: 'M4 21h16',
+    motion: { up: 1.2, down: 2.7 },
   },
   {
     body: [
@@ -492,6 +532,7 @@ export const CashFlowIcon = navIcon(
     body: ['M5 3.5v12.7', 'm2.4 13.6 2.6 2.6 2.6-2.6', 'M19 16.2V3.5', 'm16.4 6.1 2.6-2.6 2.6 2.6'],
     ring: [12, 9.85, 2.6],
     baseline: 'M4 21h16',
+    motion: { up: 3, down: 3 },
   },
   {
     body: ['M8 3 4 7l4 4', 'M4 7h16'],
@@ -506,6 +547,7 @@ export const EquityIcon = navIcon(
     body: ['M12 17v-4.2', 'M12 13.4c-4.7 0-7.6-2.4-7.8-6.9 4.7 0 7.6 2.4 7.8 6.9z', 'M12 13c0-2.2.9-4 2.8-5'],
     ring: [17.2, 6.2, 2.6],
     baseline: 'M6 21h12',
+    motion: { up: 2.8, down: 0 },
   },
   {
     body: ['M15 6a9 9 0 0 0-9 9V3'],
@@ -520,6 +562,7 @@ export const ScenarioIcon = navIcon(
     body: ['M8.6 2.5h6.8', 'M9.8 2.5v5L3.4 18.2a2.2 2.2 0 0 0 1.9 3.3h13.4a2.2 2.2 0 0 0 1.9-3.3L14.2 7.5v-5'],
     ring: [12, 13, 2],
     baseline: 'M8.4 17.8h7.2',
+    motion: { up: 1.6, down: 0.8 },
   },
   {
     body: [
@@ -537,6 +580,7 @@ export const BudgetIcon = navIcon(
     body: ['M5.5 17V3.3h11.2l-2.1 2.8 2.1 2.8H5.5'],
     ring: [17, 14.3, 2.4],
     baseline: 'M3.5 21h17',
+    motion: { up: 1.1, down: 2.3 },
   },
   {
     body: [['circle', { cx: '12', cy: '12', r: '10' }]],
@@ -557,6 +601,7 @@ export const CashierIcon = navIcon(
     body: ['M2.5 4.4h1.4a1.6 1.6 0 0 1 1.6 1.3l1.7 9.7A2 2 0 0 0 9.2 17h8a2 2 0 0 0 1.9-1.5l1.6-5.7H6.3'],
     ring: [13.6, 4.5, 2.3],
     baseline: 'M7 21h11',
+    motion: { up: 3, down: 1.1 },
   },
   {
     body: ['M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12'],
@@ -574,6 +619,7 @@ export const IntegrationsIcon = navIcon(
     body: ['M8.5 2.5v4', 'M15.5 2.5v4', 'M5 6.8h14v3.4a7 7 0 0 1-14 0z'],
     ring: [12, 11.7, 1.9],
     baseline: 'M8 21h8',
+    motion: { up: 1.1, down: 1.7 },
   },
   {
     body: ['M10 22V7a1 1 0 0 0-1-1H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5a1 1 0 0 0-1-1H2'],
@@ -591,6 +637,7 @@ export const DataIcon = navIcon(
     ],
     ring: [12, 12.9, 1.9],
     baseline: 'M9 17.7h6',
+    motion: { up: 1.2, down: 0.9 },
   },
   {
     body: [

@@ -14,6 +14,7 @@ import { formatCurrency, formatPercentage, formatDateShort } from '@/lib/utils';
 import { CategoryBadge } from '@/components/ui/CategoryBadge';
 import { Sparkline } from '@/components/ui/Sparkline';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { SkeletonRoot } from '@/components/ui/PageSkeleton';
 import { KpiCard } from '@/components/dashboard/KpiCard';
 import { CashBreakdown, ProfitBreakdown, RevenueBreakdown, RoiBreakdown } from '@/components/dashboard/KpiBreakdown';
 import { FxMiniWidget } from '@/components/market/FxMiniWidget';
@@ -372,7 +373,7 @@ export default function DashboardPage() {
 
   if (businessLoading || transactionsLoading) {
     return (
-      <div className="p-4 md:p-8 animate-pulse">
+      <SkeletonRoot page className="p-4 md:p-8 animate-pulse">
         {/* Filter bar skeleton */}
         <div className="h-9 w-full max-w-2xl bg-gray-200 dark:bg-gray-700 rounded-lg mb-6" />
         {/* Stats cards skeleton — 4 kolom */}
@@ -388,7 +389,7 @@ export default function DashboardPage() {
         </div>
         {/* Recent transactions skeleton */}
         <div className="h-64 bg-gray-200 dark:bg-gray-700 rounded-2xl" />
-      </div>
+      </SkeletonRoot>
     );
   }
 

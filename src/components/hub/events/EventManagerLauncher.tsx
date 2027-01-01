@@ -407,7 +407,7 @@ export function EventManagerLauncher({ headerSlot }: Props) {
 
   if (loading) {
     return (
-      <ListSkeleton rows={6} className="py-6" />
+      <ListSkeleton page rows={6} className="py-6" />
     );
   }
 

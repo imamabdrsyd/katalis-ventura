@@ -258,7 +258,7 @@ export function CalendarLauncher({ headerSlot }: CalendarLauncherProps) {
 
   if (unitsLoading || loadingData) {
     return (
-      <ListSkeleton rows={6} className="py-6" />
+      <ListSkeleton page rows={6} className="py-6" />
     );
   }
 

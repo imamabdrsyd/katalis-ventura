@@ -44,7 +44,7 @@ const BackupCard = dynamic(
 );
 
 function TabChunkLoader() {
-  return <ListSkeleton rows={4} className="py-4" />;
+  return <ListSkeleton page rows={4} className="py-4" />;
 }
 
 const BUSINESS_SECTOR_LABELS: Record<string, string> = {

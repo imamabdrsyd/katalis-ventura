@@ -385,7 +385,7 @@ export function CatalogPanel({
         <div className="flex-1 min-w-0 w-full">
       {/* List */}
       {loading ? (
-        <ListSkeleton rows={6} className="py-4" />
+        <ListSkeleton page rows={6} className="py-4" />
       ) : filteredItems.length === 0 ? (
         <EmptyState
           icon={Package}

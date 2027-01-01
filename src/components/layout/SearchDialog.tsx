@@ -33,7 +33,7 @@ import {
   getPosNavItem,
   isAssetConsoleEnabled,
   getAssetConsoleNavItem,
-  type NavItem,
+  type NavLink,
 } from '@/lib/navigation';
 import { AttachmentsIcon, BusinessIcon, DashboardIcon, LeadsIcon, TransactionsIcon } from '@/lib/navIcons';
 
@@ -124,7 +124,7 @@ export function SearchDialog({ open, onClose }: { open: boolean; onClose: () => 
   const canManage = isManagerRole(userRole);
 
   const searchablePages = useMemo(() => {
-    const pages: NavItem[] = [
+    const pages: NavLink[] = [
       { href: '/dashboard', label: t.nav.dashboard, icon: DashboardIcon },
       ...(isAssetConsoleEnabled(activeBusiness?.business_sector)
         ? [getAssetConsoleNavItem(t.nav)]

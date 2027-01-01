@@ -11,6 +11,7 @@
 
 import { useState } from 'react';
 import { ExternalLink, History, RotateCcw, Save, Upload } from 'lucide-react';
+import { SkeletonRoot } from '@/components/ui/PageSkeleton';
 import type { SitePageVersion } from '@/lib/site/types';
 
 interface SiteEditorShellProps {
@@ -77,11 +78,11 @@ export function SiteEditorShell({
 
   if (loading) {
     return (
-      <div className="space-y-4">
+      <SkeletonRoot page className="space-y-4">
         <div className="h-8 w-56 animate-pulse rounded-lg bg-gray-200 dark:bg-gray-700" />
         <div className="h-24 animate-pulse rounded-2xl bg-gray-200 dark:bg-gray-700" />
         <div className="h-24 animate-pulse rounded-2xl bg-gray-200 dark:bg-gray-700" />
-      </div>
+      </SkeletonRoot>
     );
   }
 

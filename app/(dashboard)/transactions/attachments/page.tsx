@@ -17,6 +17,7 @@ import { useAttachmentGallery, type AttachmentKind, type GalleryAttachment } fro
 import { useLanguage } from '@/context/LanguageContext';
 import { SegmentedToggle } from '@/components/ui/SegmentedToggle';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { SkeletonRoot } from '@/components/ui/PageSkeleton';
 import { CategoryBadge } from '@/components/ui/CategoryBadge';
 import { AttachmentLightbox } from '@/components/transactions/AttachmentLightbox';
 import { SignedAttachmentDownloadButton } from '@/components/transactions/SignedAttachmentViewers';
@@ -350,22 +351,22 @@ function GalleryEmptyState({
 function GallerySkeleton({ kind }: { kind: AttachmentKind }) {
   if (kind === 'image') {
     return (
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
+      <SkeletonRoot page className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
         {Array.from({ length: 10 }).map((_, i) => (
           <div key={i} className="flex flex-col gap-2">
             <div className="aspect-square rounded-xl bg-gray-100 dark:bg-gray-700 animate-pulse" />
             <div className="h-3 w-2/3 rounded bg-gray-100 dark:bg-gray-700 animate-pulse" />
           </div>
         ))}
-      </div>
+      </SkeletonRoot>
     );
   }
   return (
-    <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
+    <SkeletonRoot page className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
       {Array.from({ length: 6 }).map((_, i) => (
         <div key={i} className="h-20 rounded-xl bg-gray-100 dark:bg-gray-700 animate-pulse" />
       ))}
-    </div>
+    </SkeletonRoot>
   );
 }
 

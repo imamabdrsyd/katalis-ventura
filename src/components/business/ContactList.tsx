@@ -15,7 +15,7 @@ import { isImageType, isPendingAttachment, uploadPendingAttachments, deleteAttac
 import { useDeliverableAttachmentUrl, triggerAttachmentDownload } from '@/lib/storage/signedUrl';
 import type { Contact as ContactType, ContactType as ContactTypeEnum, Transaction, TransactionAttachment } from '@/types';
 import { useLanguage } from '@/context/LanguageContext';
-import { ListSkeleton } from '@/components/ui/PageSkeleton';
+import { ListSkeleton, SkeletonRoot } from '@/components/ui/PageSkeleton';
 import { EmptyState } from '@/components/ui/EmptyState';
 
 // Label sengaja TIDAK di sini: konstanta modul-level tak bisa membaca hook
@@ -481,7 +481,7 @@ export const ContactList = forwardRef<ContactListHandle, ContactListProps>(funct
   // Loading skeleton
   if (loading) {
     return (
-      <div className="space-y-3">
+      <SkeletonRoot page className="space-y-3">
         {[1, 2, 3, 4].map((i) => (
           <div key={i} className="flex items-center gap-4 p-4 rounded-xl bg-white dark:bg-gray-800 animate-pulse border border-gray-200 dark:border-gray-700">
             <div className="w-10 h-10 rounded-full bg-gray-200 dark:bg-gray-700" />
@@ -491,7 +491,7 @@ export const ContactList = forwardRef<ContactListHandle, ContactListProps>(funct
             </div>
           </div>
         ))}
-      </div>
+      </SkeletonRoot>
     );
   }
 

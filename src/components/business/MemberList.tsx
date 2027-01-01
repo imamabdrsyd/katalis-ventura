@@ -5,6 +5,7 @@ import { useState, useRef, useEffect } from 'react';
 import type { BusinessMember } from '@/lib/api/members';
 import { formatDate } from '@/lib/utils';
 import { Modal } from '@/components/ui/Modal';
+import { SkeletonRoot } from '@/components/ui/PageSkeleton';
 import { createClient } from '@/lib/supabase';
 import { saveContactFromTransaction } from '@/lib/api/contacts';
 import { normalizeRole } from '@/lib/roles';
@@ -203,7 +204,7 @@ export function MemberList({ members, loading, businessId, isCreator, onMemberRe
 
   if (loading) {
     return (
-      <div className="space-y-3">
+      <SkeletonRoot page className="space-y-3">
         {[1, 2, 3].map((i) => (
           <div key={i} className="flex items-center gap-4 p-4 rounded-2xl bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 animate-pulse">
             <div className="w-11 h-11 rounded-full bg-gray-200 dark:bg-gray-700" />
@@ -214,7 +215,7 @@ export function MemberList({ members, loading, businessId, isCreator, onMemberRe
             <div className="h-6 w-24 bg-gray-200 dark:bg-gray-700 rounded-full" />
           </div>
         ))}
-      </div>
+      </SkeletonRoot>
     );
   }
 

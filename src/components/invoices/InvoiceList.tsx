@@ -30,7 +30,7 @@ export function InvoiceList({
 
   if (loading) {
     return (
-      <ListSkeleton rows={6} className="p-4" />
+      <ListSkeleton page rows={6} className="p-4" />
     );
   }
 

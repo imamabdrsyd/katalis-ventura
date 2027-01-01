@@ -262,7 +262,7 @@
      - `.card-icon` di kartu KPI dan kartu hub, saat kartunya (`.group`) disorot atau
        popup-nya terbuka. Warna diamnya ikut teks pembungkusnya;
      - `.page-icon` di judul halaman, selalu, karena halamannya sedang dibuka;
-     - `.nav-icon-on` memaksanya: contoh di Pengaturan, kepala popup KPI.
+     - `.nav-icon-on` memaksanya: contoh di Pengaturan, kepala popup KPI, kartu "Memuat …".
      Tanpa kelas ini (tab, ⌘K, tombol) ikonnya satu warna mengikuti teks. */
   .nav-icon {
     @apply w-5 h-5 flex-shrink-0 text-gray-400 dark:text-gray-500 transition-colors duration-200 ease-out;
@@ -481,6 +481,62 @@
   .animate-bar-grow {
     animation: none;
   }
+}
+
+/* ─── Ikon halaman di SlowLoading (pemuatan halaman yang lama) ───
+   Cincinnya jatuh, mendarat, lalu memantul ke tempat asalnya; badan dan garisnya ikut
+   tersentak. Di ikon yang cincinnya poros (meteran, timbangan), jarum atau lengannya yang
+   berayun. Jaraknya dari `motion` di navIcons.ts. Dimulai di puncak lompatan, jadi pemuatan
+   ±0,5 detik pun sempat memperlihatkan cincinnya mendarat.
+   Gaya Klasik tidak punya cincin: seluruh ikonnya yang melompat.
+   Tulis nama keyframe di tiap `animation`: yang tanpa nama diubah Lightning CSS jadi `none`. */
+.loading-icon { overflow: visible; }
+.loading-icon .nav-icon-ring { @apply fill-white dark:fill-gray-800; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .loading-icon-hop .nav-icon-ring { animation: loading-ring 1.5s linear -0.51s infinite; transform-box: fill-box; transform-origin: 50% 100%; }
+  .loading-icon-hop .nav-icon-line { animation: loading-line 1.5s linear -0.51s infinite; transform-box: fill-box; transform-origin: center; }
+  .loading-icon-hop .nav-icon-body { animation: loading-body 1.5s linear -0.51s infinite; }
+  .loading-icon-swing .nav-icon-swing { animation: loading-swing 1.5s linear -0.51s infinite; transform-box: view-box; transform-origin: var(--pivot); }
+  [data-nav-icons='classic'] .loading-icon { animation: loading-classic 1.5s linear -0.51s infinite; transform-origin: 50% 100%; }
+}
+
+@keyframes loading-ring {
+  0%, 4% { transform: translateY(0) scale(1); animation-timing-function: ease-out; }
+  12% { transform: translateY(0) scale(1.1, 0.88); animation-timing-function: cubic-bezier(0.2, 0.7, 0.4, 1); }
+  34% { transform: translateY(calc(var(--up) * -1)) scale(0.97, 1.03); animation-timing-function: cubic-bezier(0.6, 0, 0.9, 0.5); }
+  56% { transform: translateY(var(--down)) scale(0.95, 1.06); animation-timing-function: ease-out; }
+  62% { transform: translateY(var(--down)) scale(1.18, 0.8); animation-timing-function: cubic-bezier(0.3, 0, 0.4, 1); }
+  80% { transform: translateY(calc(var(--up) * -0.18)) scale(0.99, 1.01); animation-timing-function: ease-in-out; }
+  92%, 100% { transform: translateY(0) scale(1); }
+}
+@keyframes loading-classic {
+  0%, 4% { transform: translateY(0) scale(1); animation-timing-function: ease-out; }
+  12% { transform: translateY(0) scale(1.05, 0.93); animation-timing-function: cubic-bezier(0.2, 0.7, 0.4, 1); }
+  34% { transform: translateY(-10px) scale(0.99, 1.02); animation-timing-function: cubic-bezier(0.6, 0, 0.9, 0.5); }
+  56% { transform: translateY(0) scale(0.98, 1.03); animation-timing-function: ease-out; }
+  62% { transform: translateY(0) scale(1.08, 0.9); animation-timing-function: cubic-bezier(0.3, 0, 0.4, 1); }
+  80% { transform: translateY(-2px) scale(1); animation-timing-function: ease-in-out; }
+  92%, 100% { transform: translateY(0) scale(1); }
+}
+@keyframes loading-line {
+  0%, 55% { transform: none; animation-timing-function: ease-out; }
+  62% { transform: translateY(0.6px) scaleX(1.1); animation-timing-function: ease-out; }
+  76% { transform: translateY(-0.2px) scaleX(0.98); animation-timing-function: ease-in-out; }
+  88%, 100% { transform: none; }
+}
+@keyframes loading-body {
+  0%, 55% { transform: none; animation-timing-function: ease-out; }
+  63% { transform: translateY(0.45px); animation-timing-function: ease-out; }
+  77% { transform: translateY(-0.2px); animation-timing-function: ease-in-out; }
+  88%, 100% { transform: none; }
+}
+@keyframes loading-swing {
+  0%, 4% { transform: rotate(0); animation-timing-function: ease-in-out; }
+  34% { transform: rotate(calc(var(--swing) * -1)); animation-timing-function: cubic-bezier(0.5, 0, 0.3, 1); }
+  60% { transform: rotate(calc(var(--swing) * 0.5)); animation-timing-function: ease-in-out; }
+  78% { transform: rotate(calc(var(--swing) * -0.16)); animation-timing-function: ease-in-out; }
+  92%, 100% { transform: rotate(0); }
 }
 
 /* ─── Mobile viewport utilities ───

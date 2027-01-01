@@ -3,7 +3,7 @@
 > **Live document** — setiap perubahan pada token, komponen kanonik, atau pattern UI wajib update dokumen ini di sesi yang sama.
 > Source of truth untuk semua keputusan visual di Katalis Ventura (branding: **AXION**).
 >
-> Terakhir diupdate: 1 Januari 2027 (§3.13 Filter & Pilih Banyak di Timeline pindah ke baris tab mulai `xl`; §3.9 nama tag menyusut lebih dulu daripada tab); sebelumnya 31 Desember 2026 (§3.14 nomor transaksi di dalam teks jadi tautan; §3.6 tombol kembali di header modal); sebelumnya 29 Desember 2026 (§1.13 ikon dua gaya kini juga di judul halaman, kartu KPI, dan kartu hub, menyala saat disorot atau terpilih; menu aktif bernama hitam tebal, bukan indigo; §3.9 batas bulan tanpa garis tebal; §4.1 ikon di judul halaman; §1.13 Pustaka Ikon di Pengaturan; §4.1 form dengan panel pilihan di samping: panelnya jadi deretan chip di bawah `lg`); sebelumnya 24 Desember 2026 (§4.1 bar atas aplikasi: urutan bagian yang menyusut di layar sempit; §1.13 ikon menu dua gaya, dipilih di Pengaturan, aksen indigo hanya saat disorot atau aktif; §4.1 teks aksi sekunder lebih halus; §1.11 menu sidebar terangkat saat disorot, `.nav-item`; §1.2 warna nominal: hanya pendapatan yang berwarna; §3.9 sel dipangkas `ClampedText`, arah kas, menu Tag; §4.1 aksi sekunder tanpa kotak di md+); sebelumnya 22 Desember 2026 (§3.13 garis pemisah antar hari di Timeline HP; §4.1 header dengan beberapa aksi; §3.13: panah detail & "pilih semua" hanya menyentuh baris yang tampil); sebelumnya 21 Desember 2026 (§3.13 Timeline transaksi, tampilan kedua di `/transactions`; hari yang sama: §3.12 `FlipCard` — kartu KPI dashboard berputar jadi popup asal angka, sekaligus pengecualian ketiga di §1.11; sebelumnya 5 Desember 2026: §1.11 pengecualian kedua: kartu lipat `SectionCard` beranimasi tinggi 0↔auto; §8.6 pola landing Portofolio — motion sinematik + serif display, pengecualian terdokumentasi dari §8.5.6; sebelumnya 4 Desember 2026: §1.4a palet tipe akun kini satu modul `accountTypeColors.ts`, §3.1 warna track toggle, §4.3 reduced-motion global, §7.1 anti-slop +5 pola; sebelumnya §5 famili neutral tunggal, §6 ambang tap target, §1.12 avatar, §4.6 kartu KPI hero, §8.5.5 varian panel gelap)
+> Terakhir diupdate: 1 Januari 2027 (§4.3 `SlowLoading`, ikon halaman yang bergerak di atas skeleton untuk halaman yang memuatnya lama, sekaligus pengecualian keempat di §1.11; §1.13 ikon halaman baru perlu `motion`; §3.13 Filter & Pilih Banyak di Timeline pindah ke baris tab mulai `xl`; §3.9 nama tag menyusut lebih dulu daripada tab); sebelumnya 31 Desember 2026 (§3.14 nomor transaksi di dalam teks jadi tautan; §3.6 tombol kembali di header modal); sebelumnya 29 Desember 2026 (§1.13 ikon dua gaya kini juga di judul halaman, kartu KPI, dan kartu hub, menyala saat disorot atau terpilih; menu aktif bernama hitam tebal, bukan indigo; §3.9 batas bulan tanpa garis tebal; §4.1 ikon di judul halaman; §1.13 Pustaka Ikon di Pengaturan; §4.1 form dengan panel pilihan di samping: panelnya jadi deretan chip di bawah `lg`); sebelumnya 24 Desember 2026 (§4.1 bar atas aplikasi: urutan bagian yang menyusut di layar sempit; §1.13 ikon menu dua gaya, dipilih di Pengaturan, aksen indigo hanya saat disorot atau aktif; §4.1 teks aksi sekunder lebih halus; §1.11 menu sidebar terangkat saat disorot, `.nav-item`; §1.2 warna nominal: hanya pendapatan yang berwarna; §3.9 sel dipangkas `ClampedText`, arah kas, menu Tag; §4.1 aksi sekunder tanpa kotak di md+); sebelumnya 22 Desember 2026 (§3.13 garis pemisah antar hari di Timeline HP; §4.1 header dengan beberapa aksi; §3.13: panah detail & "pilih semua" hanya menyentuh baris yang tampil); sebelumnya 21 Desember 2026 (§3.13 Timeline transaksi, tampilan kedua di `/transactions`; hari yang sama: §3.12 `FlipCard` — kartu KPI dashboard berputar jadi popup asal angka, sekaligus pengecualian ketiga di §1.11; sebelumnya 5 Desember 2026: §1.11 pengecualian kedua: kartu lipat `SectionCard` beranimasi tinggi 0↔auto; §8.6 pola landing Portofolio — motion sinematik + serif display, pengecualian terdokumentasi dari §8.5.6; sebelumnya 4 Desember 2026: §1.4a palet tipe akun kini satu modul `accountTypeColors.ts`, §3.1 warna track toggle, §4.3 reduced-motion global, §7.1 anti-slop +5 pola; sebelumnya §5 famili neutral tunggal, §6 ambang tap target, §1.12 avatar, §4.6 kartu KPI hero, §8.5.5 varian panel gelap)
 
 ---
 
@@ -242,7 +242,7 @@ Ikut skala Tailwind default. Padding kanonik per komponen:
 
 ### 1.11 Transition
 
-Default: `transition-colors` untuk perubahan warna, `transition-all` untuk kombinasi color + shadow + transform. Durasi default Tailwind (150ms). **Jangan** pakai animasi custom kecuali untuk tiga hal berikut:
+Default: `transition-colors` untuk perubahan warna, `transition-all` untuk kombinasi color + shadow + transform. Durasi default Tailwind (150ms). **Jangan** pakai animasi custom kecuali untuk empat hal berikut:
 
 1. **Modal** — `animate-in fade-in zoom-in-95 duration-200`.
 2. **Panel lipat (collapse/expand)** — isi panel yang muncul/hilang tanpa animasi
@@ -255,6 +255,8 @@ Default: `transition-colors` untuk perubahan warna, `transition-all` untuk kombi
    - `useReducedMotion()` → `duration: 0` (framer tidak ikut aturan reduced-motion global CSS)
 3. **Kartu berputar jadi popup** — `FlipCard` (§3.12). Putarannya membawa arti: sisi
    belakang kartu adalah penjelasan sisi depannya. Jangan dipakai sebagai hiasan.
+4. **Menunggu halaman yang lama** — ikon halaman di `SlowLoading` (§4.3). Satu-satunya yang berulang
+   terus, dan berhenti begitu isi halaman tampil. Jangan dipakai di tombol, panel, atau daftar.
 
 **Menu sidebar terangkat saat disorot** (`.nav-item`, §2): naik 2px dengan `shadow-card`, 200ms
 `ease-out`. Saat ditekan turun kembali.
@@ -311,6 +313,7 @@ ikonnya tidak pernah indigo seluruhnya.
 | Menu sidebar | `.nav-icon` di dalam `.nav-item` | `gray-400` / `dark:gray-500` | menunya disorot atau aktif |
 | Kartu KPI & kartu hub | `.card-icon` di dalam kartu ber-`.group` | ikut teks pembungkusnya | kartunya disorot, atau popup-nya terbuka |
 | Judul halaman | `.page-icon` | — | selalu, karena halamannya sedang dibuka |
+| Kartu "Memuat …" (§4.3) | `.nav-icon-on` + `.loading-icon` | — | selalu, dan bergerak |
 | Tab, ⌘K, tombol, empty state | tanpa kelas | satu warna mengikuti teks | tidak pernah |
 
 Menyala berarti garis netralnya `gray-600` / `dark:gray-300` dan aksennya `primary-500` /
@@ -344,6 +347,9 @@ Menyala berarti garis netralnya `gray-600` / `dark:gray-300` dan aksennya `prima
   atau di dalam bingkai kalau bendanya tertutup (kartu, balon, kalkulator). Beri celah minimal 1 unit
   antar garis yang tidak bersentuhan; kurang dari itu garisnya menyatu di 20px. Periksa di 20px dan
   16px, di ketiga tema.
+- **Ikon halaman juga perlu `motion`**, gerakannya di kartu "Memuat …" (§4.3): seberapa jauh
+  cincinnya boleh naik (`up`) dan turun (`down`) tanpa menabrak garis lain, atau goresan `body` mana
+  yang berayun (`swing`) kalau cincinnya poros. Yang lupa membuat `tests/unit/getPage.test.ts` gagal.
 
 ---
 
@@ -1088,6 +1094,7 @@ Dua varian:
 | `<ReportSkeleton>` | laporan (cash-flow, income-statement, balance-sheet, scenario-modeling) — 2 chart + summary |
 | `<TableSkeleton>` | tabular (trial-balance, ar-ap, transactions, invoices, general-ledger) — header + baris tabel |
 | `<FormSkeleton>` | halaman pengaturan 2 panel (settings) — header + panel profil + tumpukan kartu isian |
+| `<HubSkeleton>` | Konten Situs (`/admin`) — header + grid kartu menu; dipasang dari layout dashboard |
 | `<CardFormSkeleton>` | kartu form terpusat di luar layout dashboard (setup-business, join-business); taruh di dalam pembungkus kanvas halaman (`bg-gray-50 dark:bg-gray-900`, sama dengan shell aplikasi) |
 
 **Skeleton region** (tanpa header — untuk bagian yang memuat sendiri sementara header/tab halaman sudah tampil):
@@ -1106,7 +1113,23 @@ if (loading) return <ReportSkeleton />;
 </Suspense>
 ```
 
-Semua skeleton dibungkus `SkeletonRoot`: `role="status"` + `aria-busy` + teks `sr-only` dari `t.common.loading`, supaya status memuat tetap terbaca screen reader setelah teks "Memuat…" milik spinner dihapus.
+Semua skeleton dibungkus `SkeletonRoot`: `role="status"` + `aria-busy` + teks `sr-only` dari `t.common.loading`, supaya status memuat tetap terbaca screen reader setelah teks "Memuat…" milik spinner dihapus. Skeleton yang ditulis langsung di halamannya juga memakai pembungkus ini.
+
+**Halaman yang memuatnya lama: `SlowLoading` di atas skeleton.** Skeletonnya tetap. Layout menambahkan satu kartu kecil di tengah isi, berisi ikon halaman itu yang bergerak dan "Memuat {nama halaman}…" ([`SlowLoading.tsx`](../src/components/layout/SlowLoading.tsx); kapan tampilnya diatur [`pageLoading.ts`](../src/lib/pageLoading.ts)).
+
+| Rata-rata muat halaman itu di browser ini | Kartu tampil setelah |
+|---|---|
+| lama (≥ 0,4 detik) | 0,1 detik, hampir bersamaan dengan skeleton |
+| belum pernah dibuka | 0,4 detik |
+| cepat | 0,7 detik, kalau kali ini ternyata lama |
+
+- **Halaman baru tidak perlu memasang apa pun** selain skeletonnya. Skeleton se-halaman dan `CardGridSkeleton` melapor sendiri. `ListSkeleton` dan `SkeletonRoot` melapor bila diberi prop `page`: pakai bila ia isi utama halaman, jangan untuk panel kecil.
+- **Hanya saat masuk halaman atau ganti bisnis.** Ganti filter, segarkan, dan pemuatan ulang setelah menyimpan cukup skeleton; kartu yang muncul tiap kali di situ mengganggu.
+- **Isi tidak pernah menunggu kartunya.** Begitu data datang kartunya pudar, dan selama tampil klik tetap menembusnya.
+- **Ikonnya ikon menu halaman itu, dalam gaya yang dipilih user (§1.13).** AXION: cincinnya melompat lalu mendarat, atau jarum dan lengannya berayun kalau cincinnya poros (Dashboard, Neraca). Klasik: seluruh ikonnya melompat. Gerakannya di `globals.css` (`.loading-icon`). Halaman tanpa ikon menu (Pengaturan, Agentic Workspace) memakai huruf O dari logo.
+- Nama dan ikonnya dari `getPage` di `src/lib/navigation.ts`. Halaman yang tidak ada di menu perlu ditambahkan di sana; `tests/unit/getPage.test.ts` gagal kalau ada yang terlewat, atau kalau ikonnya beda dengan yang di judul halaman.
+- Reduced motion: ikonnya diam.
+- `/admin` memeriksa hak akses di server sebelum menggambar apa pun, jadi skeletonnya dipasang layout dashboard lewat `<Suspense>` setelah pindah menu. Jangan diganti `loading.tsx`: orang luar yang membuka `/admin` akan menerima status 200, padahal harus 404.
 
 **Reduced motion — sudah global, jangan diulang di call site.** `app/globals.css` mematikan `animate-pulse`, `animate-ping`, dan `animate-bounce` di bawah `prefers-reduced-motion: reduce` (elemennya tetap tampil diam, jadi statusnya tetap terbaca). Aturan per-call-site `motion-reduce:animate-none` dulu wajib, tapi per Desember 2026 baru 3 dari 63 pemakaian yang menulisnya — makanya dipindah ke satu tempat. `animate-spin` sengaja **tidak** ikut: spinner yang berhenti terbaca seperti macet.
 

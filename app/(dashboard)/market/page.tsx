@@ -7,6 +7,7 @@ import { ArticleSidebar } from '@/components/market/ArticleSidebar';
 import { FxMiniWidget } from '@/components/market/FxMiniWidget';
 import { useLanguage } from '@/context/LanguageContext';
 import { DEFAULT_FRED_SERIES } from '@/lib/marketData/constants';
+import { usePageLoadingSignal } from '@/lib/pageLoading';
 import type {
   StockNews,
   FmpArticle,
@@ -63,6 +64,7 @@ export default function MarketDashboardPage() {
       cancelled = true;
     };
   }, []);
+  usePageLoadingSignal(state.loading);
 
   return (
     <div className="container mx-auto px-4 py-6 max-w-7xl">
