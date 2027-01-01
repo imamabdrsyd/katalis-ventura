@@ -16,6 +16,14 @@ export function publicSlugCacheTag(slug: string): string {
 }
 
 /**
+ * Kunci cache harga kalender yang dipajang di storefront, per bisnis. Dipakai
+ * `/[slug]` dan landing page lewat `@/lib/api/server/storefrontPricing`.
+ */
+export function storefrontRatesCacheTag(businessId: string): string {
+  return `storefront-rates:${businessId}`;
+}
+
+/**
  * Kunci cache daftar bisnis publik (`GET /api/public-businesses`), yang
  * menyuplai widget Storefront di landing page.
  *

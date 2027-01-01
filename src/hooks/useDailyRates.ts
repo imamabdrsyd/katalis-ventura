@@ -13,6 +13,7 @@ import { useState, useCallback, useEffect, useMemo } from 'react';
 import { format } from 'date-fns';
 import type { BusinessUnit, UnitDailyRate } from '@/types';
 import { getDailyRates, upsertDailyRates, deleteDailyRates } from '@/lib/api/dailyRates';
+import { revalidatePublicPage } from '@/lib/api/omniChannel';
 import { buildOverrideMap, resolveNightPriceV2, type NightRate, type UnitBaseRates } from '@/lib/rates';
 
 interface UseDailyRatesArgs {
@@ -70,6 +71,7 @@ export function useDailyRates({ businessId, userId, unit, baseRates, gridStart, 
     async (dates: string[], price: number) => {
       if (!unit) throw new Error('Unit belum dipilih.');
       await upsertDailyRates(businessId, unit.id, dates, price, userId);
+      void revalidatePublicPage(businessId); // harga ini juga tampil di storefront
       await reload();
     },
     [businessId, unit, userId, reload]
@@ -79,9 +81,10 @@ export function useDailyRates({ businessId, userId, unit, baseRates, gridStart, 
     async (dates: string[]) => {
       if (!unit) throw new Error('Unit belum dipilih.');
       await deleteDailyRates(unit.id, dates);
+      void revalidatePublicPage(businessId);
       await reload();
     },
-    [unit, reload]
+    [businessId, unit, reload]
   );
 
   return { overrides, overrideMap, priceOf, loading, reload, setPrices, resetPrices };

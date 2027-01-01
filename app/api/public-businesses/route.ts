@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { unstable_cache } from 'next/cache';
 import { createAdminClient } from '@/lib/supabase-server';
 import { withRouteTiming } from '@/lib/api/server/timing';
+import { withStorefrontPricing } from '@/lib/api/server/storefrontPricing';
 import { PUBLIC_BUSINESSES_CACHE_TAG } from '@/lib/publicPageCache';
 
 /**
@@ -253,7 +254,7 @@ const loadPublicBusinesses = unstable_cache(
 export async function GET(request: NextRequest) {
   return withRouteTiming(request, '/api/public-businesses', async () => {
     try {
-      const businesses = await loadPublicBusinesses();
+      const businesses = await Promise.all((await loadPublicBusinesses()).map(withStorefrontPricing));
       return NextResponse.json(
         { businesses },
         { headers: { 'Cache-Control': CACHE_CONTROL } }

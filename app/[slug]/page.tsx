@@ -6,16 +6,7 @@ import { isReservedSlug } from '@/lib/utils/slugUtils';
 import { publicSlugCacheTag } from '@/lib/publicPageCache';
 import { supportsEventRegistration } from '@/lib/businessSectors';
 import { loadOpenSessions } from '@/lib/events/publicSession';
-import {
-  groupIntoRanges,
-  buildUnitBaseRates,
-  resolveNightPriceV2,
-  buildOverrideMap,
-  listDatesInRange,
-  type NightRate,
-  type RateOverride,
-} from '@/lib/rates';
-import type { CatalogItem } from '@/types';
+import { withStorefrontPricing } from '@/lib/api/server/storefrontPricing';
 import { PublicOmniChannelPage } from '@/components/public/PublicOmniChannelPage';
 import type { BusinessOmniChannel, OmniChannelLink } from '@/types';
 import type {
@@ -109,89 +100,12 @@ function normalizeLayoutMode(raw: unknown): PublicLayoutMode {
   return raw === 'modern' || raw === 'clean' ? raw : 'classic';
 }
 
-interface UnitRateData {
-  defaultPrice: number | null;
-  monthlyPrice: number | null;
-  priceUnit: string;
-  rateRanges: PublicPricingRule[];
-}
-
-/**
- * Kalender harga (migr 124): base price berasal dari item main-service unit per
- * kategori hari (weekday Sen–Jum / weekend Sab+Min), di-override per tanggal
- * (unit_daily_rates). Harga tiap tanggal diekspansi untuk 365 hari ke depan lalu
- * diringkas jadi rentang, sehingga widget publik (first-match-wins) mencerminkan
- * weekday/weekend + override tanpa perlu logika hari sendiri. Headline
- * default_price = base weekday. Rate MONTHLY diteruskan agar widget bisa memakai
- * harga bulanan saat calon tamu memilih rentang > 27 malam.
- *
- * Dua query-nya sengaja PARALEL: `unit_daily_rates` cuma butuh `unitId`, tidak
- * menunggu `catalog_items`. Versi lama menunggu item dulu untuk mengecek
- * `hasBase` sebelum mengambil override — menghemat satu query di kasus jarang
- * (unit tanpa tarif) dengan ongkos satu round trip ekstra di kasus normal.
- * Balikan null berarti unit ini belum punya tarif sama sekali.
- */
-async function loadUnitRateData(
-  supabase: ReturnType<typeof createAdminClient>,
-  businessId: string,
-  unitId: string
-): Promise<UnitRateData | null> {
-  const today = new Date().toISOString().slice(0, 10);
-  const horizon = new Date();
-  horizon.setDate(horizon.getDate() + 365);
-  const horizonStr = horizon.toISOString().slice(0, 10);
-
-  const [itemResult, rateResult] = await Promise.all([
-    supabase
-      .from('catalog_items')
-      .select('id, default_price, unit, is_active, service_role, rate_kind')
-      .eq('business_id', businessId)
-      .eq('unit_id', unitId)
-      .eq('is_active', true)
-      .is('deleted_at', null),
-    supabase
-      .from('unit_daily_rates')
-      .select('date, price')
-      .eq('unit_id', unitId)
-      .gte('date', today)
-      .lte('date', horizonStr)
-      .order('date', { ascending: true }),
-  ]);
-
-  const itemRows = itemResult.data ?? [];
-  const base = buildUnitBaseRates(itemRows as unknown as CatalogItem[]);
-  if (base.weekday == null && base.weekend == null) return null;
-
-  const overrides: RateOverride[] = ((rateResult.data ?? []) as Array<{ date: string; price: number | string }>).map(
-    (r) => ({ date: r.date, price: typeof r.price === 'string' ? parseFloat(r.price) : r.price })
-  );
-  const overrideMap = buildOverrideMap(overrides);
-
-  const nights: NightRate[] = listDatesInRange(today, horizonStr).map((d) =>
-    resolveNightPriceV2(d, base, overrideMap)
-  );
-
-  return {
-    defaultPrice: base.weekday ?? base.weekend ?? null,
-    monthlyPrice: base.monthly,
-    priceUnit: (itemRows[0] as any)?.unit ?? 'malam',
-    rateRanges: groupIntoRanges(nights).map((r, i) => ({
-      id: `calendar-rate-${i}`,
-      date_from: r.start,
-      date_to: r.end,
-      price: r.price,
-      label: r.overridden ? 'Harga khusus' : null,
-    })),
-  };
-}
-
 interface PublicPageData {
   oc: any;
   biz: any;
   featuredProducts: PublicFeaturedProduct[];
   rateCardItems: PublicRateCardItem[];
   events: PublicEventSummary[];
-  rateData: UnitRateData | null;
 }
 
 /**
@@ -205,8 +119,11 @@ interface PublicPageData {
  * 60 detik dipilih (bukan lebih panjang) karena kartu event menampilkan
  * hitungan slot terisi — sinyal crowdtesting yang jadi inti fitur (§29.1 docs).
  * Ditambah `revalidateTag` on-demand saat owner menyimpan konfigurasi halaman
- * publik dan saat ada pendaftar baru, 60 detik itu batas atas kebasian, bukan
- * jeda normal.
+ * publik dan saat ada pendaftar baru.
+ *
+ * 60 detik BUKAN batas atas kebasian: entri yang lewat waktunya tetap disajikan
+ * sekali lagi sambil diperbarui di belakang. Karena itu harga kalender tidak ikut
+ * di sini, tapi punya cache sendiri (`withStorefrontPricing`).
  *
  * Balikan `null` = slug tidak ada / belum published. notFound() sengaja
  * dipanggil DI LUAR fungsi ini: melempar dari dalam `unstable_cache` membuat
@@ -249,7 +166,6 @@ async function fetchPublicPageData(
 
   // Produk Unggulan = item katalog yang dipilih (urut sesuai featured_item_ids).
   const featuredIds: string[] = Array.isArray(oc.featured_item_ids) ? oc.featured_item_ids : [];
-  const showPricingRaw = !!oc.show_pricing;
 
   // Rate Card (migr 152) ikut bersumber dari `catalog_items`, jadi id-nya
   // DIGABUNG ke query Produk Unggulan di bawah alih-alih bikin query sendiri.
@@ -262,12 +178,12 @@ async function fetchPublicPageData(
     : [];
   const catalogIds = [...new Set([...featuredIds, ...rateCardIds])];
 
-  // ── Gelombang 2: tiga query yang sama-sama cuma butuh business_id ──────────
-  // Dulu dijalankan berurutan (bizData → catData → business_units), padahal
-  // tidak ada yang bergantung pada hasil yang lain. Di jalur cache-miss, tiap
-  // round trip Vercel→Supabase itu puluhan-ratusan ms yang menumpuk langsung
-  // jadi layar putih di HP audience.
-  const [bizResult, catResult, rateUnitResult] = await Promise.all([
+  // ── Gelombang 2: dua query yang sama-sama cuma butuh business_id ───────────
+  // Dulu dijalankan berurutan (bizData → catData), padahal tidak ada yang
+  // bergantung pada hasil yang lain. Di jalur cache-miss, tiap round trip
+  // Vercel→Supabase itu puluhan-ratusan ms yang menumpuk langsung jadi layar
+  // putih di HP audience.
+  const [bizResult, catResult] = await Promise.all([
     supabase
       .from('businesses')
       .select('id, business_name, business_type, business_sector, city, whatsapp_number, widget_action_label, logo_url')
@@ -282,21 +198,9 @@ async function fetchPublicPageData(
           .eq('is_active', true)
           .is('deleted_at', null)
       : Promise.resolve({ data: null }),
-    showPricingRaw
-      ? supabase
-          .from('business_units')
-          .select('id')
-          .eq('business_id', oc.business_id)
-          .eq('is_active', true)
-          .is('deleted_at', null)
-          .order('sort_order', { ascending: true })
-          .limit(1)
-          .maybeSingle()
-      : Promise.resolve({ data: null }),
   ]);
 
   const biz = bizResult.data as any;
-  const rateUnitId = (rateUnitResult.data as any)?.id as string | undefined;
 
   const byId = new Map<string, any>(((catResult.data ?? []) as any[]).map((c: any) => [c.id, c]));
   const featuredProducts: PublicFeaturedProduct[] = featuredIds
@@ -330,21 +234,15 @@ async function fetchPublicPageData(
       unit: c.unit ?? null,
     }));
 
-  // ── Gelombang 3: dua cabang yang baru bisa jalan setelah gelombang 2 ───────
-  // events butuh business_type/sector (gating §2), rate butuh unit_id. Saling
-  // lepas satu sama lain, jadi jalan bareng.
-  //
+  // ── Gelombang 3: events butuh business_type/sector dari gelombang 2 ────────
   // Angka slot di kartu event ikut masa cache 60 detik + revalidasi on-demand
   // saat ada pendaftar baru; Lobby-nya sendiri force-dynamic + polling, jadi
   // keputusan "ambil slot" selalu pakai data segar.
-  const [events, rateData] = await Promise.all([
-    supportsEventRegistration(biz?.business_type, biz?.business_sector)
-      ? loadOpenSessions(oc.business_id)
-      : Promise.resolve([] as PublicEventSummary[]),
-    rateUnitId ? loadUnitRateData(supabase, oc.business_id, rateUnitId) : Promise.resolve(null),
-  ]);
+  const events: PublicEventSummary[] = supportsEventRegistration(biz?.business_type, biz?.business_sector)
+    ? await loadOpenSessions(oc.business_id)
+    : [];
 
-  return { oc, biz, featuredProducts, rateCardItems, events, rateData };
+  return { oc, biz, featuredProducts, rateCardItems, events };
 }
 
 export default async function PublicSlugPage({ params }: Props) {
@@ -355,7 +253,7 @@ export default async function PublicSlugPage({ params }: Props) {
   const pageData = await loadPublicPageData(slug);
   if (!pageData) notFound();
 
-  const { oc, biz, featuredProducts, rateCardItems, events, rateData } = pageData;
+  const { oc, biz, featuredProducts, rateCardItems, events } = pageData;
 
   const channel = oc as unknown as BusinessOmniChannel;
   const activeLinks = ((oc.links ?? []) as OmniChannelLink[])
@@ -377,7 +275,7 @@ export default async function PublicSlugPage({ params }: Props) {
     display_mode: (l as any).display_mode ?? 'default',
   }));
 
-  let pricingRules: PublicPricingRule[] = showPricing
+  const pricingRules: PublicPricingRule[] = showPricing
     ? ((oc.pricing_rules ?? []) as Array<{ id: string; date_from: string; date_to: string; price: number | string; label: string | null }>).map((r) => ({
         id: r.id,
         date_from: r.date_from,
@@ -387,17 +285,7 @@ export default async function PublicSlugPage({ params }: Props) {
       }))
     : [];
 
-  // Kalender harga (migr 124) — dihitung di gelombang 3 di atas, lihat
-  // loadUnitRateData(). Hasilnya null bila show_pricing mati, unit tak ada,
-  // atau unitnya belum punya item tarif.
-  const calendarDefaultPrice: number | null = rateData?.defaultPrice ?? null;
-  const calendarPriceUnit: string | null = rateData?.priceUnit ?? null;
-  const calendarMonthlyPrice: number | null = rateData?.monthlyPrice ?? null;
-  if (rateData) {
-    pricingRules = [...rateData.rateRanges, ...pricingRules];
-  }
-
-  const publicBusiness: PublicBusiness = {
+  const publicBusiness = await withStorefrontPricing<PublicBusiness>({
     id: biz?.id ?? '',
     business_name: biz?.business_name ?? oc.title,
     slug: oc.slug,
@@ -417,17 +305,13 @@ export default async function PublicSlugPage({ params }: Props) {
     links: publicLinks,
     widget_date_mode: (oc.widget_date_mode as 'single' | 'double') ?? 'double',
     widget_labels: (oc.widget_labels ?? {}) as PublicBusiness['widget_labels'],
+    // Harga manual dari pengaturan halaman publik. Diganti harga kalender bila
+    // unitnya punya tarif menginap.
     show_pricing: showPricing,
-    // Harga default & satuan: kalender harga (bila dikonfigurasi) menang atas
-    // setting manual omni-channel — satu sumber kebenaran dengan kalender.
-    default_price: showPricing
-      ? calendarDefaultPrice ??
-        (oc.default_price != null
-          ? (typeof oc.default_price === 'string' ? parseFloat(oc.default_price) : oc.default_price)
-          : null)
+    default_price: showPricing && oc.default_price != null
+      ? (typeof oc.default_price === 'string' ? parseFloat(oc.default_price) : oc.default_price)
       : null,
-    price_unit: showPricing ? calendarPriceUnit ?? oc.price_unit ?? null : null,
-    monthly_price: showPricing ? calendarMonthlyPrice : null,
+    price_unit: showPricing ? oc.price_unit ?? null : null,
     pricing_rules: pricingRules,
     banner_url: oc.banner_url ?? null,
     featured_products: featuredProducts,
@@ -437,7 +321,7 @@ export default async function PublicSlugPage({ params }: Props) {
     rate_card_items: rateCardItems,
     button_color: oc.button_color ?? null,
     banner_position: oc.banner_position ?? 'center',
-  };
+  });
 
   return (
     <PublicOmniChannelPage

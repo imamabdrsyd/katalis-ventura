@@ -86,6 +86,15 @@ export function createFakeSupabase(
         );
         continue;
       }
+      // Embed to-many (`items.is_active`): yang disaring isinya, baris induknya tetap ada
+      const [embed, ...path] = key.split('.');
+      if (path.length > 0 && rows.some((row) => Array.isArray(row[embed]))) {
+        rows = rows.map((row) => ({
+          ...row,
+          [embed]: (row[embed] as Row[]).filter((child) => matches(child, path.join('.'), condition)),
+        }));
+        continue;
+      }
       rows = rows.filter((row) => matches(row, key, condition));
     }
 

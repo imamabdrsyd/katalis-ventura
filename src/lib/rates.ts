@@ -43,7 +43,9 @@ export function baseRateForDate(dateISO: string, base: UnitBaseRates): number | 
 }
 
 /** Rakit UnitBaseRates dari item katalog satu unit (ambil main-service by rate_kind). */
-export function buildUnitBaseRates(items: CatalogItem[]): UnitBaseRates {
+export function buildUnitBaseRates(
+  items: Array<Pick<CatalogItem, 'default_price' | 'is_active' | 'service_role' | 'rate_kind'>>
+): UnitBaseRates {
   const pick = (kind: 'weekday' | 'weekend' | 'monthly'): number | null => {
     const it = items.find(
       (i) => i.is_active && i.service_role === 'main' && i.rate_kind === kind
