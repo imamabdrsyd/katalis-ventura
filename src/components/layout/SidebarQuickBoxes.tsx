@@ -88,7 +88,7 @@ export function SidebarQuickBoxes({
               className={`nav-item flex items-center text-sm ${isActive ? 'nav-item-active' : ''} ${
                 isCollapsed
                   ? 'gap-3 px-3 py-2.5'
-                  : `flex-col gap-1.5 px-2 py-3 text-center border ${isActive ? 'border-primary-200 dark:border-primary-800' : 'border-gray-200 dark:border-gray-700'}`
+                  : `flex-col gap-1.5 px-2 py-3 text-center border ${isActive ? 'border-transparent' : 'border-gray-200 dark:border-gray-700'}`
               }`}
             >
               <span className="relative flex-shrink-0">
