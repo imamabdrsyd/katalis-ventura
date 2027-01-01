@@ -87,6 +87,21 @@ describe('isPayableTransaction', () => {
     expect(isPayableTransaction(t)).toBe(false);
   });
 
+  it.each([
+    ['Pendapatan Diterima Dimuka', false],
+    ['Hutang Usaha', true], // refund ke pelanggan yang belum dibayar
+  ])('debit pendapatan, kredit "%s" → hutang: %s', (account_name, expected) => {
+    const t = txn({
+      category: 'EARN',
+      is_double_entry: true,
+      debit_account_id: 'acc-rev',
+      debit_account: account({ account_code: '4200', account_name: 'Short-term Rent', account_type: 'REVENUE' }),
+      credit_account_id: 'acc-1',
+      credit_account: account({ account_code: '2400', account_name }),
+    });
+    expect(isPayableTransaction(t)).toBe(expected);
+  });
+
   it('returns false for legacy single-entry transactions', () => {
     expect(isPayableTransaction(txn({ is_double_entry: false }))).toBe(false);
   });

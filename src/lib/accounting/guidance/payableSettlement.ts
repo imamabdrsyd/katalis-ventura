@@ -6,12 +6,26 @@
 
 import type { Transaction, Account } from '@/types';
 import { findDefaultCashAccount } from '@/lib/utils/quickTransactionHelper';
-import { isAnyPayableAccount } from '@/lib/accounting/classification';
+import { isAnyPayableAccount, isOperatingPayableAccount } from '@/lib/accounting/classification';
 import {
   buildSettlementEntry,
   computeOutstanding,
   type SettlementPrefill,
 } from './settlementCore';
+
+/**
+ * Penangguhan pendapatan: Dr Pendapatan | Cr Pendapatan Diterima Dimuka.
+ * Kewajibannya selesai saat pendapatan diakui (Dr Kewajiban | Cr Pendapatan),
+ * bukan dengan membayar kas, jadi bukan hutang yang bisa dilunasi.
+ *
+ * Kredit ke hutang usaha tetap hutang: itu refund ke pelanggan yang belum dibayar.
+ */
+function isRevenueDeferral(transaction: Transaction): boolean {
+  return (
+    transaction.debit_account?.account_type === 'REVENUE' &&
+    !isOperatingPayableAccount(transaction.credit_account)
+  );
+}
 
 /**
  * Returns true if the transaction represents a payable (hutang) yang bisa dilunasi:
@@ -36,7 +50,7 @@ export function isPayableTransaction(transaction: Transaction): boolean {
 
   // Single double-entry path
   if (transaction.is_double_entry) {
-    return isAnyPayableAccount(transaction.credit_account);
+    return isAnyPayableAccount(transaction.credit_account) && !isRevenueDeferral(transaction);
   }
 
   return false;
