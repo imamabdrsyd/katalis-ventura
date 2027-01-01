@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import Image from 'next/image';
 import { useSearchParams } from 'next/navigation';
 import { toast } from 'sonner';
@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import { SegmentedToggle } from '@/components/ui/SegmentedToggle';
 import { Modal } from '@/components/ui/Modal';
+import { ListSkeleton } from '@/components/ui/PageSkeleton';
 import { useLanguage } from '@/context/LanguageContext';
 import { getAiTier, type AiTier } from '@/lib/ai/concierge/tier';
 import type { ChannelIntegration as Integration, AiMode, LeadChannel } from '@/types';
@@ -27,7 +28,6 @@ import type { ChannelIntegration as Integration, AiMode, LeadChannel } from '@/t
 interface Props {
   businessId: string;
   canManage: boolean;
-  onReady?: () => void;
   /** Slot tambahan di bawah kolom kiri (mis. E-Commerce Integration). */
   leftColumnExtra?: React.ReactNode;
 }
@@ -40,16 +40,12 @@ interface SafeConfig {
   verified_name?: string | null;
 }
 
-export function ChannelIntegration({ businessId, canManage, onReady, leftColumnExtra }: Props) {
+export function ChannelIntegration({ businessId, canManage, leftColumnExtra }: Props) {
   const { t } = useLanguage();
   const ci = t.channelIntegration;
   const searchParams = useSearchParams();
   const [integrations, setIntegrations] = useState<Integration[]>([]);
   const [loading, setLoading] = useState(true);
-  // Simpan onReady di ref agar perubahan referensi callback dari parent
-  // tidak men-trigger ulang fetch (mencegah loop & flicker).
-  const onReadyRef = useRef(onReady);
-  onReadyRef.current = onReady;
 
   useEffect(() => {
     if (searchParams.get('instagram_connected') === '1') {
@@ -70,7 +66,6 @@ export function ChannelIntegration({ businessId, canManage, onReady, leftColumnE
       toast.error(ci.loadFailed);
     } finally {
       setLoading(false);
-      onReadyRef.current?.();
     }
   }, [businessId, ci]);
 
@@ -83,7 +78,7 @@ export function ChannelIntegration({ businessId, canManage, onReady, leftColumnE
   const airbnb = integrations.find((i) => i.channel === 'airbnb' && i.is_active);
   const bookingCom = integrations.find((i) => i.channel === 'booking_com' && i.is_active);
 
-  if (loading) return null;
+  if (loading) return <ListSkeleton page rows={7} className="py-4" />;
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-2 gap-x-8 gap-y-6 items-start">

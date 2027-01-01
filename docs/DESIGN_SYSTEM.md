@@ -3,7 +3,7 @@
 > **Live document** — setiap perubahan pada token, komponen kanonik, atau pattern UI wajib update dokumen ini di sesi yang sama.
 > Source of truth untuk semua keputusan visual di Katalis Ventura (branding: **AXION**).
 >
-> Terakhir diupdate: 1 Januari 2027 (§4.3 `SlowLoading`, ikon halaman yang bergerak di atas skeleton untuk halaman yang memuatnya lama, sekaligus pengecualian keempat di §1.11; §1.13 ikon halaman baru perlu `motion`; §3.13 Filter & Pilih Banyak di Timeline pindah ke baris tab mulai `xl`; §3.9 nama tag menyusut lebih dulu daripada tab); sebelumnya 31 Desember 2026 (§3.14 nomor transaksi di dalam teks jadi tautan; §3.6 tombol kembali di header modal); sebelumnya 29 Desember 2026 (§1.13 ikon dua gaya kini juga di judul halaman, kartu KPI, dan kartu hub, menyala saat disorot atau terpilih; menu aktif bernama hitam tebal, bukan indigo; §3.9 batas bulan tanpa garis tebal; §4.1 ikon di judul halaman; §1.13 Pustaka Ikon di Pengaturan; §4.1 form dengan panel pilihan di samping: panelnya jadi deretan chip di bawah `lg`); sebelumnya 24 Desember 2026 (§4.1 bar atas aplikasi: urutan bagian yang menyusut di layar sempit; §1.13 ikon menu dua gaya, dipilih di Pengaturan, aksen indigo hanya saat disorot atau aktif; §4.1 teks aksi sekunder lebih halus; §1.11 menu sidebar terangkat saat disorot, `.nav-item`; §1.2 warna nominal: hanya pendapatan yang berwarna; §3.9 sel dipangkas `ClampedText`, arah kas, menu Tag; §4.1 aksi sekunder tanpa kotak di md+); sebelumnya 22 Desember 2026 (§3.13 garis pemisah antar hari di Timeline HP; §4.1 header dengan beberapa aksi; §3.13: panah detail & "pilih semua" hanya menyentuh baris yang tampil); sebelumnya 21 Desember 2026 (§3.13 Timeline transaksi, tampilan kedua di `/transactions`; hari yang sama: §3.12 `FlipCard` — kartu KPI dashboard berputar jadi popup asal angka, sekaligus pengecualian ketiga di §1.11; sebelumnya 5 Desember 2026: §1.11 pengecualian kedua: kartu lipat `SectionCard` beranimasi tinggi 0↔auto; §8.6 pola landing Portofolio — motion sinematik + serif display, pengecualian terdokumentasi dari §8.5.6; sebelumnya 4 Desember 2026: §1.4a palet tipe akun kini satu modul `accountTypeColors.ts`, §3.1 warna track toggle, §4.3 reduced-motion global, §7.1 anti-slop +5 pola; sebelumnya §5 famili neutral tunggal, §6 ambang tap target, §1.12 avatar, §4.6 kartu KPI hero, §8.5.5 varian panel gelap)
+> Terakhir diupdate: 1 Januari 2027 (§4.3 `SlowLoading`, ikon halaman yang bergerak di atas skeleton untuk halaman yang memuatnya lama, tanpa kotak dan tanpa tulisan, sekaligus pengecualian keempat di §1.11; §1.13 ikon halaman baru perlu `motion`; §3.13 Filter & Pilih Banyak di Timeline pindah ke baris tab mulai `xl`; §3.9 nama tag menyusut lebih dulu daripada tab); sebelumnya 31 Desember 2026 (§3.14 nomor transaksi di dalam teks jadi tautan; §3.6 tombol kembali di header modal); sebelumnya 29 Desember 2026 (§1.13 ikon dua gaya kini juga di judul halaman, kartu KPI, dan kartu hub, menyala saat disorot atau terpilih; menu aktif bernama hitam tebal, bukan indigo; §3.9 batas bulan tanpa garis tebal; §4.1 ikon di judul halaman; §1.13 Pustaka Ikon di Pengaturan; §4.1 form dengan panel pilihan di samping: panelnya jadi deretan chip di bawah `lg`); sebelumnya 24 Desember 2026 (§4.1 bar atas aplikasi: urutan bagian yang menyusut di layar sempit; §1.13 ikon menu dua gaya, dipilih di Pengaturan, aksen indigo hanya saat disorot atau aktif; §4.1 teks aksi sekunder lebih halus; §1.11 menu sidebar terangkat saat disorot, `.nav-item`; §1.2 warna nominal: hanya pendapatan yang berwarna; §3.9 sel dipangkas `ClampedText`, arah kas, menu Tag; §4.1 aksi sekunder tanpa kotak di md+); sebelumnya 22 Desember 2026 (§3.13 garis pemisah antar hari di Timeline HP; §4.1 header dengan beberapa aksi; §3.13: panah detail & "pilih semua" hanya menyentuh baris yang tampil); sebelumnya 21 Desember 2026 (§3.13 Timeline transaksi, tampilan kedua di `/transactions`; hari yang sama: §3.12 `FlipCard` — kartu KPI dashboard berputar jadi popup asal angka, sekaligus pengecualian ketiga di §1.11; sebelumnya 5 Desember 2026: §1.11 pengecualian kedua: kartu lipat `SectionCard` beranimasi tinggi 0↔auto; §8.6 pola landing Portofolio — motion sinematik + serif display, pengecualian terdokumentasi dari §8.5.6; sebelumnya 4 Desember 2026: §1.4a palet tipe akun kini satu modul `accountTypeColors.ts`, §3.1 warna track toggle, §4.3 reduced-motion global, §7.1 anti-slop +5 pola; sebelumnya §5 famili neutral tunggal, §6 ambang tap target, §1.12 avatar, §4.6 kartu KPI hero, §8.5.5 varian panel gelap)
 
 ---
 
@@ -313,7 +313,7 @@ ikonnya tidak pernah indigo seluruhnya.
 | Menu sidebar | `.nav-icon` di dalam `.nav-item` | `gray-400` / `dark:gray-500` | menunya disorot atau aktif |
 | Kartu KPI & kartu hub | `.card-icon` di dalam kartu ber-`.group` | ikut teks pembungkusnya | kartunya disorot, atau popup-nya terbuka |
 | Judul halaman | `.page-icon` | — | selalu, karena halamannya sedang dibuka |
-| Kartu "Memuat …" (§4.3) | `.nav-icon-on` + `.loading-icon` | — | selalu, dan bergerak |
+| Ikon pemuatan halaman (§4.3) | `.nav-icon-on` + `.loading-icon` | — | selalu, dan bergerak |
 | Tab, ⌘K, tombol, empty state | tanpa kelas | satu warna mengikuti teks | tidak pernah |
 
 Menyala berarti garis netralnya `gray-600` / `dark:gray-300` dan aksennya `primary-500` /
@@ -347,9 +347,9 @@ Menyala berarti garis netralnya `gray-600` / `dark:gray-300` dan aksennya `prima
   atau di dalam bingkai kalau bendanya tertutup (kartu, balon, kalkulator). Beri celah minimal 1 unit
   antar garis yang tidak bersentuhan; kurang dari itu garisnya menyatu di 20px. Periksa di 20px dan
   16px, di ketiga tema.
-- **Ikon halaman juga perlu `motion`**, gerakannya di kartu "Memuat …" (§4.3): seberapa jauh
+- **Ikon halaman juga perlu `motion`**, gerakannya saat halamannya lama dimuat (§4.3): seberapa jauh
   cincinnya boleh naik (`up`) dan turun (`down`) tanpa menabrak garis lain, atau goresan `body` mana
-  yang berayun (`swing`) kalau cincinnya poros. Yang lupa membuat `tests/unit/getPage.test.ts` gagal.
+  yang berayun (`swing`) kalau cincinnya poros. Yang lupa membuat `tests/unit/getPageIcon.test.ts` gagal.
 
 ---
 
@@ -1115,19 +1115,26 @@ if (loading) return <ReportSkeleton />;
 
 Semua skeleton dibungkus `SkeletonRoot`: `role="status"` + `aria-busy` + teks `sr-only` dari `t.common.loading`, supaya status memuat tetap terbaca screen reader setelah teks "Memuat…" milik spinner dihapus. Skeleton yang ditulis langsung di halamannya juga memakai pembungkus ini.
 
-**Halaman yang memuatnya lama: `SlowLoading` di atas skeleton.** Skeletonnya tetap. Layout menambahkan satu kartu kecil di tengah isi, berisi ikon halaman itu yang bergerak dan "Memuat {nama halaman}…" ([`SlowLoading.tsx`](../src/components/layout/SlowLoading.tsx); kapan tampilnya diatur [`pageLoading.ts`](../src/lib/pageLoading.ts)).
+**Balok di dalam kartu memakai `dark:bg-gray-700/60`, bukan `gray-800`.** Kartu gelap sendiri berwarna `gray-800`, jadi balok `gray-800` tidak terlihat dan halamannya tampak kosong. `ListSkeleton` sudah begitu karena dipakai di kanvas maupun di dalam kartu.
 
-| Rata-rata muat halaman itu di browser ini | Kartu tampil setelah |
+**Halaman yang memuatnya lama: `SlowLoading` di atas skeleton.** Skeletonnya tetap. Layout menambahkan ikon halaman itu yang bergerak, di tengah isi ([`SlowLoading.tsx`](../src/components/layout/SlowLoading.tsx); kapan tampilnya diatur [`pageLoading.ts`](../src/lib/pageLoading.ts)).
+
+**Ikonnya saja, tanpa kotak dan tanpa tulisan** (keputusan user, 1 Januari 2027: harus menyatu dengan halaman). Kotak di tengah layar terbaca seperti popup, dan tulisannya keburu hilang sebelum dibaca karena pemuatannya cuma 0,5–1,5 detik. Supaya tetap terbaca tanpa kotak, skeleton di belakangnya berhenti berdenyut, dan di tema gelap diredupkan separuh (`[data-behind-icon]` di `globals.css`).
+
+| Rata-rata muat halaman itu di browser ini | Ikon tampil setelah |
 |---|---|
 | lama (≥ 0,4 detik) | 0,1 detik, hampir bersamaan dengan skeleton |
 | belum pernah dibuka | 0,4 detik |
 | cepat | 0,7 detik, kalau kali ini ternyata lama |
 
-- **Halaman baru tidak perlu memasang apa pun** selain skeletonnya. Skeleton se-halaman dan `CardGridSkeleton` melapor sendiri. `ListSkeleton` dan `SkeletonRoot` melapor bila diberi prop `page`: pakai bila ia isi utama halaman, jangan untuk panel kecil.
-- **Hanya saat masuk halaman atau ganti bisnis.** Ganti filter, segarkan, dan pemuatan ulang setelah menyimpan cukup skeleton; kartu yang muncul tiap kali di situ mengganggu.
-- **Isi tidak pernah menunggu kartunya.** Begitu data datang kartunya pudar, dan selama tampil klik tetap menembusnya.
+- **Halaman baru tidak perlu memasang apa pun** selain skeletonnya. Skeleton se-halaman dan `CardGridSkeleton` melapor sendiri. `ListSkeleton` dan `SkeletonRoot` melapor bila diberi prop `page`: pakai bila ia isi utama halaman, jangan untuk panel kecil. Skeleton yang tidak bisa dibungkus `SkeletonRoot` (Market) memanggil `usePageLoadingSignal()` sendiri dan memasang kembaliannya sebagai `data-behind-icon`.
+- **Hanya saat masuk halaman atau ganti bisnis.** Ganti filter, segarkan, dan pemuatan ulang setelah menyimpan cukup skeleton; ikon yang muncul tiap kali di situ mengganggu.
+- **Tab yang memuat datanya sendiri dihitung seperti halaman** (pengaturan bisnis): panggil `startTabVisit()` saat pindah tab, dan pakai `<ListSkeleton page>` selama isinya dimuat, bukan spinner atau kosong. Lamanya dicatat terpisah dari membuka halamannya dari menu, supaya tab yang cepat tidak berkedip.
+- **Tab yang kodenya dipisah (`dynamic()`) diunduh lebih dulu,** begitu isi tab pertama tampil. Fungsi pemuatnya satu untuk `dynamic()` dan untuk pengunduhan awalnya, karena `import()` yang ditulis dua kali menjadi dua berkas. Nilai tabnya lewat `useDeferredValue`. Tanpa keduanya React menahan skeletonnya minimal 0,3 detik walau kodenya sudah ada (contoh: pengaturan bisnis). Unduhan awal yang gagal harus ditangani (`orReload` di halaman itu): berkasnya tidak dicoba lagi sampai halaman dimuat ulang.
+- **Isi tidak pernah menunggu ikonnya.** Begitu data datang ikonnya pudar, dan selama tampil klik tetap menembusnya.
+- **Letaknya mengikuti skeleton,** supaya tidak bertumpuk dengan tulisan atau tombol. Biasanya di tengah isi. Kalau kepala halamannya setinggi itu (Point of Sales di HP), ia turun sampai masuk ke skeleton; kalau yang dimuat hanya panel daftar (Buku Besar, Leads), ia ke tengah panel itu. Saat skeletonnya berganti, ikonnya bergeser 0,3 detik, tidak melompat.
 - **Ikonnya ikon menu halaman itu, dalam gaya yang dipilih user (§1.13).** AXION: cincinnya melompat lalu mendarat, atau jarum dan lengannya berayun kalau cincinnya poros (Dashboard, Neraca). Klasik: seluruh ikonnya melompat. Gerakannya di `globals.css` (`.loading-icon`). Halaman tanpa ikon menu (Pengaturan, Agentic Workspace) memakai huruf O dari logo.
-- Nama dan ikonnya dari `getPage` di `src/lib/navigation.ts`. Halaman yang tidak ada di menu perlu ditambahkan di sana; `tests/unit/getPage.test.ts` gagal kalau ada yang terlewat, atau kalau ikonnya beda dengan yang di judul halaman.
+- Ikonnya dari `getPageIcon` di `src/lib/navigation.ts`. Halaman yang tidak ada di menu perlu ditambahkan di sana; `tests/unit/getPageIcon.test.ts` gagal kalau ada yang terlewat, atau kalau ikonnya beda dengan yang di judul halaman.
 - Reduced motion: ikonnya diam.
 - `/admin` memeriksa hak akses di server sebelum menggambar apa pun, jadi skeletonnya dipasang layout dashboard lewat `<Suspense>` setelah pindah menu. Jangan diganti `loading.tsx`: orang luar yang membuka `/admin` akan menerima status 200, padahal harus 404.
 

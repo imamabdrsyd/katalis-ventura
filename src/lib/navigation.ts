@@ -183,48 +183,42 @@ export function buildNavSections(t: Translations): NavSection[] {
 }
 
 /**
- * Nama dan ikon halaman dashboard menurut menunya, untuk alamat apa pun; null bila
- * tidak terdaftar. Awalan terpanjang yang menang, supaya /transactions/attachments
- * tidak terbaca "Transaksi".
+ * Ikon menu sebuah halaman dashboard, untuk alamat apa pun; undefined bila menunya tidak berikon
+ * (Pengaturan) atau halamannya tidak terdaftar. Awalan terpanjang yang menang, supaya
+ * /transactions/attachments tidak memakai ikon Transaksi.
  */
-export function getPage(
+export function getPageIcon(
   url: string,
   t: Translations,
   business?: Pick<Business, 'business_type' | 'business_sector'> | null
-): { label: string; icon?: NavIcon } | null {
+): NavIcon | undefined {
   const [pathname, search = ''] = url.split('?');
   // Tab-nya punya pintasan sendiri di sidebar (Anggota, Kontak), jadi ikut tab yang dibuka.
   if (/^\/businesses\/[^/]+\/config$/.test(pathname)) {
-    const tabs: Record<string, { label: string; icon: NavIcon }> = {
-      members: { label: t.businessConfig.tabMembers, icon: MembersIcon },
-      contacts: { label: t.businessConfig.tabContacts, icon: ContactsIcon },
-      'omni-channel': { label: t.businessConfig.tabOmnichannel, icon: OmniChannelIcon },
-      integrations: { label: t.businessConfig.tabIntegrations, icon: IntegrationsIcon },
-      data: { label: t.businessConfig.tabData, icon: DataIcon },
+    const tabs: Record<string, NavIcon> = {
+      members: MembersIcon,
+      contacts: ContactsIcon,
+      'omni-channel': OmniChannelIcon,
+      integrations: IntegrationsIcon,
+      data: DataIcon,
     };
-    return (
-      tabs[new URLSearchParams(search).get('tab') ?? 'members'] ?? { label: t.nav.manageBusiness, icon: BusinessIcon }
-    );
+    return tabs[new URLSearchParams(search).get('tab') ?? 'members'] ?? BusinessIcon;
   }
-  const pages: { href: string; label: string; icon?: NavIcon }[] = [
-    { href: '/dashboard', label: t.nav.dashboard, icon: DashboardIcon },
-    { href: '/transactions', label: t.nav.transactions, icon: TransactionsIcon },
-    { href: '/transactions/journal-entry', label: t.nav.journalEntry, icon: JournalIcon },
-    { href: '/transactions/attachments', label: t.attachmentGallery.navLabel, icon: AttachmentsIcon },
-    { href: '/leads', label: t.nav.leads, icon: LeadsIcon },
-    { href: '/businesses', label: t.nav.manageBusiness, icon: BusinessIcon },
-    { href: '/admin', label: t.nav.siteContent, icon: SiteContentIcon },
-    { href: '/agent', label: t.nav.agenticWorkspace },
-    { href: '/settings', label: t.nav.settings },
+  const pages: { href: string; icon: NavIcon }[] = [
+    { href: '/dashboard', icon: DashboardIcon },
+    { href: '/transactions', icon: TransactionsIcon },
+    { href: '/transactions/journal-entry', icon: JournalIcon },
+    { href: '/transactions/attachments', icon: AttachmentsIcon },
+    { href: '/leads', icon: LeadsIcon },
+    { href: '/businesses', icon: BusinessIcon },
+    { href: '/admin', icon: SiteContentIcon },
     getAssetConsoleNavItem(t.nav),
     getPosNavItem(business?.business_type, { ...t.nav, events: t.events.hubTitle }, business?.business_sector),
-    ...buildNavSections(t).flatMap(({ href, title, icon, items }) => [{ href, label: title, icon }, ...items]),
+    ...buildNavSections(t).flatMap((section) => [section, ...section.items]),
   ];
-  return (
-    pages
-      .filter(({ href }) => pathname === href || pathname.startsWith(`${href}/`))
-      .sort((a, b) => b.href.length - a.href.length)[0] ?? null
-  );
+  return pages
+    .filter(({ href }) => pathname === href || pathname.startsWith(`${href}/`))
+    .sort((a, b) => b.href.length - a.href.length)[0]?.icon;
 }
 
 /**

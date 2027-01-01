@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { createClient } from '@/lib/supabase';
 import { useSearchParams } from 'next/navigation';
 import Image from 'next/image';
@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { useLanguage } from '@/context/LanguageContext';
 import { useConfirm } from '@/context/ConfirmContext';
+import { ListSkeleton } from '@/components/ui/PageSkeleton';
 
 interface EcommerceConnection {
   id: string;
@@ -46,7 +47,6 @@ interface SyncLog {
 interface Props {
   businessId: string;
   canManage: boolean;
-  onReady?: () => void;
 }
 
 const PLATFORM_BASE = {
@@ -136,7 +136,7 @@ function HowItWorksSteps() {
   );
 }
 
-export function EcommerceIntegration({ businessId, canManage, onReady }: Props) {
+export function EcommerceIntegration({ businessId, canManage }: Props) {
   const { t } = useLanguage();
   const confirm = useConfirm();
   const ei = t.ecommerceIntegration;
@@ -153,10 +153,6 @@ export function EcommerceIntegration({ businessId, canManage, onReady }: Props) 
   const [syncing, setSyncing] = useState(false);
   const [disconnecting, setDisconnecting] = useState(false);
   const [toast, setToast] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
-  // Simpan onReady di ref agar perubahan referensi callback dari parent
-  // tidak men-trigger ulang fetch (mencegah loop & flicker).
-  const onReadyRef = useRef(onReady);
-  onReadyRef.current = onReady;
 
   useEffect(() => {
     if (searchParams.get('shopee_connected') === '1') {
@@ -189,7 +185,6 @@ export function EcommerceIntegration({ businessId, canManage, onReady }: Props) 
     setConnections((connResult.data as EcommerceConnection[]) ?? []);
     setSyncLogs((logResult.data as SyncLog[]) ?? []);
     setLoading(false);
-    onReadyRef.current?.();
   }, [businessId]);
 
   useEffect(() => {
@@ -254,7 +249,7 @@ export function EcommerceIntegration({ businessId, canManage, onReady }: Props) 
     }
   };
 
-  if (loading) return null;
+  if (loading) return <ListSkeleton rows={3} />;
 
   const hasAnyConnection = connections.some((c) => c.is_active);
 

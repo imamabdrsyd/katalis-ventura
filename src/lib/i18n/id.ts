@@ -11,7 +11,6 @@ const dict = (entries: Record<string, string>) => entries;
 export const id = {
   common: {
     loading: 'Memuat...',
-    loadingPage: 'Memuat {page}…',
     save: 'Simpan',
     saving: 'Menyimpan...',
     cancel: 'Batal',

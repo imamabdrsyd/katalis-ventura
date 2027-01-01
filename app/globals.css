@@ -262,7 +262,7 @@
      - `.card-icon` di kartu KPI dan kartu hub, saat kartunya (`.group`) disorot atau
        popup-nya terbuka. Warna diamnya ikut teks pembungkusnya;
      - `.page-icon` di judul halaman, selalu, karena halamannya sedang dibuka;
-     - `.nav-icon-on` memaksanya: contoh di Pengaturan, kepala popup KPI, kartu "Memuat …".
+     - `.nav-icon-on` memaksanya: contoh di Pengaturan, kepala popup KPI, ikon pemuatan halaman.
      Tanpa kelas ini (tab, ⌘K, tombol) ikonnya satu warna mengikuti teks. */
   .nav-icon {
     @apply w-5 h-5 flex-shrink-0 text-gray-400 dark:text-gray-500 transition-colors duration-200 ease-out;
@@ -491,7 +491,14 @@
    Gaya Klasik tidak punya cincin: seluruh ikonnya yang melompat.
    Tulis nama keyframe di tiap `animation`: yang tanpa nama diubah Lightning CSS jadi `none`. */
 .loading-icon { overflow: visible; }
-.loading-icon .nav-icon-ring { @apply fill-white dark:fill-gray-800; }
+/* Isi cincinnya sewarna kotak skeleton, supaya garis badannya tertutup saat cincinnya mendarat. */
+.loading-icon .nav-icon-ring { @apply fill-gray-100 dark:fill-gray-800; }
+
+/* Skeleton di belakangnya berhenti berdenyut, supaya hanya satu yang bergerak. Di tema gelap ia
+   juga diredupkan: kontras kotaknya jauh lebih tinggi daripada di tema terang, jadi celah
+   antar kotaknya terlihat menyilang di belakang ikon. */
+[data-behind-icon], [data-behind-icon] * { animation-play-state: paused; }
+:is(.dark, .midnight) [data-behind-icon] { filter: opacity(0.5); transition: filter 0.2s ease-out; }
 
 @media (prefers-reduced-motion: no-preference) {
   .loading-icon-hop .nav-icon-ring { animation: loading-ring 1.5s linear -0.51s infinite; transform-box: fill-box; transform-origin: 50% 100%; }
@@ -513,7 +520,7 @@
 @keyframes loading-classic {
   0%, 4% { transform: translateY(0) scale(1); animation-timing-function: ease-out; }
   12% { transform: translateY(0) scale(1.05, 0.93); animation-timing-function: cubic-bezier(0.2, 0.7, 0.4, 1); }
-  34% { transform: translateY(-10px) scale(0.99, 1.02); animation-timing-function: cubic-bezier(0.6, 0, 0.9, 0.5); }
+  34% { transform: translateY(-12px) scale(0.99, 1.02); animation-timing-function: cubic-bezier(0.6, 0, 0.9, 0.5); }
   56% { transform: translateY(0) scale(0.98, 1.03); animation-timing-function: ease-out; }
   62% { transform: translateY(0) scale(1.08, 0.9); animation-timing-function: cubic-bezier(0.3, 0, 0.4, 1); }
   80% { transform: translateY(-2px) scale(1); animation-timing-function: ease-in-out; }

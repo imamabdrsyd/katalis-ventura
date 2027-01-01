@@ -21,12 +21,18 @@ const begin = (url: string) => {
   mod.startPageVisit();
   return mod.beginPageLoading();
 };
+/** Pindah ke tab lain di halaman yang sudah terbuka. */
+const beginTab = (url: string) => {
+  go(url);
+  mod.startTabVisit();
+  return mod.beginPageLoading();
+};
 const wait = (ms: number) => vi.advanceTimersByTime(ms);
-const shown = () => mod.getSlowPageUrl() !== null;
+const shown = () => mod.getSlowPage() !== null;
 
-/** Muat satu halaman sampai selesai selama `ms`, lalu lewati jeda pencatatannya. */
-const load = (url: string, ms: number) => {
-  const end = begin(url);
+/** Muat sampai selesai selama `ms`, lalu lewati jeda pencatatannya. */
+const load = (url: string, ms: number, start = begin) => {
+  const end = start(url);
   wait(ms);
   end();
   wait(200);
@@ -65,7 +71,7 @@ describe('halaman yang belum pernah diukur', () => {
     wait(399);
     expect(shown()).toBe(false);
     wait(1);
-    expect(mod.getSlowPageUrl()).toBe('/businesses/1/config?tab=members');
+    expect(mod.getSlowPage()?.url).toBe('/businesses/1/config?tab=members');
     wait(1500);
     end();
     expect(shown()).toBe(false);
@@ -169,7 +175,16 @@ describe('pergantian skeleton', () => {
     expect(shown()).toBe(true);
     second();
     begin('/businesses');
-    expect(mod.getSlowPageUrl()).toBe('/businesses');
+    expect(mod.getSlowPage()?.url).toBe('/businesses');
+  });
+
+  it('letak ikonnya dihitung ulang tiap skeletonnya berganti', () => {
+    const first = begin('/point-of-sales');
+    wait(600);
+    expect(mod.getSlowPage()).toEqual({ url: '/point-of-sales', continued: false });
+    first();
+    mod.beginPageLoading();
+    expect(mod.getSlowPage()).toEqual({ url: '/point-of-sales', continued: true });
   });
 
   it('dua skeleton sekaligus: selesai setelah keduanya dilepas', () => {
@@ -199,5 +214,44 @@ describe('penyegaran di dalam halaman', () => {
     begin('/leads');
     wait(100);
     expect(shown()).toBe(true);
+  });
+});
+
+describe('pindah tab di halaman yang sudah terbuka', () => {
+  const contacts = '/businesses/11111111-2222-4333-8444-555555555555/config?tab=contacts';
+
+  it('dicatat terpisah dari membuka halamannya', () => {
+    load(contacts, 705);
+    load(contacts, 210, beginTab);
+    expect(JSON.parse(store.axion_page_load_ms)).toEqual({
+      '/businesses/:id/config?tab=contacts': 705,
+      '/businesses/:id/config?tab=contacts#': 210,
+    });
+  });
+
+  it('tab yang cepat tidak berkedip, walau membuka halamannya lama', () => {
+    load(contacts, 705);
+    load(contacts, 210, beginTab);
+    beginTab(contacts);
+    wait(400);
+    expect(shown()).toBe(false);
+  });
+
+  it('tab yang lama memunculkannya lagi tiap kali dibuka', () => {
+    const integrations = contacts.replace('contacts', 'integrations');
+    load(integrations, 610, beginTab);
+    load(contacts, 210, beginTab);
+    beginTab(integrations);
+    wait(100);
+    expect(shown()).toBe(true);
+  });
+
+  it('pindah menu setelah itu kembali memakai catatan halamannya', () => {
+    load(contacts, 210, beginTab);
+    load('/businesses', 500);
+    expect(JSON.parse(store.axion_page_load_ms)).toEqual({
+      '/businesses/:id/config?tab=contacts#': 210,
+      '/businesses': 500,
+    });
   });
 });

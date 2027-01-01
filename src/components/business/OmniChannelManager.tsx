@@ -193,7 +193,7 @@ export function OmniChannelManager({ business, userId, onBusinessUpdated }: Prop
 
   if (loading) {
     return (
-      <ListSkeleton page rows={4} className="py-4" />
+      <ListSkeleton page rows={7} className="py-4" />
     );
   }
 

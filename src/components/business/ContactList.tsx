@@ -482,7 +482,7 @@ export const ContactList = forwardRef<ContactListHandle, ContactListProps>(funct
   if (loading) {
     return (
       <SkeletonRoot page className="space-y-3">
-        {[1, 2, 3, 4].map((i) => (
+        {[1, 2, 3, 4, 5, 6].map((i) => (
           <div key={i} className="flex items-center gap-4 p-4 rounded-xl bg-white dark:bg-gray-800 animate-pulse border border-gray-200 dark:border-gray-700">
             <div className="w-10 h-10 rounded-full bg-gray-200 dark:bg-gray-700" />
             <div className="flex-1 space-y-2">

@@ -64,7 +64,7 @@ export default function MarketDashboardPage() {
       cancelled = true;
     };
   }, []);
-  usePageLoadingSignal(state.loading);
+  const behindIcon = usePageLoadingSignal(state.loading);
 
   return (
     <div className="container mx-auto px-4 py-6 max-w-7xl">
@@ -87,7 +87,7 @@ export default function MarketDashboardPage() {
 
       {/* Macro Tracker (lebih lebar) + VC PE UMKM Insights — grid 5 kolom */}
       {/* min-h-[490px] match tinggi aktual MacroTrackerSection (header ~100px + chart min-h-80 + padding + footer) */}
-      <div className="grid grid-cols-1 lg:grid-cols-5 gap-4 mb-6 items-stretch min-h-[490px]">
+      <div data-behind-icon={behindIcon} className="grid grid-cols-1 lg:grid-cols-5 gap-4 mb-6 items-stretch min-h-[490px]">
         <div className="lg:col-span-3">
           {state.loading ? (
             <div className="h-full rounded-2xl bg-gray-100 dark:bg-gray-800 animate-pulse" />
@@ -120,7 +120,7 @@ export default function MarketDashboardPage() {
           {tm.stockNewsTitle}
         </h2>
         {state.loading ? (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          <div data-behind-icon={behindIcon} className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             {[0, 1, 2, 3, 4, 5, 6, 7, 8].map((i) => (
               // h-80 match tinggi aktual kartu (aspect-video image ~200px + konten ~120px)
               <div key={i} className="h-80 rounded-2xl bg-gray-100 dark:bg-gray-800 animate-pulse" />

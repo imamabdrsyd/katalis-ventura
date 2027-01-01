@@ -30,19 +30,24 @@ const STORAGE_KEY = 'axion_page_load_ms';
 let active = 0;
 let page = '';
 let startedAt = 0;
-/** Alamat halaman yang pemuatannya sedang terasa lama; null = tidak ada. */
-let slowUrl: string | null = null;
+/**
+ * Halaman yang pemuatannya sedang terasa lama; null = tidak ada. Objeknya baru tiap skeletonnya
+ * berganti, supaya letak ikonnya dihitung ulang. `continued`: ikonnya sudah tampil sebelum itu.
+ */
+let slowPage: { url: string; continued: boolean } | null = null;
 let wasSlow = false;
 /** Halaman yang isi utamanya sudah tampil di kunjungan ini. */
 let shownPage: string | null = null;
+/** Yang dimuat hanya isi sebuah tab, halamannya sudah terbuka. */
+let tabOnly = false;
 let showTimer: ReturnType<typeof setTimeout> | undefined;
 let gapTimer: ReturnType<typeof setTimeout> | undefined;
 let history: Record<string, number> | undefined;
 const listeners = new Set<() => void>();
 
-function setSlowUrl(next: string | null) {
-  if (slowUrl === next) return;
-  slowUrl = next;
+function setSlowPage(next: typeof slowPage) {
+  if (slowPage === next) return;
+  slowPage = next;
   listeners.forEach((notify) => notify());
 }
 
@@ -50,7 +55,7 @@ function setSlowUrl(next: string | null) {
 function currentPage() {
   const { pathname, search } = window.location;
   const tab = new URLSearchParams(search).get('tab');
-  return pathname.replace(/[0-9a-f]{8}-[0-9a-f-]{27}/gi, ':id') + (tab ? `?tab=${tab}` : '');
+  return pathname.replace(/[0-9a-f]{8}-[0-9a-f-]{27}/gi, ':id') + (tab ? `?tab=${tab}` : '') + (tabOnly ? '#' : '');
 }
 
 function getHistory() {
@@ -84,6 +89,17 @@ function delayFor(key: string) {
 /** Masuk ke halaman lain atau ganti bisnis: pemuatan berikutnya dihitung dari awal. */
 export function startPageVisit() {
   shownPage = null;
+  tabOnly = false;
+}
+
+/**
+ * Pindah tab di halaman yang sudah terbuka, kalau tiap tab memuat datanya sendiri. Lamanya dicatat
+ * terpisah dari membuka halamannya: Kontak 0,7 detik dari menu, tapi 0,2 detik dari tab sebelah.
+ * Dengan satu catatan untuk keduanya, ikonnya cuma berkedip saat pindah tab.
+ */
+export function startTabVisit() {
+  shownPage = null;
+  tabOnly = true;
 }
 
 /** Catat satu skeleton isi utama terpasang; kembaliannya dipanggil saat ia dilepas. */
@@ -98,12 +114,13 @@ export function beginPageLoading(): () => void {
       page = key;
       startedAt = performance.now();
     }
-    const show = () => setSlowUrl(window.location.pathname + window.location.search);
+    const show = (continued: boolean) =>
+      setSlowPage({ url: window.location.pathname + window.location.search, continued });
     if (continuing && wasSlow) {
-      show();
+      show(true);
     } else if (key !== shownPage) {
       const wait = delayFor(key) - (performance.now() - startedAt);
-      showTimer = setTimeout(show, Math.max(0, wait));
+      showTimer = setTimeout(() => show(false), Math.max(0, wait));
     }
   }
 
@@ -112,8 +129,8 @@ export function beginPageLoading(): () => void {
     if (active > 0) return;
     clearTimeout(showTimer);
     const duration = performance.now() - startedAt;
-    wasSlow = slowUrl !== null;
-    setSlowUrl(null);
+    wasSlow = slowPage !== null;
+    setSlowPage(null);
     gapTimer = setTimeout(() => {
       gapTimer = undefined;
       // Ditinggal pergi sebelum selesai = bukan lama muat halaman itu.
@@ -124,9 +141,14 @@ export function beginPageLoading(): () => void {
   };
 }
 
-/** Dipanggil skeleton isi utama; `enabled=false` untuk skeleton panel kecil. */
+/**
+ * Dipanggil skeleton isi utama; `enabled=false` untuk skeleton panel kecil. Kembaliannya untuk
+ * atribut `data-behind-icon` di skeleton itu: true selama ikonnya tampil di atasnya.
+ */
 export function usePageLoadingSignal(enabled = true) {
   useEffect(() => (enabled ? beginPageLoading() : undefined), [enabled]);
+  const slow = useSlowPage() !== null;
+  return (enabled && slow) || undefined;
 }
 
 function subscribe(listener: () => void) {
@@ -134,13 +156,13 @@ function subscribe(listener: () => void) {
   return () => { listeners.delete(listener); };
 }
 
-export const getSlowPageUrl = () => slowUrl;
+export const getSlowPage = () => slowPage;
 
 /**
- * Alamat halaman yang pemuatannya terasa lama, atau null. Alamatnya ikut dibawa karena
- * komponen yang membaca `window.location` sendiri bisa mendapat halaman sebelumnya:
- * saat pathname baru dirender, Next belum memperbarui URL-nya.
+ * Halaman yang pemuatannya terasa lama, atau null. Alamatnya ikut dibawa karena komponen
+ * yang membaca `window.location` sendiri bisa mendapat halaman sebelumnya: saat pathname
+ * baru dirender, Next belum memperbarui URL-nya.
  */
-export function useSlowPageUrl() {
-  return useSyncExternalStore(subscribe, getSlowPageUrl, () => null);
+export function useSlowPage() {
+  return useSyncExternalStore(subscribe, getSlowPage, () => null);
 }

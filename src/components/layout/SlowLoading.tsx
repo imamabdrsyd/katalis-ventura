@@ -1,52 +1,72 @@
 'use client';
 
-import { useLayoutEffect, type CSSProperties } from 'react';
+import { useLayoutEffect, useRef, type CSSProperties } from 'react';
 import { usePathname } from 'next/navigation';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { useBusinessContext } from '@/context/BusinessContext';
 import { useLanguage } from '@/context/LanguageContext';
 import { navIcon, type AxionShape, type NavIcon } from '@/lib/navIcons';
-import { getPage } from '@/lib/navigation';
-import { startPageVisit, useSlowPageUrl } from '@/lib/pageLoading';
+import { getPageIcon } from '@/lib/navigation';
+import { startPageVisit, useSlowPage } from '@/lib/pageLoading';
+
+/** Setengah ikon ditambah ruang lompatannya, dalam px. */
+const ICON_REACH = 56;
 
 /**
- * Teman menunggu di atas skeleton, khusus halaman yang memuatnya lama. Dipasang sekali
- * di layout supaya animasinya tidak mengulang saat skeleton di bawahnya berganti.
+ * Teman menunggu di atas skeleton, khusus halaman yang memuatnya lama: ikon menunya, bergerak.
+ * Tanpa kotak dan tanpa tulisan supaya menyatu dengan halaman. Kotak di tengah layar terbaca
+ * seperti popup, dan tulisannya keburu hilang sebelum dibaca.
+ *
+ * Dipasang sekali di layout supaya animasinya tidak mengulang saat skeleton di bawahnya berganti.
  * Kapan ia tampil diputuskan `pageLoading.ts`; isi halaman tidak pernah menunggunya.
  */
 export function SlowLoading({ sidebarCollapsed }: { sidebarCollapsed: boolean }) {
-  const url = useSlowPageUrl();
+  const slowPage = useSlowPage();
   const pathname = usePathname();
   const prefersReducedMotion = useReducedMotion();
   const { activeBusiness } = useBusinessContext();
   const { t } = useLanguage();
-  const page = url ? getPage(url, t, activeBusiness) : null;
+  const areaRef = useRef<HTMLDivElement>(null);
 
   // Layout effect: harus lebih dulu dari skeleton halaman barunya, yang melapor lewat useEffect.
   useLayoutEffect(startPageVisit, [pathname, activeBusiness?.id]);
 
+  // Ikonnya di tengah isi, asal di situ memang skeleton. Kalau bukan, ia pindah ke skeletonnya:
+  // turun melewati kepala halaman yang tinggi (Point of Sales di HP), atau ke samping ke panel
+  // daftarnya (Buku Besar, Leads). Tanpa kotak, ia akan bertumpuk dengan tulisan di sana.
+  useLayoutEffect(() => {
+    const area = areaRef.current;
+    const skeleton = document.querySelector('[data-behind-icon]')?.getBoundingClientRect();
+    if (!slowPage || !area || !skeleton) return;
+    const x = area.offsetLeft + area.offsetWidth / 2;
+    const y = area.offsetTop + area.offsetHeight / 2;
+    const covered = skeleton.left <= x - ICON_REACH && skeleton.right >= x + ICON_REACH;
+    const toX = covered ? x : (skeleton.left + skeleton.right) / 2;
+    const toY = Math.min(Math.max(y, skeleton.top + ICON_REACH), window.innerHeight - ICON_REACH);
+    // Skeletonnya berganti saat ikonnya sudah tampil: ikonnya bergeser, tidak melompat.
+    area.style.transition = slowPage.continued && !prefersReducedMotion ? 'transform 0.3s ease-out' : 'none';
+    area.style.transform = `translate(${toX - x}px, ${toY - y}px)`;
+  }, [slowPage, prefersReducedMotion]);
+
   return (
     // aria-hidden: skeleton di bawahnya sudah mengumumkan status memuat.
     <div
+      ref={areaRef}
       aria-hidden="true"
-      className={`pointer-events-none fixed inset-0 z-30 flex items-center justify-center px-4 md:pr-0 pt-[calc(4rem+var(--safe-area-top))] pb-[12vh] ${
-        sidebarCollapsed ? 'md:pl-16' : 'md:pl-56'
+      className={`pointer-events-none fixed inset-x-0 bottom-[12vh] top-[calc(4rem+var(--safe-area-top))] z-30 flex items-center justify-center ${
+        sidebarCollapsed ? 'md:left-16' : 'md:left-56'
       }`}
     >
       <AnimatePresence>
-        {url && (
+        {slowPage && (
           <motion.div
             data-slow-loading
             initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, transition: { duration: 0.15 } }}
             transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-            className="card-static flex min-w-[11rem] flex-col items-center gap-3 px-6 pb-4 pt-5 dark:border-gray-600"
           >
-            <LoadingIcon icon={page?.icon ?? LogoIcon} />
-            <p className="text-center text-sm font-medium text-gray-600 dark:text-gray-300">
-              {page ? t.common.loadingPage.replace('{page}', page.label) : t.common.loading}
-            </p>
+            <LoadingIcon icon={getPageIcon(slowPage.url, t, activeBusiness) ?? LogoIcon} />
           </motion.div>
         )}
       </AnimatePresence>
@@ -74,7 +94,7 @@ function LoadingIcon({ icon: Icon }: { icon: NavIcon }) {
     : { '--up': `${hop?.up ?? 0}px`, '--down': `${hop?.down ?? 0}px` };
   return (
     <Icon
-      className={`loading-icon ${swing ? 'loading-icon-swing' : 'loading-icon-hop'} nav-icon-on h-16 w-16`}
+      className={`loading-icon ${swing ? 'loading-icon-swing' : 'loading-icon-hop'} nav-icon-on h-16 w-16 md:h-20 md:w-20`}
       style={variables as CSSProperties}
     />
   );

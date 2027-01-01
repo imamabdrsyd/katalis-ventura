@@ -14,9 +14,9 @@ import { usePageLoadingSignal } from '@/lib/pageLoading';
  */
 export function SkeletonRoot({ page, className, children }: { page?: boolean; className?: string; children: ReactNode }) {
   const { t } = useLanguage();
-  usePageLoadingSignal(page ?? false);
+  const behindIcon = usePageLoadingSignal(page ?? false);
   return (
-    <div role="status" aria-busy="true" className={className}>
+    <div role="status" aria-busy="true" data-behind-icon={behindIcon} className={className}>
       <span className="sr-only">{t.common.loading}</span>
       {children}
     </div>
@@ -24,6 +24,9 @@ export function SkeletonRoot({ page, className, children }: { page?: boolean; cl
 }
 
 const PULSE = 'animate-pulse motion-reduce:animate-none';
+
+/** Balok di dalam kartu. Kartu gelap berwarna gray-800, jadi balok gray-800 tidak terlihat di sana. */
+const IN_CARD = 'bg-gray-100 dark:bg-gray-700/60';
 
 export function PageSkeleton() {
   return (
@@ -135,11 +138,11 @@ export function CardFormSkeleton() {
       <div className="flex flex-col items-center gap-3">
         <div className="w-16 h-16 bg-gray-200 dark:bg-gray-700 rounded-xl" />
         <div className="h-6 w-52 bg-gray-200 dark:bg-gray-700 rounded-lg" />
-        <div className="h-4 w-72 bg-gray-100 dark:bg-gray-800 rounded" />
+        <div className={`h-4 w-72 ${IN_CARD} rounded`} />
       </div>
       <div className="space-y-4">
         {Array.from({ length: 4 }).map((_, i) => (
-          <div key={i} className="h-12 bg-gray-100 dark:bg-gray-800 rounded-xl" />
+          <div key={i} className={`h-12 ${IN_CARD} rounded-xl`} />
         ))}
       </div>
       <div className="h-11 bg-gray-200 dark:bg-gray-700 rounded-xl" />
@@ -169,7 +172,7 @@ export function ListSkeleton({ rows = 6, className = '', page }: { rows?: number
   return (
     <SkeletonRoot page={page} className={`space-y-2 ${PULSE} ${className}`}>
       {Array.from({ length: rows }).map((_, i) => (
-        <div key={i} className="h-14 bg-gray-100 dark:bg-gray-800 rounded-lg" />
+        <div key={i} className={`h-14 ${IN_CARD} rounded-lg`} />
       ))}
     </SkeletonRoot>
   );

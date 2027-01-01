@@ -1,7 +1,7 @@
 'use client';
 import { ListSkeleton } from '@/components/ui/PageSkeleton';
 
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { useState, useEffect, useCallback, useDeferredValue, useLayoutEffect, useRef } from 'react';
 import dynamic from 'next/dynamic';
 import { toast } from 'sonner';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
@@ -11,7 +11,7 @@ import { InviteCodeManager } from '@/components/business/InviteCodeManager';
 import { JoinRequestList } from '@/components/business/JoinRequestList';
 import { getBusinessMembers, type BusinessMember } from '@/lib/api/members';
 import Image from 'next/image';
-import { ArrowLeft, UserPlus, MapPin, Building2, Palette, Heart, Wheat, UtensilsCrossed, Coins, Home, Banknote, LogOut, CalendarDays, Rocket, Pencil, Check, X, Info, FileText, Landmark, MapPinned, MoreVertical, Loader2, Plus } from 'lucide-react';
+import { ArrowLeft, UserPlus, MapPin, Building2, Palette, Heart, Wheat, UtensilsCrossed, Coins, Home, Banknote, LogOut, CalendarDays, Rocket, Pencil, Check, X, Info, FileText, Landmark, MapPinned, MoreVertical, Plus } from 'lucide-react';
 import { ContactsIcon, DataIcon, IntegrationsIcon, MembersIcon, OmniChannelIcon } from '@/lib/navIcons';
 import { formatCurrency, formatDate, getErrorMessage } from '@/lib/utils';
 import { Modal } from '@/components/ui/Modal';
@@ -19,6 +19,7 @@ import { Tabs } from '@/components/ui/Tabs';
 import * as businessesApi from '@/lib/api/businesses';
 import { ContactList, type ContactListHandle } from '@/components/business/ContactList';
 import { useLanguage } from '@/context/LanguageContext';
+import { startTabVisit } from '@/lib/pageLoading';
 import { isManagerRole } from '@/lib/roles';
 import type { Business } from '@/types';
 import { renderWithStrong } from '@/components/ui/RichText';
@@ -26,25 +27,30 @@ import { renderWithStrong } from '@/components/ui/RichText';
 // Tab Omni-Channel & Integrasi berat (form, uploader, OAuth flow) tapi jarang
 // dibuka — tab default halaman ini Anggota. Static import membuat kodenya ikut
 // terunduh sebelum daftar anggota bisa tampil, jadi dipisah ke chunk sendiri
-// yang baru diambil saat tab-nya benar-benar diklik.
-const OmniChannelManager = dynamic(
-  () => import('@/components/business/OmniChannelManager').then((m) => m.OmniChannelManager),
-  { loading: () => <TabChunkLoader /> }
-);
-const ChannelIntegration = dynamic(
-  () => import('@/components/integrations/ChannelIntegration').then((m) => m.ChannelIntegration),
-  { loading: () => <TabChunkLoader /> }
-);
-const EcommerceIntegration = dynamic(
-  () => import('@/components/ecommerce/EcommerceIntegration').then((m) => m.EcommerceIntegration)
-);
-const BackupCard = dynamic(
-  () => import('@/components/business/BackupCard').then((m) => m.BackupCard),
-  { loading: () => <TabChunkLoader /> }
-);
+// yang baru diambil setelah daftarnya selesai dimuat (efek di bawah).
+// Fungsi muatnya dipakai bersama: `import()` yang ditulis langsung di dalam
+// `dynamic()` menghasilkan berkas lain, jadi unduhan awalnya sia-sia.
+const loadOmniChannel = () => import('@/components/business/OmniChannelManager').then((m) => m.OmniChannelManager);
+const loadIntegrations = () => import('@/components/integrations/ChannelIntegration').then((m) => m.ChannelIntegration);
+const loadEcommerce = () => import('@/components/ecommerce/EcommerceIntegration').then((m) => m.EcommerceIntegration);
+const loadBackup = () => import('@/components/business/BackupCard').then((m) => m.BackupCard);
+
+// Berkas yang gagal terunduh tidak dicoba lagi sampai halamannya dimuat ulang. Kalau yang gagal
+// itu unduhan awalnya, muat ulang saat tab-nya dibuka; skeleton-nya tetap tampil sementara itu.
+let earlyLoadFailed = false;
+function orReload(error: unknown): Promise<never> {
+  if (!earlyLoadFailed) throw error;
+  window.location.reload();
+  return new Promise(() => {});
+}
+
+const OmniChannelManager = dynamic(() => loadOmniChannel().catch(orReload), { loading: () => <TabChunkLoader /> });
+const ChannelIntegration = dynamic(() => loadIntegrations().catch(orReload), { loading: () => <TabChunkLoader /> });
+const EcommerceIntegration = dynamic(() => loadEcommerce().catch(orReload), { loading: () => <ListSkeleton rows={3} /> });
+const BackupCard = dynamic(() => loadBackup().catch(orReload), { loading: () => <TabChunkLoader /> });
 
 function TabChunkLoader() {
-  return <ListSkeleton page rows={4} className="py-4" />;
+  return <ListSkeleton page rows={7} className="py-4" />;
 }
 
 const BUSINESS_SECTOR_LABELS: Record<string, string> = {
@@ -498,43 +504,33 @@ export default function BusinessMembersPage() {
   const business = businesses.find((b) => b.id === businessId);
   const isCreator = business?.created_by === user?.id || isSuperadmin;
 
-  const searchParams = useSearchParams();
-  const tabParam = searchParams.get('tab');
-  const [activeTab, setActiveTab] = useState<BusinessConfigTab>(
-    (tabParam as BusinessConfigTab) || 'members'
-  );
-
   // Tab hidup di query string supaya bisa di-deep-link (shortcut Anggota &
-  // Kontak di sidebar menunjuk ke halaman yang sama, beda `?tab=`). Tanpa sync
-  // ini, klik shortcut saat SUDAH di halaman config tidak mengganti tab —
-  // komponen tak remount, jadi initial state lama tetap menang.
-  useEffect(() => {
-    if (tabParam) setActiveTab(tabParam as BusinessConfigTab);
-  }, [tabParam]);
+  // Kontak di sidebar menunjuk ke halaman yang sama, beda `?tab=`).
+  // useDeferredValue: tab yang kodenya sudah terunduh langsung terbuka. Tanpa itu
+  // React memasang skeleton-nya dulu dan menahannya minimal 0,3 detik.
+  const activeTab = useDeferredValue((useSearchParams().get('tab') || 'members') as BusinessConfigTab);
 
-  // Klik tab dari dalam halaman ikut menulis URL agar highlight sidebar tetap
-  // cocok. Pakai history.replaceState (bukan router.replace) supaya tidak ada
-  // round-trip RSC — ini murni perubahan state UI.
+  // Tiap tab memuat datanya sendiri saat dibuka, jadi dihitung seperti membuka halaman.
+  const previousTab = useRef(activeTab);
+  useLayoutEffect(() => {
+    if (previousTab.current !== activeTab) startTabVisit();
+    previousTab.current = activeTab;
+  }, [activeTab]);
+
+  // Klik tab cukup menulis URL. Pakai history.replaceState (bukan router.replace)
+  // supaya tidak ada round-trip RSC.
   const handleTabChange = useCallback((tab: BusinessConfigTab) => {
-    setActiveTab(tab);
-    if (typeof window !== 'undefined') {
-      const params = new URLSearchParams(window.location.search);
-      params.set('tab', tab);
-      window.history.replaceState(null, '', `${window.location.pathname}?${params.toString()}`);
-    }
+    const params = new URLSearchParams(window.location.search);
+    params.set('tab', tab);
+    window.history.replaceState(null, '', `${window.location.pathname}?${params.toString()}`);
   }, []);
   const [members, setMembers] = useState<BusinessMember[]>([]);
   const [loading, setLoading] = useState(true);
   const [showInviteManager, setShowInviteManager] = useState(false);
   const [isLeaveConfirmOpen, setIsLeaveConfirmOpen] = useState(false);
   const [leaveLoading, setLeaveLoading] = useState(false);
-  const [integrationReadyCount, setIntegrationReadyCount] = useState(0);
-  // E-Commerce hanya dirender untuk bisnis produk/dagang — jasa cuma 1 komponen
-  // integrasi (ChannelIntegration), jadi ambang "siap" ikut menyesuaikan.
   const showEcommerce =
     business?.business_type === 'produk' || business?.business_type === 'dagang';
-  const expectedIntegrationReady = showEcommerce ? 2 : 1;
-  const integrationLoading = integrationReadyCount < expectedIntegrationReady;
   const contactListRef = useRef<ContactListHandle>(null);
 
   const fetchMembers = useCallback(async () => {
@@ -554,6 +550,14 @@ export default function BusinessMembersPage() {
   useEffect(() => {
     fetchMembers();
   }, [fetchMembers]);
+
+  // Unduh kode tab lain sebelum diklik.
+  useEffect(() => {
+    if (loading || isInvestor) return;
+    Promise.all([loadOmniChannel(), loadIntegrations(), loadEcommerce(), loadBackup()]).catch(() => {
+      earlyLoadFailed = true;
+    });
+  }, [loading, isInvestor]);
 
   // Saat user switch bisnis via BusinessSwitcher, redirect ke detail bisnis yang baru
   useEffect(() => {
@@ -723,29 +727,13 @@ export default function BusinessMembersPage() {
         />
       )}
       {activeTab === 'integrations' && business && (
-        <div className="space-y-10">
-          {integrationLoading && (
-            <div className="flex items-center justify-center py-16">
-              <Loader2 className="w-6 h-6 animate-spin text-gray-400" />
-            </div>
-          )}
-          <div className={integrationLoading ? 'hidden' : ''}>
-            <ChannelIntegration
-              businessId={business.id}
-              canManage={canManage}
-              onReady={() => setIntegrationReadyCount((n) => n + 1)}
-              leftColumnExtra={
-                showEcommerce ? (
-                  <EcommerceIntegration
-                    businessId={business.id}
-                    canManage={canManage}
-                    onReady={() => setIntegrationReadyCount((n) => n + 1)}
-                  />
-                ) : null
-              }
-            />
-          </div>
-        </div>
+        <ChannelIntegration
+          businessId={business.id}
+          canManage={canManage}
+          leftColumnExtra={
+            showEcommerce ? <EcommerceIntegration businessId={business.id} canManage={canManage} /> : null
+          }
+        />
       )}
       {activeTab === 'data' && business && (
         <div className="w-full lg:max-w-2xl">
